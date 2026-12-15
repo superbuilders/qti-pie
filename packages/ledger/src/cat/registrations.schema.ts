@@ -156,14 +156,14 @@ export const catRegistrationViewsOf = <const Root extends string, const Learner 
     named(
       "Usage data and metadata as referenced",
       g.inclusion(
-        "CatUsagedataOwed_testPackage_path_section_n_in_CatSectionRequestUsagedata_testPackage_path_section_n", g.hidden, g.on(CatUsagedataOwed, (x) => [x.testPackage, x.path, x.section, x.n]),
+        "CatUsagedataOwed_in_CatSectionRequestUsagedata", g.hidden, g.on(CatUsagedataOwed, (x) => [x.testPackage, x.path, x.section, x.n]),
         g.on(CatSectionRequestUsagedata, (x) => [x.testPackage, x.path, x.section, x.n]),
       ),
     ),
     named(
       "Usage data and metadata as referenced",
       g.inclusion(
-        "CatMetadataOwed_testPackage_path_section_n_in_CatSectionRequestMetadata_testPackage_path_section_n", g.hidden, g.on(CatMetadataOwed, (x) => [x.testPackage, x.path, x.section, x.n]),
+        "CatMetadataOwed_in_CatSectionRequestMetadata", g.hidden, g.on(CatMetadataOwed, (x) => [x.testPackage, x.path, x.section, x.n]),
         g.on(CatSectionRequestMetadata, (x) => [x.testPackage, x.path, x.section, x.n]),
       ),
     ),
@@ -413,7 +413,7 @@ export const catRegistrationsOf = <const Root extends string>(qti: RegistryLevel
     CatRegistration,
     named(
       "Every moment the registration's",
-      g.key("CatSectionMoment_testPackage_path_section_n_w_key", g.hidden, g.on(CatSectionMoment, (x) => [x.testPackage, x.path, x.section, x.n, x.w])),
+      g.key("CatSectionMoment_key", g.hidden, g.on(CatSectionMoment, (x) => [x.testPackage, x.path, x.section, x.n, x.w])),
     ),
     named(
       "Every moment the registration's",
@@ -422,14 +422,14 @@ export const catRegistrationsOf = <const Root extends string>(qti: RegistryLevel
     named(
       "Every moment the registration's",
       g.inclusion(
-        "CatSectionMoment_testPackage_path_section_n_in_CatSectionRequest_testPackage_path_section_n", g.hidden, g.on(CatSectionMoment, (x) => [x.testPackage, x.path, x.section, x.n]),
+        "CatSectionMoment_in_CatSectionRequest", g.hidden, g.on(CatSectionMoment, (x) => [x.testPackage, x.path, x.section, x.n]),
         g.on(CatSectionRequest, (x) => [x.testPackage, x.path, x.section, x.n]),
       ),
     ),
     named(
       "Every moment the registration's",
       g.inclusion(
-        "CatSectionRequest_testPackage_path_section_n_at_in_CatSectionMoment_where_testPackage_path_section_n_at", g.hidden, g.on(CatSectionRequest, (x) => [x.testPackage, x.path, x.section, x.n, x.at]),
+        "CatSectionRequest_in_CatSectionMoment_where", g.hidden, g.on(CatSectionRequest, (x) => [x.testPackage, x.path, x.section, x.n, x.at]),
         g.on(
           g.select(CatSectionMoment, (m) => g.eq(m.w, 1n)), (x) => [x.testPackage, x.path, x.section, x.n, x.at]),
       ),
@@ -437,14 +437,14 @@ export const catRegistrationsOf = <const Root extends string>(qti: RegistryLevel
     named(
       "Every moment the registration's",
       g.inclusion(
-        "CatSectionIncident_testPackage_path_section_n_at_in_CatSectionMoment_testPackage_path_section_n_at", g.hidden, g.on(CatSectionIncident, (x) => [x.testPackage, x.path, x.section, x.n, x.at]),
+        "CatSectionIncident_in_CatSectionMoment", g.hidden, g.on(CatSectionIncident, (x) => [x.testPackage, x.path, x.section, x.n, x.at]),
         g.on(CatSectionMoment, (x) => [x.testPackage, x.path, x.section, x.n, x.at]),
       ),
     ),
     named(
       "Nothing after a registration's end",
       g.inclusion(
-        "CatSectionMoment_where_testPackage_path_section_n_pred_w_in_livingWrites_testPackage_path_section_n_w", g.hidden, g.on(
+        "CatSectionMoment_where_in_livingWrites", g.hidden, g.on(
           g.select(CatSectionMoment, (m) => g.gt(m.w, 1n)), (x) => [x.testPackage, x.path, x.section, x.n, g.pred(x.w)]),
         g.on(livingWrites, (x) => [x.testPackage, x.path, x.section, x.n, x.w]),
       ),
@@ -452,21 +452,21 @@ export const catRegistrationsOf = <const Root extends string>(qti: RegistryLevel
     named(
       "Nothing after a registration's end",
       g.inclusion(
-        "CatSectionRead_testPackage_path_section_n_at_in_livingWrites_testPackage_path_section_n_at", g.hidden, g.on(CatSectionRead, (x) => [x.testPackage, x.path, x.section, x.n, x.at]),
+        "CatSectionRead_testPackage_path_section_n_at_in_livingWrites", g.hidden, g.on(CatSectionRead, (x) => [x.testPackage, x.path, x.section, x.n, x.at]),
         g.on(livingWrites, (x) => [x.testPackage, x.path, x.section, x.n, x.at]),
       ),
     ),
     named(
       "Nothing after a registration's end",
       g.inclusion(
-        "CatSectionEnd_testPackage_path_section_n_at_in_endingWrites_testPackage_path_section_n_at", g.hidden, g.on(CatSectionEnd, (x) => [x.testPackage, x.path, x.section, x.n, x.at]),
+        "CatSectionEnd_testPackage_path_section_n_at_in_endingWrites", g.hidden, g.on(CatSectionEnd, (x) => [x.testPackage, x.path, x.section, x.n, x.at]),
         g.on(endingWrites, (x) => [x.testPackage, x.path, x.section, x.n, x.at]),
       ),
     ),
     named(
       "Nothing after a registration's end",
       g.inclusion(
-        "endingWrites_testPackage_path_section_n_in_CatSectionEnd_testPackage_path_section_n", g.hidden, g.on(endingWrites, (x) => [x.testPackage, x.path, x.section, x.n]),
+        "endingWrites_testPackage_path_section_n_in_CatSectionEnd", g.hidden, g.on(endingWrites, (x) => [x.testPackage, x.path, x.section, x.n]),
         g.on(CatSectionEnd, (x) => [x.testPackage, x.path, x.section, x.n]),
       ),
     ),
@@ -477,7 +477,7 @@ export const catRegistrationsOf = <const Root extends string>(qti: RegistryLevel
     named(
       "Registrations in turn",
       g.inclusion(
-        "CatSectionRequest_where_testPackage_path_section_pred_n_in_CatSectionEnd_testPackage_path_section_n", g.hidden, g.on(
+        "CatSectionRequest_where_in_CatSectionEnd", g.hidden, g.on(
           g.select(CatSectionRequest, (q) => g.gt(q.n, 1n)), (x) => [x.testPackage, x.path, x.section, g.pred(x.n)]),
         g.on(CatSectionEnd, (x) => [x.testPackage, x.path, x.section, x.n]),
       ),
@@ -485,28 +485,28 @@ export const catRegistrationsOf = <const Root extends string>(qti: RegistryLevel
     named(
       "Engine of its ref",
       g.inclusion(
-        "CatSectionRequest_testPackage_path_section_engine_in_CatSectionEngine_package_path_section_engine", g.hidden, g.on(CatSectionRequest, (x) => [x.testPackage, x.path, x.section, x.engine]),
+        "CatSectionRequest_in_CatSectionEngine", g.hidden, g.on(CatSectionRequest, (x) => [x.testPackage, x.path, x.section, x.engine]),
         g.on(CatSectionEngine, (x) => [x.package, x.path, x.section, x.engine]),
       ),
     ),
     named(
       "Usage data and metadata as referenced",
       g.inclusion(
-        "CatSectionRequestUsagedata_testPackage_path_section_n_in_CatSectionRequest_testPackage_path_section_n", g.hidden, g.on(CatSectionRequestUsagedata, (x) => [x.testPackage, x.path, x.section, x.n]),
+        "CatSectionRequestUsagedata_in_CatSectionRequest", g.hidden, g.on(CatSectionRequestUsagedata, (x) => [x.testPackage, x.path, x.section, x.n]),
         g.on(CatSectionRequest, (x) => [x.testPackage, x.path, x.section, x.n]),
       ),
     ),
     named(
       "Usage data and metadata as referenced",
       g.inclusion(
-        "CatSectionRequestMetadata_testPackage_path_section_n_in_CatSectionRequest_testPackage_path_section_n", g.hidden, g.on(CatSectionRequestMetadata, (x) => [x.testPackage, x.path, x.section, x.n]),
+        "CatSectionRequestMetadata_in_CatSectionRequest", g.hidden, g.on(CatSectionRequestMetadata, (x) => [x.testPackage, x.path, x.section, x.n]),
         g.on(CatSectionRequest, (x) => [x.testPackage, x.path, x.section, x.n]),
       ),
     ),
     named(
       "Usage data and metadata as referenced",
       g.inclusion(
-        "CatSectionRequestUsagedata_testPackage_path_section_in_usagedata", g.hidden, g.on(CatSectionRequestUsagedata, (x) => [x.testPackage, x.path, x.section]),
+        "CatSectionRequestUsagedata_in_usagedata", g.hidden, g.on(CatSectionRequestUsagedata, (x) => [x.testPackage, x.path, x.section]),
         refOf("usagedata"),
       ),
     ),
@@ -520,21 +520,21 @@ export const catRegistrationsOf = <const Root extends string>(qti: RegistryLevel
     named(
       "Section answers its request",
       g.inclusion(
-        "CatSection_testPackage_path_section_n_engine_in_createdRequests_testPackage_path_section_n_engine", g.hidden, g.on(CatSection, (x) => [x.testPackage, x.path, x.section, x.n, x.engine]),
+        "CatSection_testPackage_path_section_n_engine_in_createdRequests", g.hidden, g.on(CatSection, (x) => [x.testPackage, x.path, x.section, x.n, x.engine]),
         g.on(createdRequests, (x) => [x.testPackage, x.path, x.section, x.n, x.engine]),
       ),
     ),
     named(
       "Section answers its request",
       g.inclusion(
-        "createdRequests_testPackage_path_section_n_in_CatSection_testPackage_path_section_n", g.hidden, g.on(createdRequests, (x) => [x.testPackage, x.path, x.section, x.n]),
+        "createdRequests_testPackage_path_section_n_in_CatSection", g.hidden, g.on(createdRequests, (x) => [x.testPackage, x.path, x.section, x.n]),
         g.on(CatSection, (x) => [x.testPackage, x.path, x.section, x.n]),
       ),
     ),
     named(
       "Section answers its request",
       g.inclusion(
-        "uncreatedRequests_testPackage_path_section_n_in_failedEnds_testPackage_path_section_n", g.hidden, g.on(uncreatedRequests, (x) => [x.testPackage, x.path, x.section, x.n]),
+        "uncreatedRequests_testPackage_path_section_n_in_failedEnds", g.hidden, g.on(uncreatedRequests, (x) => [x.testPackage, x.path, x.section, x.n]),
         g.on(failedEnds, (x) => [x.testPackage, x.path, x.section, x.n]),
       ),
     ),
@@ -542,7 +542,7 @@ export const catRegistrationsOf = <const Root extends string>(qti: RegistryLevel
     named(
       "Read after registration",
       g.inclusion(
-        "CatSectionRead_testPackage_path_section_n_in_CatSection_testPackage_path_section_n", g.hidden, g.on(CatSectionRead, (x) => [x.testPackage, x.path, x.section, x.n]),
+        "CatSectionRead_testPackage_path_section_n_in_CatSection", g.hidden, g.on(CatSectionRead, (x) => [x.testPackage, x.path, x.section, x.n]),
         g.on(CatSection, (x) => [x.testPackage, x.path, x.section, x.n]),
       ),
     ),
@@ -553,7 +553,7 @@ export const catRegistrationsOf = <const Root extends string>(qti: RegistryLevel
     named(
       "Read after registration",
       g.inclusion(
-        "CatSectionRead_where_testPackage_path_section_n_pred_r_in_CatSectionRead_testPackage_path_section_n_r", g.hidden, g.on(
+        "CatSectionRead_where_in_CatSectionRead", g.hidden, g.on(
           g.select(CatSectionRead, (r) => g.gt(r.r, 1n)), (x) => [x.testPackage, x.path, x.section, x.n, g.pred(x.r)]),
         g.on(CatSectionRead, (x) => [x.testPackage, x.path, x.section, x.n, x.r]),
       ),
@@ -561,49 +561,49 @@ export const catRegistrationsOf = <const Root extends string>(qti: RegistryLevel
     named(
       "Read after registration",
       g.inclusion(
-        "CatSectionReadItem_testPackage_path_section_n_r_in_CatSectionRead_testPackage_path_section_n_r", g.hidden, g.on(CatSectionReadItem, (x) => [x.testPackage, x.path, x.section, x.n, x.r]),
+        "CatSectionReadItem_in_CatSectionRead", g.hidden, g.on(CatSectionReadItem, (x) => [x.testPackage, x.path, x.section, x.n, x.r]),
         g.on(CatSectionRead, (x) => [x.testPackage, x.path, x.section, x.n, x.r]),
       ),
     ),
     named(
       "Read after registration",
       g.inclusion(
-        "CatSectionReadSection_testPackage_path_section_n_r_in_CatSectionRead_testPackage_path_section_n_r", g.hidden, g.on(CatSectionReadSection, (x) => [x.testPackage, x.path, x.section, x.n, x.r]),
+        "CatSectionReadSection_in_CatSectionRead", g.hidden, g.on(CatSectionReadSection, (x) => [x.testPackage, x.path, x.section, x.n, x.r]),
         g.on(CatSectionRead, (x) => [x.testPackage, x.path, x.section, x.n, x.r]),
       ),
     ),
     named(
       "Read after registration",
       g.inclusion(
-        "CatSectionReadUsagedata_testPackage_path_section_n_r_in_CatSectionRead_testPackage_path_section_n_r", g.hidden, g.on(CatSectionReadUsagedata, (x) => [x.testPackage, x.path, x.section, x.n, x.r]),
+        "CatSectionReadUsagedata_in_CatSectionRead", g.hidden, g.on(CatSectionReadUsagedata, (x) => [x.testPackage, x.path, x.section, x.n, x.r]),
         g.on(CatSectionRead, (x) => [x.testPackage, x.path, x.section, x.n, x.r]),
       ),
     ),
     named(
       "Read after registration",
       g.inclusion(
-        "CatSectionReadMetadata_testPackage_path_section_n_r_in_CatSectionRead_testPackage_path_section_n_r", g.hidden, g.on(CatSectionReadMetadata, (x) => [x.testPackage, x.path, x.section, x.n, x.r]),
+        "CatSectionReadMetadata_in_CatSectionRead", g.hidden, g.on(CatSectionReadMetadata, (x) => [x.testPackage, x.path, x.section, x.n, x.r]),
         g.on(CatSectionRead, (x) => [x.testPackage, x.path, x.section, x.n, x.r]),
       ),
     ),
     named(
       "Read after registration",
       g.inclusion(
-        "CatSectionRead_testPackage_path_section_n_r_in_CatSectionReadSection_testPackage_path_section_n_r", g.hidden, g.on(CatSectionRead, (x) => [x.testPackage, x.path, x.section, x.n, x.r]),
+        "CatSectionRead_in_CatSectionReadSection", g.hidden, g.on(CatSectionRead, (x) => [x.testPackage, x.path, x.section, x.n, x.r]),
         g.on(CatSectionReadSection, (x) => [x.testPackage, x.path, x.section, x.n, x.r]),
       ),
     ),
     named(
       "Registration ended once",
       g.inclusion(
-        "CatSectionEnd_testPackage_path_section_n_in_CatSectionRequest_testPackage_path_section_n", g.hidden, g.on(CatSectionEnd, (x) => [x.testPackage, x.path, x.section, x.n]),
+        "CatSectionEnd_testPackage_path_section_n_in_CatSectionRequest", g.hidden, g.on(CatSectionEnd, (x) => [x.testPackage, x.path, x.section, x.n]),
         g.on(CatSectionRequest, (x) => [x.testPackage, x.path, x.section, x.n]),
       ),
     ),
     named(
       "Registration ended once",
       g.inclusion(
-        "CatSectionEnd_where_testPackage_path_section_n_in_CatSection_testPackage_path_section_n", g.hidden, g.on(
+        "CatSectionEnd_where_testPackage_path_section_n_in_CatSection", g.hidden, g.on(
           g.select(CatSectionEnd, (e) => g.isIn(e.by, CatSectionEndBy.value.retired, CatSectionEndBy.value.unknown)), (x) => [x.testPackage, x.path, x.section, x.n]),
         g.on(CatSection, (x) => [x.testPackage, x.path, x.section, x.n]),
       ),
@@ -611,14 +611,14 @@ export const catRegistrationsOf = <const Root extends string>(qti: RegistryLevel
     named(
       "Registration ended once",
       g.inclusion(
-        "failedEnds_testPackage_path_section_n_in_uncreatedRequests_testPackage_path_section_n", g.hidden, g.on(failedEnds, (x) => [x.testPackage, x.path, x.section, x.n]),
+        "failedEnds_testPackage_path_section_n_in_uncreatedRequests", g.hidden, g.on(failedEnds, (x) => [x.testPackage, x.path, x.section, x.n]),
         g.on(uncreatedRequests, (x) => [x.testPackage, x.path, x.section, x.n]),
       ),
     ),
     named(
       "Incident of a registration",
       g.inclusion(
-        "CatSectionIncident_testPackage_path_section_n_in_CatSectionRequest_testPackage_path_section_n", g.hidden, g.on(CatSectionIncident, (x) => [x.testPackage, x.path, x.section, x.n]),
+        "CatSectionIncident_in_CatSectionRequest", g.hidden, g.on(CatSectionIncident, (x) => [x.testPackage, x.path, x.section, x.n]),
         g.on(CatSectionRequest, (x) => [x.testPackage, x.path, x.section, x.n]),
       ),
     ),
@@ -629,7 +629,7 @@ export const catRegistrationsOf = <const Root extends string>(qti: RegistryLevel
     named(
       "Incident of a registration",
       g.inclusion(
-        "CatSectionIncident_where_testPackage_path_section_n_pred_i_in_CatSectionIncident_testPackage_path_section_n_i", g.hidden, g.on(
+        "CatSectionIncident_where_in_CatSectionIncident", g.hidden, g.on(
           g.select(CatSectionIncident, (c) => g.gt(c.i, 1n)), (x) => [x.testPackage, x.path, x.section, x.n, g.pred(x.i)]),
         g.on(CatSectionIncident, (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
       ),
@@ -647,7 +647,7 @@ export const catRegistrationsOf = <const Root extends string>(qti: RegistryLevel
     named(
       "Incident of a registration",
       g.inclusion(
-        "CatSectionIncidentInvalid_testPackage_path_section_n_i_in_CatSectionIncident_testPackage_path_section_n_i", g.hidden, g.on(CatSectionIncidentInvalid, (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
+        "CatSectionIncidentInvalid_in_CatSectionIncident", g.hidden, g.on(CatSectionIncidentInvalid, (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
         g.on(CatSectionIncident, (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
       ),
     ),
@@ -658,7 +658,7 @@ export const catRegistrationsOf = <const Root extends string>(qti: RegistryLevel
     named(
       "Incident of a registration",
       g.inclusion(
-        "CatSectionIncidentMinor_where_testPackage_path_section_n_i_pred_m_in_CatSectionIncidentMinor_testPackage_path_section_n_i_m", g.hidden, g.on(
+        "CatSectionIncidentMinor_where_in_CatSectionIncidentMinor", g.hidden, g.on(
           g.select(CatSectionIncidentMinor, (c) => g.gt(c.m, 1n)), (x) => [x.testPackage, x.path, x.section, x.n, x.i, g.pred(x.m)]),
         g.on(CatSectionIncidentMinor, (x) => [x.testPackage, x.path, x.section, x.n, x.i, x.m]),
       ),
@@ -666,21 +666,21 @@ export const catRegistrationsOf = <const Root extends string>(qti: RegistryLevel
     named(
       "Status of its kind",
       g.inclusion(
-        "CatSectionIncidentStatus_testPackage_path_section_n_i_in_statusIncidents_testPackage_path_section_n_i", g.hidden, g.on(CatSectionIncidentStatus, (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
+        "CatSectionIncidentStatus_in_statusIncidents", g.hidden, g.on(CatSectionIncidentStatus, (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
         g.on(statusIncidents, (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
       ),
     ),
     named(
       "Status of its kind",
       g.inclusion(
-        "statusIncidents_testPackage_path_section_n_i_in_CatSectionIncidentStatus_testPackage_path_section_n_i", g.hidden, g.on(statusIncidents, (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
+        "statusIncidents_in_CatSectionIncidentStatus", g.hidden, g.on(statusIncidents, (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
         g.on(CatSectionIncidentStatus, (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
       ),
     ),
     named(
       "Status of its kind",
       g.inclusion(
-        "CatSectionIncidentInvalid_where_testPackage_path_section_n_i_in_CatSectionIncident_where_testPackage_path_section_n_i", g.hidden, g.on(
+        "CatSectionIncidentInvalid_where_in_CatSectionIncident_where", g.hidden, g.on(
           g.select(CatSectionIncidentInvalid, (v) => g.eq(v.rule, CatInvalidRule.value.statusTerm)), (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
         g.on(
           g.select(CatSectionIncident, (c) => g.not(c.status)), (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
@@ -689,21 +689,21 @@ export const catRegistrationsOf = <const Root extends string>(qti: RegistryLevel
     named(
       "Status of its kind",
       g.inclusion(
-        "CatSectionIncidentMinor_testPackage_path_section_n_i_in_CatSectionIncidentStatus_testPackage_path_section_n_i", g.hidden, g.on(CatSectionIncidentMinor, (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
+        "CatSectionIncidentMinor_in_CatSectionIncidentStatus", g.hidden, g.on(CatSectionIncidentMinor, (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
         g.on(CatSectionIncidentStatus, (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
       ),
     ),
     named(
       "Status of its kind",
       g.inclusion(
-        "CatSectionIncidentDescription_testPackage_path_section_n_i_in_CatSectionIncidentStatus_testPackage_path_section_n_i", g.hidden, g.on(CatSectionIncidentDescription, (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
+        "CatSectionIncidentDescription_in_CatSectionIncidentStatus", g.hidden, g.on(CatSectionIncidentDescription, (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
         g.on(CatSectionIncidentStatus, (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
       ),
     ),
     named(
       "Status of its kind",
       g.inclusion(
-        "CatSectionIncidentInvalid_where_testPackage_path_section_n_i_in_CatSectionIncidentStatus_testPackage_path_section_n_i", g.hidden, g.on(
+        "CatSectionIncidentInvalid_where_in_CatSectionIncidentStatus", g.hidden, g.on(
           g.select(CatSectionIncidentInvalid, (v) => g.ne(v.rule, CatInvalidRule.value.statusTerm)), (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
         g.on(CatSectionIncidentStatus, (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
       ),
@@ -711,7 +711,7 @@ export const catRegistrationsOf = <const Root extends string>(qti: RegistryLevel
     named(
       "Status of its kind",
       g.inclusion(
-        "warning_in_CatSectionIncidentStatus_where_testPackage_path_section_n_i", g.hidden, incidentOf("warning"),
+        "warning_in_CatSectionIncidentStatus_where", g.hidden, incidentOf("warning"),
         g.on(
           g.select(CatSectionIncidentStatus, (s) =>
             g.and(g.eq(s.codeMajor, CodeMajor.value.success), g.eq(s.severity, Severity.value.warning)),
@@ -721,7 +721,7 @@ export const catRegistrationsOf = <const Root extends string>(qti: RegistryLevel
     named(
       "Status of its kind",
       g.inclusion(
-        "failure_in_CatSectionIncidentStatus_where_testPackage_path_section_n_i", g.hidden, incidentOf("failure"),
+        "failure_in_CatSectionIncidentStatus_where", g.hidden, incidentOf("failure"),
         g.on(
           g.select(CatSectionIncidentStatus, (s) =>
             g.and(
@@ -734,14 +734,14 @@ export const catRegistrationsOf = <const Root extends string>(qti: RegistryLevel
     named(
       "Status of its kind",
       g.inclusion(
-        "invalid_in_CatSectionIncidentInvalid_testPackage_path_section_n_i", g.hidden, incidentOf("invalid"),
+        "invalid_in_CatSectionIncidentInvalid", g.hidden, incidentOf("invalid"),
         g.on(CatSectionIncidentInvalid, (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
       ),
     ),
     named(
       "Status of its kind",
       g.inclusion(
-        "CatSectionIncidentInvalid_testPackage_path_section_n_i_in_invalid", g.hidden, g.on(CatSectionIncidentInvalid, (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
+        "CatSectionIncidentInvalid_in_invalid", g.hidden, g.on(CatSectionIncidentInvalid, (x) => [x.testPackage, x.path, x.section, x.n, x.i]),
         incidentOf("invalid"),
       ),
     ),

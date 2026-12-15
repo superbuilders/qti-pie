@@ -639,28 +639,28 @@ const FeedBesideLatestRules = g
     named(
       "Session in an adaptive section of its test",
       g.inclusion(
-        "CatSessionSection_package_path_section_in_AdaptiveSection_package_path_section", g.hidden, g.on(CatSessionSection, (x) => [x.package, x.path, x.section]),
+        "CatSessionSection_package_path_section_in_AdaptiveSection", g.hidden, g.on(CatSessionSection, (x) => [x.package, x.path, x.section]),
         g.on(AdaptiveSection, (x) => [x.package, x.path, x.section]),
       ),
     ),
     named(
       "Session on a usable registration",
       g.inclusion(
-        "CatSessionRegistration_package_path_section_n_in_CatSection_testPackage_path_section_n", g.hidden, g.on(CatSessionRegistration, (x) => [x.package, x.path, x.section, x.n]),
+        "CatSessionRegistration_package_path_section_n_in_CatSection", g.hidden, g.on(CatSessionRegistration, (x) => [x.package, x.path, x.section, x.n]),
         g.on(CatSection, (x) => [x.testPackage, x.path, x.section, x.n]),
       ),
     ),
     named(
       "Session answers its request",
       g.inclusion(
-        "CatSessionEngine_package_path_section_n_engine_in_CatSection_testPackage_path_section_n_engine", g.hidden, g.on(CatSessionEngine, (x) => [x.package, x.path, x.section, x.n, x.engine]),
+        "CatSessionEngine_package_path_section_n_engine_in_CatSection", g.hidden, g.on(CatSessionEngine, (x) => [x.package, x.path, x.section, x.n, x.engine]),
         g.on(CatSection, (x) => [x.testPackage, x.path, x.section, x.n, x.engine]),
       ),
     ),
     named(
       "Staged from the pool",
       g.inclusion(
-        "CatStagedItem_package_path_section_item_in_AdaptivePoolItem_package_path_section_item", g.hidden, g.on(CatStagedItem, (x) => [x.package, x.path, x.section, x.item]),
+        "CatStagedItem_package_path_section_item_in_AdaptivePoolItem", g.hidden, g.on(CatStagedItem, (x) => [x.package, x.path, x.section, x.item]),
         g.on(AdaptivePoolItem, (x) => [x.package, x.path, x.section, x.item]),
       ),
     ),
@@ -691,7 +691,7 @@ const FeedBesideLatestRules = g
     named(
       "Withdrawn at an administration's end",
       g.inclusion(
-        "WithdrawnPart_child_stage_part_in_PartEnd_where_child_stage_part", g.hidden, g.on(WithdrawnPart, (x) => [x.child, x.stage, x.part]),
+        "WithdrawnPart_child_stage_part_in_PartEnd_where", g.hidden, g.on(WithdrawnPart, (x) => [x.child, x.stage, x.part]),
         g.on(
           g.select(PartEnd, (p) => g.eq(p.by, PartEndBy.value.event)), (x) => [x.child, x.stage, x.part]),
       ),
@@ -722,21 +722,21 @@ const FeedBesideLatestRules = g
     named(
       "Reported attempt processed",
       g.inclusion(
-        "ReportedPoolItem_testPackage_test_section_package_path_in_AdaptivePoolItem_package_path_section_itemPackage_document", g.hidden, g.on(ReportedPoolItem, (x) => [x.testPackage, x.test, x.section, x.package, x.path]),
+        "ReportedPoolItem_in_AdaptivePoolItem", g.hidden, g.on(ReportedPoolItem, (x) => [x.testPackage, x.test, x.section, x.package, x.path]),
         g.on(AdaptivePoolItem, (x) => [x.package, x.path, x.section, x.itemPackage, x.document]),
       ),
     ),
     named(
       "Outcome of a pool item",
       g.inclusion(
-        "CatOutcomeScope_testPackage_test_section_package_path_in_AdaptivePoolItem_package_path_section_itemPackage_document", g.hidden, g.on(CatOutcomeScope, (x) => [x.testPackage, x.test, x.section, x.package, x.path]),
+        "CatOutcomeScope_in_AdaptivePoolItem", g.hidden, g.on(CatOutcomeScope, (x) => [x.testPackage, x.test, x.section, x.package, x.path]),
         g.on(AdaptivePoolItem, (x) => [x.package, x.path, x.section, x.itemPackage, x.document]),
       ),
     ),
     named(
       "Values of an outcome",
       g.inclusion(
-        "CatValueTag_child_stage_section_s_o_baseType_in_CatOutcomeBaseType_child_stage_section_s_o_baseType", g.hidden, g.on(CatValueTag, (x) => [x.child, x.stage, x.section, x.s, x.o, x.baseType]),
+        "CatValueTag_in_CatOutcomeBaseType", g.hidden, g.on(CatValueTag, (x) => [x.child, x.stage, x.section, x.s, x.o, x.baseType]),
         g.on(CatOutcomeBaseType, (x) => [x.child, x.stage, x.section, x.s, x.o, x.baseType]),
       ),
     ),
@@ -758,32 +758,32 @@ const FeedBesideLatestRules = g
       "Feeds its scope",
       g.tupleConstraint("Every_outcome_merged", g.hidden, UnmergedOutcome, (c) => g.lt(c.o, c.o)),
     ),
-    named("One owner a test outcome", g.key("CatTestOutcomeOwner_child_stage_target_key", g.hidden, g.on(CatTestOutcomeOwner, (x) => [x.child, x.stage, x.target]))),
+    named("One owner a test outcome", g.key("CatTestOutcomeOwner_key", g.hidden, g.on(CatTestOutcomeOwner, (x) => [x.child, x.stage, x.target]))),
     named(
       "One latest engine value",
       g.inclusion(
-        "CatTestFeed_child_stage_target_in_CatTestOutcomeLatest_child_stage_target", g.hidden, g.on(CatTestFeed, (x) => [x.child, x.stage, x.target]),
+        "CatTestFeed_child_stage_target_in_CatTestOutcomeLatest", g.hidden, g.on(CatTestFeed, (x) => [x.child, x.stage, x.target]),
         g.on(CatTestOutcomeLatest, (x) => [x.child, x.stage, x.target]),
       ),
     ),
     named(
       "One latest engine value",
       g.inclusion(
-        "CatItemFeed_child_stage_package_path_target_in_CatItemOutcomeLatest_child_stage_package_path_target", g.hidden, g.on(CatItemFeed, (x) => [x.child, x.stage, x.package, x.path, x.target]),
+        "CatItemFeed_in_CatItemOutcomeLatest", g.hidden, g.on(CatItemFeed, (x) => [x.child, x.stage, x.package, x.path, x.target]),
         g.on(CatItemOutcomeLatest, (x) => [x.child, x.stage, x.package, x.path, x.target]),
       ),
     ),
     named(
       "One latest engine value",
       g.inclusion(
-        "CatTestOutcomeLatest_child_stage_section_s_o_target_in_CatTestFeed_child_stage_section_s_o_target", g.hidden, g.on(CatTestOutcomeLatest, (x) => [x.child, x.stage, x.section, x.s, x.o, x.target]),
+        "CatTestOutcomeLatest_in_CatTestFeed", g.hidden, g.on(CatTestOutcomeLatest, (x) => [x.child, x.stage, x.section, x.s, x.o, x.target]),
         g.on(CatTestFeed, (x) => [x.child, x.stage, x.section, x.s, x.o, x.target]),
       ),
     ),
     named(
       "One latest engine value",
       g.inclusion(
-        "CatItemOutcomeLatest_child_stage_section_s_o_package_path_target_in_CatItemFeed_child_stage_section_s_o_package_path_target", g.hidden, g.on(
+        "CatItemOutcomeLatest_in_CatItemFeed", g.hidden, g.on(
           CatItemOutcomeLatest, (x) => [x.child, x.stage, x.section, x.s, x.o, x.package, x.path, x.target]),
         g.on(CatItemFeed, (x) => [x.child, x.stage, x.section, x.s, x.o, x.package, x.path, x.target]),
       ),
@@ -809,7 +809,7 @@ const FeedBesideLatestRules = g
        * instant: no writer can store a CatSubmissionAttempt at any other `at`.
        */
       g.inclusion(
-        "CatSubmissionAttempt_child_stage_package_path_at_in_ProcessedAttempt_child_stage_package_path_at", g.hidden,
+        "CatSubmissionAttempt_in_ProcessedAttempt", g.hidden,
         g.on(CatSubmissionAttempt, (x) => [x.child, x.stage, x.package, x.path, x.at]),
         g.on(ProcessedAttempt, (x) => [x.child, x.stage, x.package, x.path, x.at]),
       ),

@@ -2016,7 +2016,7 @@ const SittingOrderRules = g
   const testSnapshotOfItsSession = named(
     "Test snapshot of its session",
     g.inclusion(
-      "TestSnapshot_child_stage_package_path_at_in_SessionSnapshot_child_stage_package_path_at", g.hidden, g.on(TestSnapshot, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+      "TestSnapshot_child_stage_package_path_at_in_SessionSnapshot", g.hidden, g.on(TestSnapshot, (x) => [x.child, x.stage, x.package, x.path, x.at]),
       g.on(SessionSnapshot, (x) => [x.child, x.stage, x.package, x.path, x.at]),
     ),
   );
@@ -2034,7 +2034,7 @@ const SittingOrderRules = g
     named(
       "Recorded at its item",
       g.inclusion(
-        "RecordedRefItem_itemPackage_itemPath_in_RecordedItem_package_path", g.hidden, g.on(RecordedRefItem, (x) => [x.itemPackage, x.itemPath]),
+        "RecordedRefItem_itemPackage_itemPath_in_RecordedItem", g.hidden, g.on(RecordedRefItem, (x) => [x.itemPackage, x.itemPath]),
         g.on(RecordedItem, (x) => [x.package, x.path]),
       ),
     ),
@@ -2045,28 +2045,28 @@ const SittingOrderRules = g
     named(
       "Registered delivered",
       g.inclusion(
-        "CatSectionRequest_testPackage_path_in_DeliveredTest_package_path", g.hidden, g.on(CatSectionRequest, (x) => [x.testPackage, x.path]),
+        "CatSectionRequest_testPackage_path_in_DeliveredTest", g.hidden, g.on(CatSectionRequest, (x) => [x.testPackage, x.path]),
         g.on(DeliveredTest, (x) => [x.package, x.path]),
       ),
     ),
     named(
       "Timed part budgeted",
       g.inclusion(
-        "TimedSittingPart_child_stage_part_in_PartAllowance_child_stage_part", g.hidden, g.on(TimedSittingPart, (x) => [x.child, x.stage, x.part]),
+        "TimedSittingPart_child_stage_part_in_PartAllowance", g.hidden, g.on(TimedSittingPart, (x) => [x.child, x.stage, x.part]),
         g.on(PartAllowance, (x) => [x.child, x.stage, x.part]),
       ),
     ),
     named(
       "Budget of a timed part",
       g.inclusion(
-        "PartBudget_child_stage_part_in_TimedSittingPart_child_stage_part", g.hidden, g.on(PartBudget, (x) => [x.child, x.stage, x.part]),
+        "PartBudget_child_stage_part_in_TimedSittingPart", g.hidden, g.on(PartBudget, (x) => [x.child, x.stage, x.part]),
         g.on(TimedSittingPart, (x) => [x.child, x.stage, x.part]),
       ),
     ),
     named(
       "Budget of a timed part",
       g.inclusion(
-        "PartUnlimited_child_stage_part_in_TimedSittingPart_child_stage_part", g.hidden, g.on(PartUnlimited, (x) => [x.child, x.stage, x.part]),
+        "PartUnlimited_child_stage_part_in_TimedSittingPart", g.hidden, g.on(PartUnlimited, (x) => [x.child, x.stage, x.part]),
         g.on(TimedSittingPart, (x) => [x.child, x.stage, x.part]),
       ),
     ),

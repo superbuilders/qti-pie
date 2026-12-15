@@ -475,7 +475,7 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, unit: g.LockGroup, l
   const placedPriors = named(
     "Placed from the first",
     g.inclusion(
-      "MemberPlace_where_child_stage_prior_in_MemberPlace_child_stage_place", g.hidden, g.on(
+      "MemberPlace_where_child_stage_prior_in_MemberPlace", g.hidden, g.on(
         g.select(MemberPlace, (p) => g.gt(p.place, 1n)), (x) => [x.child, x.stage, x.prior]),
       g.on(MemberPlace, (x) => [x.child, x.stage, x.place]),
     ),
@@ -556,7 +556,7 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, unit: g.LockGroup, l
     named(
       "Windows in turn",
       g.inclusion(
-        "Presence_where_child_stage_prior_priorEnd_priorK_in_Presence_child_stage_n_end_k", g.hidden, g.on(
+        "Presence_where_child_stage_prior_priorEnd_priorK_in_Presence", g.hidden, g.on(
           g.select(Presence, (p) => g.gt(p.n, 0n)), (x) => [x.child, x.stage, x.prior, x.priorEnd, x.priorK]),
         g.on(Presence, (x) => [x.child, x.stage, x.n, x.end, x.k]),
       ),
@@ -620,14 +620,14 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, unit: g.LockGroup, l
     named(
       "Latest window",
       g.inclusion(
-        "PresenceLatest_child_stage_k_n_in_PresenceSessionLast_child_stage_k_n", g.hidden, g.on(PresenceLatest, (x) => [x.child, x.stage, x.k, x.n]),
+        "PresenceLatest_child_stage_k_n_in_PresenceSessionLast", g.hidden, g.on(PresenceLatest, (x) => [x.child, x.stage, x.k, x.n]),
         g.on(PresenceSessionLast, (x) => [x.child, x.stage, x.k, x.n]),
       ),
     ),
     named(
       "Latest window",
       g.inclusion(
-        "Presence_where_child_stage_priorK_prior_in_PresenceSessionLast_child_stage_k_n", g.hidden, g.on(
+        "Presence_where_child_stage_priorK_prior_in_PresenceSessionLast", g.hidden, g.on(
           g.select(Presence, (p) => g.lt(p.priorK, p.k)), (x) => [x.child, x.stage, x.priorK, x.prior]),
         g.on(PresenceSessionLast, (x) => [x.child, x.stage, x.k, x.n]),
       ),
@@ -646,14 +646,14 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, unit: g.LockGroup, l
     named(
       "Clock on screen",
       g.inclusion(
-        "PartStretch_child_stage_window_end_in_Presence_child_stage_n_end", g.hidden, g.on(PartStretch, (x) => [x.child, x.stage, x.window, x.end]),
+        "PartStretch_child_stage_window_end_in_Presence", g.hidden, g.on(PartStretch, (x) => [x.child, x.stage, x.window, x.end]),
         g.on(Presence, (x) => [x.child, x.stage, x.n, x.end]),
       ),
     ),
     named(
       "Clock on screen",
       g.inclusion(
-        "PartStretch_where_child_stage_window_from_in_Presence_child_stage_n_from", g.hidden, g.on(
+        "PartStretch_where_child_stage_window_from_in_Presence", g.hidden, g.on(
           g.select(PartStretch, (p) => g.gt(p.n, 0n)), (x) => [x.child, x.stage, x.window, x.from]),
         g.on(Presence, (x) => [x.child, x.stage, x.n, x.from]),
       ),
@@ -661,7 +661,7 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, unit: g.LockGroup, l
     named(
       "Stretches in turn",
       g.inclusion(
-        "PartStretch_where_child_stage_part_prior_priorWindow_in_PartStretch_child_stage_part_n_window", g.hidden, g.on(
+        "PartStretch_where_in_PartStretch", g.hidden, g.on(
           g.select(PartStretch, (p) => g.gt(p.n, 0n)), (x) => [x.child, x.stage, x.part, x.prior, x.priorWindow]),
         g.on(PartStretch, (x) => [x.child, x.stage, x.part, x.n, x.window]),
       ),
@@ -669,7 +669,7 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, unit: g.LockGroup, l
     named(
       "Stretches in turn",
       g.inclusion(
-        "PartClock_child_stage_part_pred_n_in_PartStretch_child_stage_part_n", g.hidden, g.on(PartClock, (x) => [x.child, x.stage, x.part, g.pred(x.n)]),
+        "PartClock_child_stage_part_pred_n_in_PartStretch", g.hidden, g.on(PartClock, (x) => [x.child, x.stage, x.part, g.pred(x.n)]),
         g.on(PartStretch, (x) => [x.child, x.stage, x.part, x.n]),
       ),
     ),
@@ -683,7 +683,7 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, unit: g.LockGroup, l
     named(
       "Banked time",
       g.inclusion(
-        "PartStretch_where_child_stage_part_prior_before_in_PartStretch_child_stage_part_n_reached", g.hidden, g.on(
+        "PartStretch_where_child_stage_part_prior_before_in_PartStretch", g.hidden, g.on(
           g.select(PartStretch, (p) => g.gt(p.n, 0n)), (x) => [x.child, x.stage, x.part, x.prior, x.before]),
         g.on(PartStretch, (x) => [x.child, x.stage, x.part, x.n, x.reached]),
       ),
@@ -715,7 +715,7 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, unit: g.LockGroup, l
     named(
       "Ranked members only",
       g.inclusion(
-        "ShuffleRank_child_stage_package_path_ref_section_in_MemberPlace_child_stage_package_path_ref_section", g.hidden, g.on(ShuffleRank, (x) => [x.child, x.stage, x.package, x.path, x.ref, x.section]),
+        "ShuffleRank_in_MemberPlace", g.hidden, g.on(ShuffleRank, (x) => [x.child, x.stage, x.package, x.path, x.ref, x.section]),
         g.on(MemberPlace, (x) => [x.child, x.stage, x.package, x.path, x.ref, x.section]),
       ),
     ),

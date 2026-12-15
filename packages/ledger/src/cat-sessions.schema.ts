@@ -597,14 +597,14 @@ export const catSessionsOf = <const Root extends string>(
     named(
       "Candidate data of its request",
       g.inclusion(
-        "CatSessionPnp_child_stage_section_in_CatSessionRequest_child_stage_section", g.hidden, g.on(CatSessionPnp, (x) => [x.child, x.stage, x.section]),
+        "CatSessionPnp_child_stage_section_in_CatSessionRequest", g.hidden, g.on(CatSessionPnp, (x) => [x.child, x.stage, x.section]),
         g.on(CatSessionRequest, (x) => [x.child, x.stage, x.section]),
       ),
     ),
     named(
       "Candidate data of its request",
       g.inclusion(
-        "CatPriorData_child_stage_section_in_CatSessionRequest_child_stage_section", g.hidden, g.on(CatPriorData, (x) => [x.child, x.stage, x.section]),
+        "CatPriorData_child_stage_section_in_CatSessionRequest", g.hidden, g.on(CatPriorData, (x) => [x.child, x.stage, x.section]),
         g.on(CatSessionRequest, (x) => [x.child, x.stage, x.section]),
       ),
     ),
@@ -615,7 +615,7 @@ export const catSessionsOf = <const Root extends string>(
     named(
       "Prior data in turn",
       g.inclusion(
-        "CatPriorData_where_child_stage_section_pred_k_in_CatPriorData_child_stage_section_k", g.hidden, g.on(
+        "CatPriorData_where_child_stage_section_pred_k_in_CatPriorData", g.hidden, g.on(
           g.select(CatPriorData, (p) => g.gt(p.k, 1n)), (x) => [x.child, x.stage, x.section, g.pred(x.k)]),
         g.on(CatPriorData, (x) => [x.child, x.stage, x.section, x.k]),
       ),
@@ -623,7 +623,7 @@ export const catSessionsOf = <const Root extends string>(
     named(
       "Session answers its request",
       g.inclusion(
-        "CatSession_child_stage_section_in_CatSessionRequest_child_stage_section", g.hidden, g.on(CatSession, (x) => [x.child, x.stage, x.section]),
+        "CatSession_child_stage_section_in_CatSessionRequest", g.hidden, g.on(CatSession, (x) => [x.child, x.stage, x.section]),
         g.on(CatSessionRequest, (x) => [x.child, x.stage, x.section]),
       ),
     ),
@@ -631,7 +631,7 @@ export const catSessionsOf = <const Root extends string>(
     named(
       "First stage at creation",
       g.inclusion(
-        "CatStage_where_child_stage_section_in_CatSession_child_stage_section", g.hidden, g.on(
+        "CatStage_where_child_stage_section_in_CatSession", g.hidden, g.on(
           g.select(CatStage, (p) => g.eq(p.s, 0n)), (x) => [x.child, x.stage, x.section]),
         g.on(CatSession, (x) => [x.child, x.stage, x.section]),
       ),
@@ -639,7 +639,7 @@ export const catSessionsOf = <const Root extends string>(
     named(
       "First stage at creation",
       g.inclusion(
-        "CatSession_child_stage_section_in_CatStage_where_child_stage_section", g.hidden, g.on(CatSession, (x) => [x.child, x.stage, x.section]),
+        "CatSession_child_stage_section_in_CatStage_where", g.hidden, g.on(CatSession, (x) => [x.child, x.stage, x.section]),
         g.on(
           g.select(CatStage, (p) => g.eq(p.s, 0n)), (x) => [x.child, x.stage, x.section]),
       ),
@@ -647,7 +647,7 @@ export const catSessionsOf = <const Root extends string>(
     named(
       "Stage of an answer",
       g.inclusion(
-        "CatStage_where_child_stage_section_s_in_CatSubmissionAnswer_child_stage_section_s", g.hidden, g.on(
+        "CatStage_where_child_stage_section_s_in_CatSubmissionAnswer", g.hidden, g.on(
           g.select(CatStage, (p) => g.ge(p.s, 1n)), (x) => [x.child, x.stage, x.section, x.s]),
         g.on(CatSubmissionAnswer, (x) => [x.child, x.stage, x.section, x.s]),
       ),
@@ -655,21 +655,21 @@ export const catSessionsOf = <const Root extends string>(
     named(
       "Stage holds items",
       g.inclusion(
-        "CatStageItem_child_stage_section_s_in_CatStage_child_stage_section_s", g.hidden, g.on(CatStageItem, (x) => [x.child, x.stage, x.section, x.s]),
+        "CatStageItem_child_stage_section_s_in_CatStage", g.hidden, g.on(CatStageItem, (x) => [x.child, x.stage, x.section, x.s]),
         g.on(CatStage, (x) => [x.child, x.stage, x.section, x.s]),
       ),
     ),
     named(
       "Stage holds items",
       g.inclusion(
-        "CatStageLength_child_stage_section_s_in_CatStage_child_stage_section_s", g.hidden, g.on(CatStageLength, (x) => [x.child, x.stage, x.section, x.s]),
+        "CatStageLength_child_stage_section_s_in_CatStage", g.hidden, g.on(CatStageLength, (x) => [x.child, x.stage, x.section, x.s]),
         g.on(CatStage, (x) => [x.child, x.stage, x.section, x.s]),
       ),
     ),
     named(
       "Stage holds items",
       g.inclusion(
-        "CatSessionState_child_stage_section_s_in_CatStage_child_stage_section_s", g.hidden, g.on(CatSessionState, (x) => [x.child, x.stage, x.section, x.s]),
+        "CatSessionState_child_stage_section_s_in_CatStage", g.hidden, g.on(CatSessionState, (x) => [x.child, x.stage, x.section, x.s]),
         g.on(CatStage, (x) => [x.child, x.stage, x.section, x.s]),
       ),
     ),
@@ -680,7 +680,7 @@ export const catSessionsOf = <const Root extends string>(
     named(
       "Stage holds items",
       g.inclusion(
-        "CatStageItem_where_child_stage_section_s_pred_i_in_CatStageItem_child_stage_section_s_i", g.hidden, g.on(
+        "CatStageItem_where_child_stage_section_s_pred_i_in_CatStageItem", g.hidden, g.on(
           g.select(CatStageItem, (p) => g.gt(p.i, 1n)), (x) => [x.child, x.stage, x.section, x.s, g.pred(x.i)]),
         g.on(CatStageItem, (x) => [x.child, x.stage, x.section, x.s, x.i]),
       ),
@@ -688,7 +688,7 @@ export const catSessionsOf = <const Root extends string>(
     named(
       "Stage holds items",
       g.inclusion(
-        "CatStage_child_stage_section_s_in_CatStageItem_where_child_stage_section_s", g.hidden, g.on(CatStage, (x) => [x.child, x.stage, x.section, x.s]),
+        "CatStage_child_stage_section_s_in_CatStageItem_where", g.hidden, g.on(CatStage, (x) => [x.child, x.stage, x.section, x.s]),
         g.on(
           g.select(CatStageItem, (p) => g.eq(p.i, 1n)), (x) => [x.child, x.stage, x.section, x.s]),
       ),
@@ -696,7 +696,7 @@ export const catSessionsOf = <const Root extends string>(
     named(
       "Stage length bound",
       g.inclusion(
-        "CatStageLength_where_child_stage_section_s_length_in_CatStageItem_child_stage_section_s_i", g.hidden, g.on(
+        "CatStageLength_where_in_CatStageItem", g.hidden, g.on(
           g.select(CatStageLength, (p) => g.ge(p.length, 1n)), (x) => [x.child, x.stage, x.section, x.s, x.length]),
         g.on(CatStageItem, (x) => [x.child, x.stage, x.section, x.s, x.i]),
       ),
@@ -708,7 +708,7 @@ export const catSessionsOf = <const Root extends string>(
     named(
       "Submissions in turn",
       g.inclusion(
-        "CatSubmission_where_child_stage_section_in_CatSession_child_stage_section", g.hidden, g.on(
+        "CatSubmission_where_child_stage_section_in_CatSession", g.hidden, g.on(
           g.select(CatSubmission, (p) => g.eq(p.s, 1n)), (x) => [x.child, x.stage, x.section]),
         g.on(CatSession, (x) => [x.child, x.stage, x.section]),
       ),
@@ -716,7 +716,7 @@ export const catSessionsOf = <const Root extends string>(
     named(
       "Submissions in turn",
       g.inclusion(
-        "CatSubmission_where_child_stage_section_pred_s_in_CatSubmissionAnswer_child_stage_section_s", g.hidden, g.on(
+        "CatSubmission_where_in_CatSubmissionAnswer", g.hidden, g.on(
           g.select(CatSubmission, (p) => g.gt(p.s, 1n)), (x) => [x.child, x.stage, x.section, g.pred(x.s)]),
         g.on(CatSubmissionAnswer, (x) => [x.child, x.stage, x.section, x.s]),
       ),
@@ -724,28 +724,28 @@ export const catSessionsOf = <const Root extends string>(
     named(
       "Submissions in turn",
       g.inclusion(
-        "CatSubmissionClosing_child_stage_section_s_in_CatSubmission_child_stage_section_s", g.hidden, g.on(CatSubmissionClosing, (x) => [x.child, x.stage, x.section, x.s]),
+        "CatSubmissionClosing_child_stage_section_s_in_CatSubmission", g.hidden, g.on(CatSubmissionClosing, (x) => [x.child, x.stage, x.section, x.s]),
         g.on(CatSubmission, (x) => [x.child, x.stage, x.section, x.s]),
       ),
     ),
     named(
       "Submission answers its claim",
       g.inclusion(
-        "CatSubmissionAnswer_child_stage_section_s_in_CatSubmission_child_stage_section_s", g.hidden, g.on(CatSubmissionAnswer, (x) => [x.child, x.stage, x.section, x.s]),
+        "CatSubmissionAnswer_child_stage_section_s_in_CatSubmission", g.hidden, g.on(CatSubmissionAnswer, (x) => [x.child, x.stage, x.section, x.s]),
         g.on(CatSubmission, (x) => [x.child, x.stage, x.section, x.s]),
       ),
     ),
     named(
       "Reported attempt processed",
       g.inclusion(
-        "CatSubmissionAttempt_child_stage_section_s_in_CatSubmission_child_stage_section_s", g.hidden, g.on(CatSubmissionAttempt, (x) => [x.child, x.stage, x.section, x.s]),
+        "CatSubmissionAttempt_child_stage_section_s_in_CatSubmission", g.hidden, g.on(CatSubmissionAttempt, (x) => [x.child, x.stage, x.section, x.s]),
         g.on(CatSubmission, (x) => [x.child, x.stage, x.section, x.s]),
       ),
     ),
     named(
       "Outcome of an answer",
       g.inclusion(
-        "CatOutcome_child_stage_section_s_in_CatSubmissionAnswer_child_stage_section_s", g.hidden, g.on(CatOutcome, (x) => [x.child, x.stage, x.section, x.s]),
+        "CatOutcome_child_stage_section_s_in_CatSubmissionAnswer", g.hidden, g.on(CatOutcome, (x) => [x.child, x.stage, x.section, x.s]),
         g.on(CatSubmissionAnswer, (x) => [x.child, x.stage, x.section, x.s]),
       ),
     ),
@@ -756,7 +756,7 @@ export const catSessionsOf = <const Root extends string>(
     named(
       "Outcome of an answer",
       g.inclusion(
-        "CatOutcome_where_child_stage_section_s_pred_o_in_CatOutcome_child_stage_section_s_o", g.hidden, g.on(
+        "CatOutcome_where_child_stage_section_s_pred_o_in_CatOutcome", g.hidden, g.on(
           g.select(CatOutcome, (p) => g.gt(p.o, 1n)), (x) => [x.child, x.stage, x.section, x.s, g.pred(x.o)]),
         g.on(CatOutcome, (x) => [x.child, x.stage, x.section, x.s, x.o]),
       ),
@@ -764,70 +764,70 @@ export const catSessionsOf = <const Root extends string>(
     named(
       "Outcome of an answer",
       g.inclusion(
-        "CatOutcomeItem_child_stage_section_s_o_in_CatOutcome_child_stage_section_s_o", g.hidden, g.on(CatOutcomeItem, (x) => [x.child, x.stage, x.section, x.s, x.o]),
+        "CatOutcomeItem_child_stage_section_s_o_in_CatOutcome", g.hidden, g.on(CatOutcomeItem, (x) => [x.child, x.stage, x.section, x.s, x.o]),
         g.on(CatOutcome, (x) => [x.child, x.stage, x.section, x.s, x.o]),
       ),
     ),
     named(
       "Outcome of an answer",
       g.inclusion(
-        "CatOutcomeBaseType_child_stage_section_s_o_in_CatOutcome_child_stage_section_s_o", g.hidden, g.on(CatOutcomeBaseType, (x) => [x.child, x.stage, x.section, x.s, x.o]),
+        "CatOutcomeBaseType_child_stage_section_s_o_in_CatOutcome", g.hidden, g.on(CatOutcomeBaseType, (x) => [x.child, x.stage, x.section, x.s, x.o]),
         g.on(CatOutcome, (x) => [x.child, x.stage, x.section, x.s, x.o]),
       ),
     ),
     named(
       "Outcome of an answer",
       g.inclusion(
-        "CatOutcomeView_child_stage_section_s_o_in_CatOutcome_child_stage_section_s_o", g.hidden, g.on(CatOutcomeView, (x) => [x.child, x.stage, x.section, x.s, x.o]),
+        "CatOutcomeView_child_stage_section_s_o_in_CatOutcome", g.hidden, g.on(CatOutcomeView, (x) => [x.child, x.stage, x.section, x.s, x.o]),
         g.on(CatOutcome, (x) => [x.child, x.stage, x.section, x.s, x.o]),
       ),
     ),
     named(
       "Outcome of an answer",
       g.inclusion(
-        "CatOutcomeInterpretation_child_stage_section_s_o_in_CatOutcome_child_stage_section_s_o", g.hidden, g.on(CatOutcomeInterpretation, (x) => [x.child, x.stage, x.section, x.s, x.o]),
+        "CatOutcomeInterpretation_child_stage_section_s_o_in_CatOutcome", g.hidden, g.on(CatOutcomeInterpretation, (x) => [x.child, x.stage, x.section, x.s, x.o]),
         g.on(CatOutcome, (x) => [x.child, x.stage, x.section, x.s, x.o]),
       ),
     ),
     named(
       "Outcome of an answer",
       g.inclusion(
-        "CatOutcomeLongInterpretation_child_stage_section_s_o_in_CatOutcome_child_stage_section_s_o", g.hidden, g.on(CatOutcomeLongInterpretation, (x) => [x.child, x.stage, x.section, x.s, x.o]),
+        "CatOutcomeLongInterpretation_in_CatOutcome", g.hidden, g.on(CatOutcomeLongInterpretation, (x) => [x.child, x.stage, x.section, x.s, x.o]),
         g.on(CatOutcome, (x) => [x.child, x.stage, x.section, x.s, x.o]),
       ),
     ),
     named(
       "Outcome of an answer",
       g.inclusion(
-        "CatOutcomeNormalMaximum_child_stage_section_s_o_in_CatOutcome_child_stage_section_s_o", g.hidden, g.on(CatOutcomeNormalMaximum, (x) => [x.child, x.stage, x.section, x.s, x.o]),
+        "CatOutcomeNormalMaximum_child_stage_section_s_o_in_CatOutcome", g.hidden, g.on(CatOutcomeNormalMaximum, (x) => [x.child, x.stage, x.section, x.s, x.o]),
         g.on(CatOutcome, (x) => [x.child, x.stage, x.section, x.s, x.o]),
       ),
     ),
     named(
       "Outcome of an answer",
       g.inclusion(
-        "CatOutcomeNormalMinimum_child_stage_section_s_o_in_CatOutcome_child_stage_section_s_o", g.hidden, g.on(CatOutcomeNormalMinimum, (x) => [x.child, x.stage, x.section, x.s, x.o]),
+        "CatOutcomeNormalMinimum_child_stage_section_s_o_in_CatOutcome", g.hidden, g.on(CatOutcomeNormalMinimum, (x) => [x.child, x.stage, x.section, x.s, x.o]),
         g.on(CatOutcome, (x) => [x.child, x.stage, x.section, x.s, x.o]),
       ),
     ),
     named(
       "Outcome of an answer",
       g.inclusion(
-        "CatOutcomeMasteryValue_child_stage_section_s_o_in_CatOutcome_child_stage_section_s_o", g.hidden, g.on(CatOutcomeMasteryValue, (x) => [x.child, x.stage, x.section, x.s, x.o]),
+        "CatOutcomeMasteryValue_child_stage_section_s_o_in_CatOutcome", g.hidden, g.on(CatOutcomeMasteryValue, (x) => [x.child, x.stage, x.section, x.s, x.o]),
         g.on(CatOutcome, (x) => [x.child, x.stage, x.section, x.s, x.o]),
       ),
     ),
     named(
       "Outcome of an answer",
       g.inclusion(
-        "CatOutcomeValue_child_stage_section_s_o_in_CatOutcome_child_stage_section_s_o", g.hidden, g.on(CatOutcomeValue, (x) => [x.child, x.stage, x.section, x.s, x.o]),
+        "CatOutcomeValue_child_stage_section_s_o_in_CatOutcome", g.hidden, g.on(CatOutcomeValue, (x) => [x.child, x.stage, x.section, x.s, x.o]),
         g.on(CatOutcome, (x) => [x.child, x.stage, x.section, x.s, x.o]),
       ),
     ),
     named(
       "Outcome of an answer",
       g.inclusion(
-        "CatEngineContext_child_stage_section_s_in_CatSubmissionAnswer_child_stage_section_s", g.hidden, g.on(CatEngineContext, (x) => [x.child, x.stage, x.section, x.s]),
+        "CatEngineContext_child_stage_section_s_in_CatSubmissionAnswer", g.hidden, g.on(CatEngineContext, (x) => [x.child, x.stage, x.section, x.s]),
         g.on(CatSubmissionAnswer, (x) => [x.child, x.stage, x.section, x.s]),
       ),
     ),
@@ -838,7 +838,7 @@ export const catSessionsOf = <const Root extends string>(
     named(
       "Outcome of an answer",
       g.inclusion(
-        "CatEngineContext_where_child_stage_section_s_pred_j_in_CatEngineContext_child_stage_section_s_j", g.hidden, g.on(
+        "CatEngineContext_where_in_CatEngineContext", g.hidden, g.on(
           g.select(CatEngineContext, (p) => g.gt(p.j, 1n)), (x) => [x.child, x.stage, x.section, x.s, g.pred(x.j)]),
         g.on(CatEngineContext, (x) => [x.child, x.stage, x.section, x.s, x.j]),
       ),
@@ -846,14 +846,14 @@ export const catSessionsOf = <const Root extends string>(
     named(
       "Values of an outcome",
       g.inclusion(
-        "CatOutcomeValue_child_stage_section_s_o_pred_v_in_CatOutcomeValue_child_stage_section_s_o_v", g.hidden, g.on(CatOutcomeValue, (x) => [x.child, x.stage, x.section, x.s, x.o, g.pred(x.v)]),
+        "CatOutcomeValue_in_CatOutcomeValue", g.hidden, g.on(CatOutcomeValue, (x) => [x.child, x.stage, x.section, x.s, x.o, g.pred(x.v)]),
         g.on(CatOutcomeValue, (x) => [x.child, x.stage, x.section, x.s, x.o, x.v]),
       ),
     ),
     named(
       "Values of an outcome",
       g.inclusion(
-        "CatOutcomeValue_where_child_stage_section_s_o_in_CatOutcome_where_child_stage_section_s_o", g.hidden, g.on(
+        "CatOutcomeValue_where_in_CatOutcome_where", g.hidden, g.on(
           g.select(CatOutcomeValue, (p) => g.ge(p.v, 1n)), (x) => [x.child, x.stage, x.section, x.s, x.o]),
         g.on(
           g.select(CatOutcome, (p) => g.isIn(p.cardinality, Cardinality.value.multiple, Cardinality.value.ordered, Cardinality.value.record)), (x) => [x.child, x.stage, x.section, x.s, x.o]),
@@ -862,14 +862,14 @@ export const catSessionsOf = <const Root extends string>(
     named(
       "Values of an outcome",
       g.inclusion(
-        "CatOutcomeValueField_child_stage_section_s_o_v_in_CatOutcomeValue_child_stage_section_s_o_v", g.hidden, g.on(CatOutcomeValueField, (x) => [x.child, x.stage, x.section, x.s, x.o, x.v]),
+        "CatOutcomeValueField_in_CatOutcomeValue", g.hidden, g.on(CatOutcomeValueField, (x) => [x.child, x.stage, x.section, x.s, x.o, x.v]),
         g.on(CatOutcomeValue, (x) => [x.child, x.stage, x.section, x.s, x.o, x.v]),
       ),
     ),
     named(
       "Values of an outcome",
       g.inclusion(
-        "CatOutcomeValueField_child_stage_section_s_o_in_CatOutcome_where_child_stage_section_s_o", g.hidden, g.on(CatOutcomeValueField, (x) => [x.child, x.stage, x.section, x.s, x.o]),
+        "CatOutcomeValueField_in_CatOutcome_where", g.hidden, g.on(CatOutcomeValueField, (x) => [x.child, x.stage, x.section, x.s, x.o]),
         g.on(
           g.select(CatOutcome, (p) => g.eq(p.cardinality, Cardinality.value.record)), (x) => [x.child, x.stage, x.section, x.s, x.o]),
       ),
@@ -877,7 +877,7 @@ export const catSessionsOf = <const Root extends string>(
     named(
       "Values of an outcome",
       g.inclusion(
-        "CatOutcomeBaseType_child_stage_section_s_o_in_CatOutcome_where_child_stage_section_s_o", g.hidden, g.on(CatOutcomeBaseType, (x) => [x.child, x.stage, x.section, x.s, x.o]),
+        "CatOutcomeBaseType_child_stage_section_s_o_in_CatOutcome_where", g.hidden, g.on(CatOutcomeBaseType, (x) => [x.child, x.stage, x.section, x.s, x.o]),
         g.on(
           g.select(CatOutcome, (p) => g.isIn(p.cardinality, Cardinality.value.single, Cardinality.value.multiple, Cardinality.value.ordered)), (x) => [x.child, x.stage, x.section, x.s, x.o]),
       ),
@@ -885,7 +885,7 @@ export const catSessionsOf = <const Root extends string>(
     named(
       "Values of an outcome",
       g.inclusion(
-        "CatOutcome_where_child_stage_section_s_o_in_CatOutcomeBaseType_child_stage_section_s_o", g.hidden, g.on(
+        "CatOutcome_where_child_stage_section_s_o_in_CatOutcomeBaseType", g.hidden, g.on(
           g.select(CatOutcome, (p) => g.isIn(p.cardinality, Cardinality.value.single, Cardinality.value.multiple, Cardinality.value.ordered)), (x) => [x.child, x.stage, x.section, x.s, x.o]),
         g.on(CatOutcomeBaseType, (x) => [x.child, x.stage, x.section, x.s, x.o]),
       ),
@@ -893,21 +893,21 @@ export const catSessionsOf = <const Root extends string>(
     named(
       "Feeds its scope",
       g.inclusion(
-        "CatOutcomeFeeds_child_stage_section_s_o_in_CatOutcome_child_stage_section_s_o", g.hidden, g.on(CatOutcomeFeeds, (x) => [x.child, x.stage, x.section, x.s, x.o]),
+        "CatOutcomeFeeds_child_stage_section_s_o_in_CatOutcome", g.hidden, g.on(CatOutcomeFeeds, (x) => [x.child, x.stage, x.section, x.s, x.o]),
         g.on(CatOutcome, (x) => [x.child, x.stage, x.section, x.s, x.o]),
       ),
     ),
     named(
       "Feeds its scope",
       g.inclusion(
-        "CatOutcomeIgnored_child_stage_section_s_o_in_CatOutcome_child_stage_section_s_o", g.hidden, g.on(CatOutcomeIgnored, (x) => [x.child, x.stage, x.section, x.s, x.o]),
+        "CatOutcomeIgnored_child_stage_section_s_o_in_CatOutcome", g.hidden, g.on(CatOutcomeIgnored, (x) => [x.child, x.stage, x.section, x.s, x.o]),
         g.on(CatOutcome, (x) => [x.child, x.stage, x.section, x.s, x.o]),
       ),
     ),
     named(
       "Session ended once",
       g.inclusion(
-        "CatSessionEnd_where_child_stage_section_in_CatSessionRequest_child_stage_section", g.hidden, g.on(
+        "CatSessionEnd_where_child_stage_section_in_CatSessionRequest", g.hidden, g.on(
           g.select(CatSessionEnd, (p) => g.ne(p.by, CatSessionEndBy.value.unavailable)), (x) => [x.child, x.stage, x.section]),
         g.on(CatSessionRequest, (x) => [x.child, x.stage, x.section]),
       ),
@@ -915,7 +915,7 @@ export const catSessionsOf = <const Root extends string>(
     named(
       "Session ended once",
       g.inclusion(
-        "CatSessionEnd_where_child_stage_section_s_in_CatSubmission_child_stage_section_s", g.hidden, g.on(
+        "CatSessionEnd_where_child_stage_section_s_in_CatSubmission", g.hidden, g.on(
           g.select(CatSessionEnd, (p) => g.ge(p.s, 1n)), (x) => [x.child, x.stage, x.section, x.s]),
         g.on(CatSubmission, (x) => [x.child, x.stage, x.section, x.s]),
       ),
@@ -923,7 +923,7 @@ export const catSessionsOf = <const Root extends string>(
     named(
       "End by engine at an answer",
       g.inclusion(
-        "CatSessionEnd_where_child_stage_section_s_in_CatSubmissionAnswer_child_stage_section_s", g.hidden, g.on(
+        "CatSessionEnd_where_in_CatSubmissionAnswer", g.hidden, g.on(
           g.select(CatSessionEnd, (p) => g.eq(p.by, CatSessionEndBy.value.engine)), (x) => [x.child, x.stage, x.section, x.s]),
         g.on(CatSubmissionAnswer, (x) => [x.child, x.stage, x.section, x.s]),
       ),
@@ -931,14 +931,14 @@ export const catSessionsOf = <const Root extends string>(
     named(
       "Abort only what qti-pie ended",
       g.inclusion(
-        "CatSessionAbort_child_stage_section_in_CatSession_child_stage_section", g.hidden, g.on(CatSessionAbort, (x) => [x.child, x.stage, x.section]),
+        "CatSessionAbort_child_stage_section_in_CatSession", g.hidden, g.on(CatSessionAbort, (x) => [x.child, x.stage, x.section]),
         g.on(CatSession, (x) => [x.child, x.stage, x.section]),
       ),
     ),
     named(
       "Abort only what qti-pie ended",
       g.inclusion(
-        "CatSessionAbort_child_stage_section_in_CatSessionEnd_where_child_stage_section", g.hidden, g.on(CatSessionAbort, (x) => [x.child, x.stage, x.section]),
+        "CatSessionAbort_child_stage_section_in_CatSessionEnd_where", g.hidden, g.on(CatSessionAbort, (x) => [x.child, x.stage, x.section]),
         g.on(
           g.select(CatSessionEnd, (p) => g.isIn(p.by, CatSessionEndBy.value.platform, CatSessionEndBy.value.abandoned, CatSessionEndBy.value.withdrawn)), (x) => [x.child, x.stage, x.section]),
       ),
@@ -946,21 +946,21 @@ export const catSessionsOf = <const Root extends string>(
     named(
       "Nothing after a registration's end",
       g.inclusion(
-        "CatSessionRequest_child_stage_section_at_in_CatSessionCall_child_stage_section_at", g.hidden, g.on(CatSessionRequest, (x) => [x.child, x.stage, x.section, x.at]),
+        "CatSessionRequest_child_stage_section_at_in_CatSessionCall", g.hidden, g.on(CatSessionRequest, (x) => [x.child, x.stage, x.section, x.at]),
         g.on(CatSessionCall, (x) => [x.child, x.stage, x.section, x.at]),
       ),
     ),
     named(
       "Nothing after a registration's end",
       g.inclusion(
-        "CatSubmission_child_stage_section_at_in_CatSessionCall_child_stage_section_at", g.hidden, g.on(CatSubmission, (x) => [x.child, x.stage, x.section, x.at]),
+        "CatSubmission_child_stage_section_at_in_CatSessionCall", g.hidden, g.on(CatSubmission, (x) => [x.child, x.stage, x.section, x.at]),
         g.on(CatSessionCall, (x) => [x.child, x.stage, x.section, x.at]),
       ),
     ),
     named(
       "Nothing after a registration's end",
       g.inclusion(
-        "CatSessionEnd_where_child_stage_section_at_in_CatSessionCall_child_stage_section_at", g.hidden, g.on(
+        "CatSessionEnd_where_child_stage_section_at_in_CatSessionCall", g.hidden, g.on(
           g.select(CatSessionEnd, (p) => g.isIn(p.by, CatSessionEndBy.value.platform, CatSessionEndBy.value.abandoned, CatSessionEndBy.value.withdrawn)), (x) => [x.child, x.stage, x.section, x.at]),
         g.on(CatSessionCall, (x) => [x.child, x.stage, x.section, x.at]),
       ),
@@ -968,14 +968,14 @@ export const catSessionsOf = <const Root extends string>(
     named(
       "Session on a usable registration",
       g.inclusion(
-        "CatSessionCall_child_stage_section_n_in_CatSessionRequest_child_stage_section_n", g.hidden, g.on(CatSessionCall, (x) => [x.child, x.stage, x.section, x.n]),
+        "CatSessionCall_in_CatSessionRequest", g.hidden, g.on(CatSessionCall, (x) => [x.child, x.stage, x.section, x.n]),
         g.on(CatSessionRequest, (x) => [x.child, x.stage, x.section, x.n]),
       ),
     ),
     named(
       "Incident of a session",
       g.inclusion(
-        "CatSessionIncident_child_stage_section_in_CatSessionRequest_child_stage_section", g.hidden, g.on(CatSessionIncident, (x) => [x.child, x.stage, x.section]),
+        "CatSessionIncident_child_stage_section_in_CatSessionRequest", g.hidden, g.on(CatSessionIncident, (x) => [x.child, x.stage, x.section]),
         g.on(CatSessionRequest, (x) => [x.child, x.stage, x.section]),
       ),
     ),
@@ -991,12 +991,12 @@ export const catSessionsOf = <const Root extends string>(
     ),
     named(
       "Incident of a session",
-      g.tupleConstraint("Incident_from_one", g.hidden, CatSessionIncident, (p) => g.ge(p.i, 1n)),
+      g.tupleConstraint("Incident_from_one_2", g.hidden, CatSessionIncident, (p) => g.ge(p.i, 1n)),
     ),
     named(
       "Incident of a session",
       g.inclusion(
-        "CatSessionIncident_where_child_stage_section_pred_i_in_CatSessionIncident_child_stage_section_i", g.hidden, g.on(
+        "CatSessionIncident_where_in_CatSessionIncident", g.hidden, g.on(
           g.select(CatSessionIncident, (p) => g.gt(p.i, 1n)), (x) => [x.child, x.stage, x.section, g.pred(x.i)]),
         g.on(CatSessionIncident, (x) => [x.child, x.stage, x.section, x.i]),
       ),
@@ -1004,39 +1004,39 @@ export const catSessionsOf = <const Root extends string>(
     named(
       "Incident of a session",
       g.inclusion(
-        "CatSessionIncidentStatus_child_stage_section_i_in_CatSessionIncident_child_stage_section_i", g.hidden, g.on(CatSessionIncidentStatus, (x) => [x.child, x.stage, x.section, x.i]),
+        "CatSessionIncidentStatus_in_CatSessionIncident", g.hidden, g.on(CatSessionIncidentStatus, (x) => [x.child, x.stage, x.section, x.i]),
         g.on(CatSessionIncident, (x) => [x.child, x.stage, x.section, x.i]),
       ),
     ),
     named(
       "Incident of a session",
       g.inclusion(
-        "CatSessionIncidentMinor_child_stage_section_i_in_CatSessionIncident_child_stage_section_i", g.hidden, g.on(CatSessionIncidentMinor, (x) => [x.child, x.stage, x.section, x.i]),
+        "CatSessionIncidentMinor_in_CatSessionIncident", g.hidden, g.on(CatSessionIncidentMinor, (x) => [x.child, x.stage, x.section, x.i]),
         g.on(CatSessionIncident, (x) => [x.child, x.stage, x.section, x.i]),
       ),
     ),
     named(
       "Incident of a session",
       g.inclusion(
-        "CatSessionIncidentDescription_child_stage_section_i_in_CatSessionIncident_child_stage_section_i", g.hidden, g.on(CatSessionIncidentDescription, (x) => [x.child, x.stage, x.section, x.i]),
+        "CatSessionIncidentDescription_in_CatSessionIncident", g.hidden, g.on(CatSessionIncidentDescription, (x) => [x.child, x.stage, x.section, x.i]),
         g.on(CatSessionIncident, (x) => [x.child, x.stage, x.section, x.i]),
       ),
     ),
     named(
       "Incident of a session",
       g.inclusion(
-        "CatSessionIncidentInvalid_child_stage_section_i_in_CatSessionIncident_child_stage_section_i", g.hidden, g.on(CatSessionIncidentInvalid, (x) => [x.child, x.stage, x.section, x.i]),
+        "CatSessionIncidentInvalid_in_CatSessionIncident", g.hidden, g.on(CatSessionIncidentInvalid, (x) => [x.child, x.stage, x.section, x.i]),
         g.on(CatSessionIncident, (x) => [x.child, x.stage, x.section, x.i]),
       ),
     ),
     named(
       "Incident of a session",
-      g.tupleConstraint("Minor_from_one", g.hidden, CatSessionIncidentMinor, (p) => g.ge(p.m, 1n)),
+      g.tupleConstraint("Minor_from_one_2", g.hidden, CatSessionIncidentMinor, (p) => g.ge(p.m, 1n)),
     ),
     named(
       "Incident of a session",
       g.inclusion(
-        "CatSessionIncidentMinor_where_child_stage_section_i_pred_m_in_CatSessionIncidentMinor_child_stage_section_i_m", g.hidden, g.on(
+        "CatSessionIncidentMinor_where_in_CatSessionIncidentMinor", g.hidden, g.on(
           g.select(CatSessionIncidentMinor, (p) => g.gt(p.m, 1n)), (x) => [x.child, x.stage, x.section, x.i, g.pred(x.m)]),
         g.on(CatSessionIncidentMinor, (x) => [x.child, x.stage, x.section, x.i, x.m]),
       ),
@@ -1044,21 +1044,21 @@ export const catSessionsOf = <const Root extends string>(
     named(
       "Status of its kind",
       g.inclusion(
-        "CatSessionIncidentMinor_child_stage_section_i_in_CatSessionIncidentStatus_child_stage_section_i", g.hidden, g.on(CatSessionIncidentMinor, (x) => [x.child, x.stage, x.section, x.i]),
+        "CatSessionIncidentMinor_in_CatSessionIncidentStatus", g.hidden, g.on(CatSessionIncidentMinor, (x) => [x.child, x.stage, x.section, x.i]),
         g.on(CatSessionIncidentStatus, (x) => [x.child, x.stage, x.section, x.i]),
       ),
     ),
     named(
       "Status of its kind",
       g.inclusion(
-        "CatSessionIncidentDescription_child_stage_section_i_in_CatSessionIncidentStatus_child_stage_section_i", g.hidden, g.on(CatSessionIncidentDescription, (x) => [x.child, x.stage, x.section, x.i]),
+        "CatSessionIncidentDescription_in_CatSessionIncidentStatus", g.hidden, g.on(CatSessionIncidentDescription, (x) => [x.child, x.stage, x.section, x.i]),
         g.on(CatSessionIncidentStatus, (x) => [x.child, x.stage, x.section, x.i]),
       ),
     ),
     named(
       "Status of its kind",
       g.inclusion(
-        "CatSessionIncidentInvalid_where_child_stage_section_i_in_CatSessionIncidentStatus_child_stage_section_i", g.hidden, g.on(
+        "CatSessionIncidentInvalid_where_in_CatSessionIncidentStatus", g.hidden, g.on(
           g.select(CatSessionIncidentInvalid, (p) => g.ne(p.rule, CatInvalidRule.value.statusTerm)), (x) => [x.child, x.stage, x.section, x.i]),
         g.on(CatSessionIncidentStatus, (x) => [x.child, x.stage, x.section, x.i]),
       ),

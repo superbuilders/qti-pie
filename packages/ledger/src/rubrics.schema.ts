@@ -143,7 +143,7 @@ export const rubricsOf = <const Root extends string>(root: Root, qti: QtiLevel<R
     named(
       "Rubric versions from 1 without a gap",
       g.inclusion(
-        "RubricVersion_where_family_pred_version_in_RubricVersion_family_version", g.hidden, g.on(
+        "RubricVersion_where_family_pred_version_in_RubricVersion", g.hidden, g.on(
           g.select(RubricVersion, (v) => g.ge(v.version, 2n)), (x) => [x.family, g.pred(x.version)]),
         g.on(RubricVersion, (x) => [x.family, x.version]),
       ),
@@ -160,7 +160,7 @@ export const rubricsOf = <const Root extends string>(root: Root, qti: QtiLevel<R
     named(
       "Weight of a criterion",
       g.inclusion(
-        "RubricWeight_family_version_criterion_in_RubricCriterion_family_version_criterion", g.hidden, g.on(RubricWeight, (x) => [x.family, x.version, x.criterion]),
+        "RubricWeight_family_version_criterion_in_RubricCriterion", g.hidden, g.on(RubricWeight, (x) => [x.family, x.version, x.criterion]),
         g.on(RubricCriterion, (x) => [x.family, x.version, x.criterion]),
       ),
     ),
@@ -179,7 +179,7 @@ export const rubricsOf = <const Root extends string>(root: Root, qti: QtiLevel<R
     named(
       "Role of a criterion",
       g.inclusion(
-        "RubricRole_family_version_criterion_in_RubricCriterion_family_version_criterion", g.hidden, g.on(RubricRole, (x) => [x.family, x.version, x.criterion]),
+        "RubricRole_family_version_criterion_in_RubricCriterion", g.hidden, g.on(RubricRole, (x) => [x.family, x.version, x.criterion]),
         g.on(RubricCriterion, (x) => [x.family, x.version, x.criterion]),
       ),
     ),
@@ -198,14 +198,14 @@ export const rubricsOf = <const Root extends string>(root: Root, qti: QtiLevel<R
     named(
       "Cap between criteria",
       g.inclusion(
-        "RubricCap_family_version_capped_in_RubricCriterion_family_version_criterion", g.hidden, g.on(RubricCap, (x) => [x.family, x.version, x.capped]),
+        "RubricCap_family_version_capped_in_RubricCriterion", g.hidden, g.on(RubricCap, (x) => [x.family, x.version, x.capped]),
         g.on(RubricCriterion, (x) => [x.family, x.version, x.criterion]),
       ),
     ),
     named(
       "Cap between criteria",
       g.inclusion(
-        "RubricCap_family_version_by_in_RubricCriterion_family_version_criterion", g.hidden, g.on(RubricCap, (x) => [x.family, x.version, x.by]),
+        "RubricCap_family_version_by_in_RubricCriterion", g.hidden, g.on(RubricCap, (x) => [x.family, x.version, x.by]),
         g.on(RubricCriterion, (x) => [x.family, x.version, x.criterion]),
       ),
     ),
@@ -213,7 +213,7 @@ export const rubricsOf = <const Root extends string>(root: Root, qti: QtiLevel<R
     named(
       "Application of a carried version",
       g.inclusion(
-        "RubricApplied_package_family_version_in_RubricUse_package_family_version", g.hidden, g.on(RubricApplied, (x) => [x.package, x.family, x.version]),
+        "RubricApplied_package_family_version_in_RubricUse", g.hidden, g.on(RubricApplied, (x) => [x.package, x.family, x.version]),
         g.on(RubricUse, (x) => [x.package, x.family, x.version]),
       ),
     ),
@@ -225,7 +225,7 @@ export const rubricsOf = <const Root extends string>(root: Root, qti: QtiLevel<R
     named(
       "Use of its version",
       g.inclusion(
-        "RubricUse_family_version_digest_in_RubricVersion_family_version_digest", g.hidden, g.on(RubricUse, (x) => [x.family, x.version, x.digest]),
+        "RubricUse_in_RubricVersion", g.hidden, g.on(RubricUse, (x) => [x.family, x.version, x.digest]),
         g.on(RubricVersion, (x) => [x.family, x.version, x.digest]),
       ),
     ),

@@ -106,25 +106,25 @@ export const operatorRelations = {
 export const operatorLaws = declared("Operator facts", [
   g.inclusion("CustomOperatorCall_package_path_in_Document_package_path", g.hidden, g.on(CustomOperatorCall, (x) => [x.package, x.path]), g.on(Document, (x) => [x.package, x.path])),
   g.inclusion(
-    "CustomOperatorDefinition_package_path_start_in_CustomOperatorCall_package_path_start", g.hidden, g.on(CustomOperatorDefinition, (x) => [x.package, x.path, x.start]),
+    "CustomOperatorDefinition_in_CustomOperatorCall", g.hidden, g.on(CustomOperatorDefinition, (x) => [x.package, x.path, x.start]),
     g.on(CustomOperatorCall, (x) => [x.package, x.path, x.start]),
   ),
   g.inclusion(
-    "CustomOperatorOperand_package_path_operator_in_CustomOperatorCall_package_path_start", g.hidden, g.on(CustomOperatorOperand, (x) => [x.package, x.path, x.operator]),
+    "CustomOperatorOperand_in_CustomOperatorCall", g.hidden, g.on(CustomOperatorOperand, (x) => [x.package, x.path, x.operator]),
     g.on(CustomOperatorCall, (x) => [x.package, x.path, x.start]),
   ),
   g.inclusion(
-    "CustomOperatorOperand_where_package_path_operator_pred_rank_in_CustomOperatorOperand_package_path_operator_rank", g.hidden, g.on(
+    "CustomOperatorOperand_where_in_CustomOperatorOperand", g.hidden, g.on(
       g.select(CustomOperatorOperand, (o) => g.gt(o.rank, 1n)), (x) => [x.package, x.path, x.operator, g.pred(x.rank)]),
     g.on(CustomOperatorOperand, (x) => [x.package, x.path, x.operator, x.rank]),
   ),
   g.tupleConstraint("Operand_rank_from_one", g.hidden, CustomOperatorOperand, (o) => g.ge(o.rank, 1n)),
   g.inclusion(
-    "OperandVariable_package_path_operator_rank_kind_in_CustomOperatorOperand_package_path_operator_rank_kind", g.hidden, g.on(OperandVariable, (x) => [x.package, x.path, x.operator, x.rank, x.kind]),
+    "OperanVariab_in_CustomOperatOperan", g.hidden, g.on(OperandVariable, (x) => [x.package, x.path, x.operator, x.rank, x.kind]),
     g.on(CustomOperatorOperand, (x) => [x.package, x.path, x.operator, x.rank, x.kind]),
   ),
   g.inclusion(
-    "OperandLiteral_package_path_operator_rank_kind_in_CustomOperatorOperand_package_path_operator_rank_kind", g.hidden, g.on(OperandLiteral, (x) => [x.package, x.path, x.operator, x.rank, x.kind]),
+    "OperanLitera_in_CustomOperatOperan", g.hidden, g.on(OperandLiteral, (x) => [x.package, x.path, x.operator, x.rank, x.kind]),
     g.on(CustomOperatorOperand, (x) => [x.package, x.path, x.operator, x.rank, x.kind]),
   ),
 ]);

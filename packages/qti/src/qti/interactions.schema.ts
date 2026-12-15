@@ -92,24 +92,24 @@ export const interactionRelations = {
  */
 export const interactionLaws = declared("Interaction facts", [
   g.inclusion(
-    "Interaction_package_path_responseIdentifier_declarationKind_in_DeclarationName_package_path_identifier_declarationKind", g.hidden, g.on(Interaction, (x) => [x.package, x.path, x.responseIdentifier, x.declarationKind]),
+    "Interaction_in_DeclarationName", g.hidden, g.on(Interaction, (x) => [x.package, x.path, x.responseIdentifier, x.declarationKind]),
     g.on(DeclarationName, (x) => [x.package, x.path, x.identifier, x.declarationKind]),
   ),
-  g.key("Interaction_package_path_responseIdentifier_key", g.hidden, g.on(Interaction, (x) => [x.package, x.path, x.responseIdentifier])),
+  g.key("Interaction_key", g.hidden, g.on(Interaction, (x) => [x.package, x.path, x.responseIdentifier])),
   g.inclusion(
-    "InteractionExpectedLength_package_path_start_in_Interaction_package_path_start", g.hidden, g.on(InteractionExpectedLength, (x) => [x.package, x.path, x.start]),
+    "InteractionExpectedLength_package_path_start_in_Interaction", g.hidden, g.on(InteractionExpectedLength, (x) => [x.package, x.path, x.start]),
     g.on(Interaction, (x) => [x.package, x.path, x.start]),
   ),
   g.inclusion(
-    "InteractionExpectedLines_package_path_start_in_Interaction_package_path_start", g.hidden, g.on(InteractionExpectedLines, (x) => [x.package, x.path, x.start]),
+    "InteractionExpectedLines_package_path_start_in_Interaction", g.hidden, g.on(InteractionExpectedLines, (x) => [x.package, x.path, x.start]),
     g.on(Interaction, (x) => [x.package, x.path, x.start]),
   ),
   g.inclusion(
-    "Choice_package_path_interaction_responseIdentifier_in_Interaction_package_path_start_responseIdentifier", g.hidden, g.on(Choice, (x) => [x.package, x.path, x.interaction, x.responseIdentifier]),
+    "Choice_in_Interaction", g.hidden, g.on(Choice, (x) => [x.package, x.path, x.interaction, x.responseIdentifier]),
     g.on(Interaction, (x) => [x.package, x.path, x.start, x.responseIdentifier]),
   ),
   g.inclusion(
-    "UncountingEndAttempt_package_path_start_kind_in_Interaction_package_path_start_kind", g.hidden, g.on(UncountingEndAttempt, (x) => [x.package, x.path, x.start, x.kind]),
+    "UncountingEndAttempt_in_Interaction", g.hidden, g.on(UncountingEndAttempt, (x) => [x.package, x.path, x.start, x.kind]),
     g.on(Interaction, (x) => [x.package, x.path, x.start, x.kind]),
   ),
 ]);

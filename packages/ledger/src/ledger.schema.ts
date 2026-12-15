@@ -1547,14 +1547,14 @@ const SessionVariableNameRules = g
       named(
         "Recorded at its item",
         g.inclusion(
-          "RecordedItemRef_package_path_start_in_TestMember_package_path_start", g.hidden, g.on(RecordedItemRef, (x) => [x.package, x.path, x.start]),
+          "RecordedItemRef_package_path_start_in_TestMember", g.hidden, g.on(RecordedItemRef, (x) => [x.package, x.path, x.start]),
           g.on(TestMember, (x) => [x.package, x.path, x.start]),
         ),
       ),
       named(
         "Every recorded item stated",
         g.inclusion(
-          "RefRecordedItem_package_path_start_in_RecordedItemRef_package_path_start", g.hidden, g.on(RefRecordedItem, (x) => [x.package, x.path, x.start]),
+          "RefRecordedItem_package_path_start_in_RecordedItemRef", g.hidden, g.on(RefRecordedItem, (x) => [x.package, x.path, x.start]),
           g.on(RecordedItemRef, (x) => [x.package, x.path, x.start]),
         ),
       ),
@@ -1580,7 +1580,7 @@ const SessionVariableNameRules = g
       named(
         "Given snapshot",
         g.inclusion(
-          "SnapshotGiven_child_stage_package_path_at_in_ResponseSnapshot_child_stage_package_path_at", g.hidden, g.on(SnapshotGiven, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+          "SnapshotGiven_child_stage_package_path_at_in_ResponseSnapshot", g.hidden, g.on(SnapshotGiven, (x) => [x.child, x.stage, x.package, x.path, x.at]),
           g.on(ResponseSnapshot, (x) => [x.child, x.stage, x.package, x.path, x.at]),
         ),
       ),
@@ -1601,21 +1601,21 @@ const SessionVariableNameRules = g
       named(
         "Credit of a processed attempt",
         g.inclusion(
-          "AttemptCredit_child_stage_package_path_at_in_ProcessedAttempt_child_stage_package_path_at", g.hidden, g.on(AttemptCredit, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+          "AttemptCredit_child_stage_package_path_at_in_ProcessedAttempt", g.hidden, g.on(AttemptCredit, (x) => [x.child, x.stage, x.package, x.path, x.at]),
           g.on(ProcessedAttempt, (x) => [x.child, x.stage, x.package, x.path, x.at]),
         ),
       ),
       named(
         "Unscored a processed attempt",
         g.inclusion(
-          "AttemptUnscored_child_stage_package_path_at_in_ProcessedAttempt_child_stage_package_path_at", g.hidden, g.on(AttemptUnscored, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+          "AttemptUnscored_child_stage_package_path_at_in_ProcessedAttempt", g.hidden, g.on(AttemptUnscored, (x) => [x.child, x.stage, x.package, x.path, x.at]),
           g.on(ProcessedAttempt, (x) => [x.child, x.stage, x.package, x.path, x.at]),
         ),
       ),
       named(
         "Marks of a processed attempt",
         g.inclusion(
-          "AttemptMark_child_stage_package_path_at_in_ProcessedAttempt_child_stage_package_path_at", g.hidden, g.on(AttemptMark, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+          "AttemptMark_child_stage_package_path_at_in_ProcessedAttempt", g.hidden, g.on(AttemptMark, (x) => [x.child, x.stage, x.package, x.path, x.at]),
           g.on(ProcessedAttempt, (x) => [x.child, x.stage, x.package, x.path, x.at]),
         ),
       ),
@@ -1643,7 +1643,7 @@ const SessionVariableNameRules = g
       named(
         "Graded after its prior",
         g.inclusion(
-          "GradedOn_child_stage_package_path_prior_in_ProcessedAttempt_child_stage_package_path_at", g.hidden, g.on(GradedOn, (x) => [x.child, x.stage, x.package, x.path, x.prior]),
+          "GradedOn_child_stage_package_path_prior_in_ProcessedAttempt", g.hidden, g.on(GradedOn, (x) => [x.child, x.stage, x.package, x.path, x.prior]),
           g.on(ProcessedAttempt, (x) => [x.child, x.stage, x.package, x.path, x.at]),
         ),
       ),
@@ -1689,28 +1689,28 @@ const SessionVariableNameRules = g
       named(
         "Read of an end",
         g.inclusion(
-          "EndRead_child_stage_part_in_sittings_tables_PartEnd_child_stage_part", g.hidden, g.on(EndRead, (x) => [x.child, x.stage, x.part]),
+          "EndRead_child_stage_part_in_sittings", g.hidden, g.on(EndRead, (x) => [x.child, x.stage, x.part]),
           g.on(sittings.tables.PartEnd, (x) => [x.child, x.stage, x.part]),
         ),
       ),
       named(
         "Pending at its end",
         g.inclusion(
-          "EndPending_child_stage_package_path_at_in_ApplicationDemand_child_stage_package_path_at", g.hidden, g.on(EndPending, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+          "EndPending_child_stage_package_path_at_in_ApplicationDemand", g.hidden, g.on(EndPending, (x) => [x.child, x.stage, x.package, x.path, x.at]),
           g.on(ApplicationDemand, (x) => [x.child, x.stage, x.package, x.path, x.at]),
         ),
       ),
       named(
         "Pending at its end",
         g.inclusion(
-          "EndPending_child_stage_part_in_sittings_tables_PartEnd_child_stage_part", g.hidden, g.on(EndPending, (x) => [x.child, x.stage, x.part]),
+          "EndPending_child_stage_part_in_sittings", g.hidden, g.on(EndPending, (x) => [x.child, x.stage, x.part]),
           g.on(sittings.tables.PartEnd, (x) => [x.child, x.stage, x.part]),
         ),
       ),
       named(
         "Ended on a read",
         g.inclusion(
-          "sittings_tables_PartEnd_child_stage_part_in_EndRead_child_stage_part", g.hidden, g.on(sittings.tables.PartEnd, (x) => [x.child, x.stage, x.part]),
+          "sittings_tables_PartEnd_child_stage_part_in_EndRead", g.hidden, g.on(sittings.tables.PartEnd, (x) => [x.child, x.stage, x.part]),
           g.on(EndRead, (x) => [x.child, x.stage, x.part]),
         ),
       ),
@@ -1724,7 +1724,7 @@ const SessionVariableNameRules = g
       named(
         "Value in its header",
         g.inclusion(
-          "SnapshotSingle_child_stage_package_path_at_in_ResponseSnapshot_child_stage_package_path_at", g.hidden, g.on(SnapshotSingle, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+          "SnapshotSingle_child_stage_package_path_at_in_ResponseSnapshot", g.hidden, g.on(SnapshotSingle, (x) => [x.child, x.stage, x.package, x.path, x.at]),
           g.on(ResponseSnapshot, (x) => [x.child, x.stage, x.package, x.path, x.at]),
         ),
       ),
@@ -1738,7 +1738,7 @@ const SessionVariableNameRules = g
       named(
         "Value in its header",
         g.inclusion(
-          "SnapshotMultiple_child_stage_package_path_at_in_ResponseSnapshot_child_stage_package_path_at", g.hidden, g.on(SnapshotMultiple, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+          "SnapshotMultiple_in_ResponseSnapshot", g.hidden, g.on(SnapshotMultiple, (x) => [x.child, x.stage, x.package, x.path, x.at]),
           g.on(ResponseSnapshot, (x) => [x.child, x.stage, x.package, x.path, x.at]),
         ),
       ),
@@ -1756,7 +1756,7 @@ const SessionVariableNameRules = g
       named(
         "Value in its header",
         g.inclusion(
-          "SnapshotOrdered_child_stage_package_path_at_in_ResponseSnapshot_child_stage_package_path_at", g.hidden, g.on(SnapshotOrdered, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+          "SnapshotOrdered_child_stage_package_path_at_in_ResponseSnapshot", g.hidden, g.on(SnapshotOrdered, (x) => [x.child, x.stage, x.package, x.path, x.at]),
           g.on(ResponseSnapshot, (x) => [x.child, x.stage, x.package, x.path, x.at]),
         ),
       ),
@@ -1770,7 +1770,7 @@ const SessionVariableNameRules = g
       named(
         "Ordered gapless",
         g.inclusion(
-          "SnapshotOrdered_child_stage_package_path_at_variable_pred_place_in_SnapshotOrdered_child_stage_package_path_at_variable_place", g.hidden, g.on(
+          "SnapshotOrdered_in_SnapshotOrdered", g.hidden, g.on(
             SnapshotOrdered, (x) => [x.child, x.stage, x.package, x.path, x.at, x.variable, g.pred(x.place)]),
           g.on(SnapshotOrdered, (x) => [x.child, x.stage, x.package, x.path, x.at, x.variable, x.place]),
         ),
@@ -1778,14 +1778,14 @@ const SessionVariableNameRules = g
       named(
         "Value in its header",
         g.inclusion(
-          "SnapshotRecord_child_stage_package_path_at_in_ResponseSnapshot_child_stage_package_path_at", g.hidden, g.on(SnapshotRecord, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+          "SnapshotRecord_child_stage_package_path_at_in_ResponseSnapshot", g.hidden, g.on(SnapshotRecord, (x) => [x.child, x.stage, x.package, x.path, x.at]),
           g.on(ResponseSnapshot, (x) => [x.child, x.stage, x.package, x.path, x.at]),
         ),
       ),
       named(
         "Record declared",
         g.inclusion(
-          "SnapshotRecord_package_path_variable_in_ItemRecordVariable_where_package_path_identifier", g.hidden, g.on(SnapshotRecord, (x) => [x.package, x.path, x.variable]),
+          "SnapshotRecord_in_ItemRecordVariable_where", g.hidden, g.on(SnapshotRecord, (x) => [x.package, x.path, x.variable]),
           g.on(
             g.select(ItemRecordVariable, (i) => g.isIn(i.declarationKind, ...recorded)), (x) => [x.package, x.path, x.identifier]),
         ),
@@ -1800,38 +1800,38 @@ const SessionVariableNameRules = g
       named(
         "Demand of an application",
         g.inclusion(
-          "ApplicationDemand_package_path_operator_in_RecordedApplication_package_path_start", g.hidden, g.on(ApplicationDemand, (x) => [x.package, x.path, x.operator]),
+          "ApplicationDemand_package_path_operator_in_RecordedApplication", g.hidden, g.on(ApplicationDemand, (x) => [x.package, x.path, x.operator]),
           g.on(RecordedApplication, (x) => [x.package, x.path, x.start]),
         ),
       ),
       named(
         "Evaluation of a demand",
         g.inclusion(
-          "OperatorEvaluation_child_stage_package_path_at_operator_in_ApplicationDemand_child_stage_package_path_at_operator", g.hidden, g.on(OperatorEvaluation, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator]),
+          "OperatorEvaluation_in_ApplicationDemand", g.hidden, g.on(OperatorEvaluation, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator]),
           g.on(ApplicationDemand, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator]),
         ),
       ),
       named(
         "Evaluation key",
-        g.key("OperatorEvaluation_child_stage_package_path_at_operator_key", g.hidden, g.on(OperatorEvaluation, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator])),
+        g.key("OperatorEvaluation_key", g.hidden, g.on(OperatorEvaluation, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator])),
       ),
       named(
         "Evaluation application",
         g.inclusion(
-          "OperatorEvaluation_package_path_operator_class_in_RecordedApplication_package_path_start_class", g.hidden, g.on(OperatorEvaluation, (x) => [x.package, x.path, x.operator, x.class]),
+          "OperatorEvaluation_in_RecordedApplication", g.hidden, g.on(OperatorEvaluation, (x) => [x.package, x.path, x.operator, x.class]),
           g.on(RecordedApplication, (x) => [x.package, x.path, x.start, x.class]),
         ),
       ),
       named(
         "One decline a request",
         g.key(
-          "OperatorDecline_child_stage_package_path_at_operator_request_key", g.hidden, g.on(OperatorDecline, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.request]),
+          "OperatorDecline_key", g.hidden, g.on(OperatorDecline, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.request]),
         ),
       ),
       named(
         "Decline of a demand",
         g.inclusion(
-          "OperatorDecline_child_stage_package_path_at_operator_in_ApplicationDemand_child_stage_package_path_at_operator", g.hidden, g.on(OperatorDecline, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator]),
+          "OperatorDecline_in_ApplicationDemand", g.hidden, g.on(OperatorDecline, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator]),
           g.on(ApplicationDemand, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator]),
         ),
       ),
@@ -1850,7 +1850,7 @@ const SessionVariableNameRules = g
       named(
         "Reply feedback",
         g.inclusion(
-          "OperatorFeedback_child_stage_package_path_at_operator_evaluated_in_OperatorEvaluation_child_stage_package_path_at_operator_evaluated", g.hidden, g.on(
+          "OperatorFeedback_in_OperatorEvaluation", g.hidden, g.on(
             OperatorFeedback, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.evaluated]),
           g.on(
             OperatorEvaluation, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.evaluated]),
@@ -1859,28 +1859,28 @@ const SessionVariableNameRules = g
       named(
         "Rubric of a demand",
         g.inclusion(
-          "ApplicationRubric_child_stage_package_path_at_operator_in_ApplicationDemand_child_stage_package_path_at_operator", g.hidden, g.on(ApplicationRubric, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator]),
+          "ApplicationRubric_in_ApplicationDemand", g.hidden, g.on(ApplicationRubric, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator]),
           g.on(ApplicationDemand, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator]),
         ),
       ),
       named(
         "Rubric published",
         g.inclusion(
-          "ApplicationRubric_family_version_in_RubricVersion_family_version", g.hidden, g.on(ApplicationRubric, (x) => [x.family, x.version]),
+          "ApplicationRubric_family_version_in_RubricVersion", g.hidden, g.on(ApplicationRubric, (x) => [x.family, x.version]),
           g.on(RubricVersion, (x) => [x.family, x.version]),
         ),
       ),
       named(
         "Rubric of its item",
         g.inclusion(
-          "ApplicationRubric_package_path_family_version_in_RubricApplied_package_path_family_version", g.hidden, g.on(ApplicationRubric, (x) => [x.package, x.path, x.family, x.version]),
+          "ApplicationRubric_package_path_family_version_in_RubricApplied", g.hidden, g.on(ApplicationRubric, (x) => [x.package, x.path, x.family, x.version]),
           g.on(RubricApplied, (x) => [x.package, x.path, x.family, x.version]),
         ),
       ),
       named(
         "Levels of a levels reply",
         g.inclusion(
-          "OperatorLevel_child_stage_package_path_at_operator_evaluated_in_OperatorEvaluation_where_child_stage_package_path_at_operator_evaluated", g.hidden, g.on(OperatorLevel, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.evaluated]),
+          "OperatorLevel_in_OperatorEvaluation_where", g.hidden, g.on(OperatorLevel, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.evaluated]),
           g.on(
             g.select(OperatorEvaluation, (e) => g.eq(e.kind, ReplyKind.value.levels)), (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.evaluated]),
         ),
@@ -1888,60 +1888,60 @@ const SessionVariableNameRules = g
       named(
         "Run of its test session",
         g.inclusion(
-          "TestOutcomeRun_child_stage_in_sittings_tables_TestSession_child_stage", g.hidden, g.on(TestOutcomeRun, (x) => [x.child, x.stage]),
+          "TestOutcomeRun_child_stage_in_sittings", g.hidden, g.on(TestOutcomeRun, (x) => [x.child, x.stage]),
           g.on(sittings.tables.TestSession, (x) => [x.child, x.stage]),
         ),
       ),
       named(
         "Final has its run",
         g.inclusion(
-          "sittings_tables_SittingFinal_child_stage_in_TestOutcomeRun_child_stage", g.hidden, g.on(sittings.tables.SittingFinal, (x) => [x.child, x.stage]),
+          "sittings_tables_SittingFinal_child_stage_in_TestOutcomeRun", g.hidden, g.on(sittings.tables.SittingFinal, (x) => [x.child, x.stage]),
           g.on(TestOutcomeRun, (x) => [x.child, x.stage]),
         ),
       ),
       named(
         "Session context of its test session",
         g.inclusion(
-          "SessionContext_child_stage_in_sittings_tables_TestSession_child_stage", g.hidden, g.on(SessionContext, (x) => [x.child, x.stage]),
+          "SessionContext_child_stage_in_sittings", g.hidden, g.on(SessionContext, (x) => [x.child, x.stage]),
           g.on(sittings.tables.TestSession, (x) => [x.child, x.stage]),
         ),
       ),
       named(
         "Value in its header",
         g.inclusion(
-          "TestOutcomeSingle_child_stage_at_in_TestOutcomeRun_child_stage_at", g.hidden, g.on(TestOutcomeSingle, (x) => [x.child, x.stage, x.at]),
+          "TestOutcomeSingle_child_stage_at_in_TestOutcomeRun", g.hidden, g.on(TestOutcomeSingle, (x) => [x.child, x.stage, x.at]),
           g.on(TestOutcomeRun, (x) => [x.child, x.stage, x.at]),
         ),
       ),
       named(
         "Value in its header",
         g.inclusion(
-          "TestOutcomeMultiple_child_stage_at_in_TestOutcomeRun_child_stage_at", g.hidden, g.on(TestOutcomeMultiple, (x) => [x.child, x.stage, x.at]),
+          "TestOutcomeMultiple_child_stage_at_in_TestOutcomeRun", g.hidden, g.on(TestOutcomeMultiple, (x) => [x.child, x.stage, x.at]),
           g.on(TestOutcomeRun, (x) => [x.child, x.stage, x.at]),
         ),
       ),
       named(
         "Some occurrence",
-        g.tupleConstraint("SomeOccurrence", g.hidden, TestOutcomeMultiple, (m) => g.ge(m.count, 1n)),
+        g.tupleConstraint("SomeOccurrence_2", g.hidden, TestOutcomeMultiple, (m) => g.ge(m.count, 1n)),
       ),
       named(
         "Value in its header",
         g.inclusion(
-          "TestOutcomeOrdered_child_stage_at_in_TestOutcomeRun_child_stage_at", g.hidden, g.on(TestOutcomeOrdered, (x) => [x.child, x.stage, x.at]),
+          "TestOutcomeOrdered_child_stage_at_in_TestOutcomeRun", g.hidden, g.on(TestOutcomeOrdered, (x) => [x.child, x.stage, x.at]),
           g.on(TestOutcomeRun, (x) => [x.child, x.stage, x.at]),
         ),
       ),
       named(
         "Ordered gapless",
         g.inclusion(
-          "TestOutcomeOrdered_child_stage_at_variable_pred_place_in_TestOutcomeOrdered_child_stage_at_variable_place", g.hidden, g.on(TestOutcomeOrdered, (x) => [x.child, x.stage, x.at, x.variable, g.pred(x.place)]),
+          "TestOutcomeOrdered_in_TestOutcomeOrdered", g.hidden, g.on(TestOutcomeOrdered, (x) => [x.child, x.stage, x.at, x.variable, g.pred(x.place)]),
           g.on(TestOutcomeOrdered, (x) => [x.child, x.stage, x.at, x.variable, x.place]),
         ),
       ),
       named(
         "Value in its header",
         g.inclusion(
-          "TestOutcomeRecord_child_stage_at_in_TestOutcomeRun_child_stage_at", g.hidden, g.on(TestOutcomeRecord, (x) => [x.child, x.stage, x.at]),
+          "TestOutcomeRecord_child_stage_at_in_TestOutcomeRun", g.hidden, g.on(TestOutcomeRecord, (x) => [x.child, x.stage, x.at]),
           g.on(TestOutcomeRun, (x) => [x.child, x.stage, x.at]),
         ),
       ),
@@ -1951,7 +1951,7 @@ const SessionVariableNameRules = g
       named(
         "Reported attempt processed",
         g.inclusion(
-          "catSessions_tables_CatSubmissionAttempt_child_stage_package_path_at_in_ProcessedAttempt_child_stage_package_path_at", g.hidden, g.on(catSessions.tables.CatSubmissionAttempt, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+          "catSessions_in_ProcessedAttempt", g.hidden, g.on(catSessions.tables.CatSubmissionAttempt, (x) => [x.child, x.stage, x.package, x.path, x.at]),
           g.on(ProcessedAttempt, (x) => [x.child, x.stage, x.package, x.path, x.at]),
         ),
       ),

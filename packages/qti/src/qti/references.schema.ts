@@ -51,11 +51,11 @@ export const referenceRelations = { DocumentReference, PackagedReference } as co
 export const referenceLaws = declared("Reference facts", [
   g.inclusion("DocumentReference_package_path_in_Document_package_path", g.hidden, g.on(DocumentReference, (x) => [x.package, x.path]), g.on(Document, (x) => [x.package, x.path])),
   g.inclusion(
-    "PackagedReference_package_path_start_name_kind_scope_in_DocumentReference_package_path_start_name_kind_scope", g.hidden, g.on(PackagedReference, (x) => [x.package, x.path, x.start, x.name, x.kind, x.scope]),
+    "PackagedReference_in_DocumentReference", g.hidden, g.on(PackagedReference, (x) => [x.package, x.path, x.start, x.name, x.kind, x.scope]),
     g.on(DocumentReference, (x) => [x.package, x.path, x.start, x.name, x.kind, x.scope]),
   ),
   g.inclusion(
-    "PackagedReference_package_target_targetRoot_in_Document_package_path_root", g.hidden, g.on(PackagedReference, (x) => [x.package, x.target, x.targetRoot]),
+    "PackagedReference_in_Document", g.hidden, g.on(PackagedReference, (x) => [x.package, x.target, x.targetRoot]),
     g.on(Document, (x) => [x.package, x.path, x.root]),
   ),
   g.inclusion("PackagedReference_kind_targetRoot_in_RefKindRoot_kind_root", g.hidden, g.on(PackagedReference, (x) => [x.kind, x.targetRoot]), g.on(RefKindRoot, (x) => [x.kind, x.root])),

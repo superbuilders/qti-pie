@@ -141,32 +141,32 @@ export const typedDeclarations = g.select(DeclarationName, (d) => g.ne(d.cardina
  */
 export const declarationLaws = declared("Declaration facts", [
   g.inclusion("DeclarationName_package_path_in_Document_package_path", g.hidden, g.on(DeclarationName, (x) => [x.package, x.path]), g.on(Document, (x) => [x.package, x.path])),
-  g.key("DeclarationName_package_path_identifier_key", g.hidden, g.on(DeclarationName, (x) => [x.package, x.path, x.identifier])),
+  g.key("DeclarationName_key", g.hidden, g.on(DeclarationName, (x) => [x.package, x.path, x.identifier])),
   g.inclusion(
-    "TypedDeclarationName_package_path_start_identifier_declarationKind_cardinality_in_DeclarationName_package_path_start_identifier_declarationKind_cardinality", g.hidden, g.on(
+    "TypedDeclarationName_in_DeclarationName", g.hidden, g.on(
       TypedDeclarationName, (x) => [x.package, x.path, x.start, x.identifier, x.declarationKind, x.cardinality]),
     g.on(
       DeclarationName, (x) => [x.package, x.path, x.start, x.identifier, x.declarationKind, x.cardinality]),
   ),
   g.inclusion(
-    "typedDeclarations_package_path_start_in_TypedDeclarationName_package_path_start", g.hidden, g.on(typedDeclarations, (x) => [x.package, x.path, x.start]),
+    "typedDeclarations_package_path_start_in_TypedDeclarationName", g.hidden, g.on(typedDeclarations, (x) => [x.package, x.path, x.start]),
     g.on(TypedDeclarationName, (x) => [x.package, x.path, x.start]),
   ),
   g.inclusion(
-    "NormalMaximum_package_path_start_declarationKind_in_DeclarationName_package_path_start_declarationKind", g.hidden, g.on(NormalMaximum, (x) => [x.package, x.path, x.start, x.declarationKind]),
+    "NormalMaximum_in_DeclarationName", g.hidden, g.on(NormalMaximum, (x) => [x.package, x.path, x.start, x.declarationKind]),
     g.on(DeclarationName, (x) => [x.package, x.path, x.start, x.declarationKind]),
   ),
   g.tupleConstraint("Normal_maximum_positive", g.hidden, NormalMaximum, (m) =>
     g.and(g.gt(m.value, g.float8.of("0.0")), g.le(m.value, g.float8.of(maxFloat8))),
   ),
   g.inclusion(
-    "OutcomeExternalScored_package_path_start_declarationKind_in_DeclarationName_package_path_start_declarationKind", g.hidden, g.on(OutcomeExternalScored, (x) => [x.package, x.path, x.start, x.declarationKind]),
+    "OutcomeExternalScored_in_DeclarationName", g.hidden, g.on(OutcomeExternalScored, (x) => [x.package, x.path, x.start, x.declarationKind]),
     g.on(DeclarationName, (x) => [x.package, x.path, x.start, x.declarationKind]),
   ),
   g.inclusion(
-    "OutcomeHiddenFromCandidate_package_path_start_declarationKind_in_DeclarationName_package_path_start_declarationKind", g.hidden, g.on(OutcomeHiddenFromCandidate, (x) => [x.package, x.path, x.start, x.declarationKind]),
+    "OutcomeHiddenFromCandidat_in_DeclaratName", g.hidden, g.on(OutcomeHiddenFromCandidate, (x) => [x.package, x.path, x.start, x.declarationKind]),
     g.on(DeclarationName, (x) => [x.package, x.path, x.start, x.declarationKind]),
   ),
-  g.inclusion("ItemMode_package_path_root_in_Document_package_path_root", g.hidden, g.on(ItemMode, (x) => [x.package, x.path, x.root]), g.on(Document, (x) => [x.package, x.path, x.root])),
+  g.inclusion("ItemMode_package_path_root_in_Document", g.hidden, g.on(ItemMode, (x) => [x.package, x.path, x.root]), g.on(Document, (x) => [x.package, x.path, x.root])),
   g.inclusion("itemDocuments_package_path_in_ItemMode_package_path", g.hidden, g.on(itemDocuments, (x) => [x.package, x.path]), g.on(ItemMode, (x) => [x.package, x.path])),
 ]);

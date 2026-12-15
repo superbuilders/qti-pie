@@ -145,13 +145,13 @@ export const traitsOf = <const Root extends string>(stored: QtiStoredLevel<Root>
   const lawsByName = {
     "Every trait stated": declared("Every trait stated", [
       g.inclusion(
-        "ItemRefItemTrait_package_path_start_trait_in_ItemRefTrait_package_path_start_trait", g.hidden, g.on(ItemRefItemTrait, (x) => [x.package, x.path, x.start, x.trait]),
+        "ItemRefItemTrait_package_path_start_trait_in_ItemRefTrait", g.hidden, g.on(ItemRefItemTrait, (x) => [x.package, x.path, x.start, x.trait]),
         g.on(ItemRefTrait, (x) => [x.package, x.path, x.start, x.trait]),
       ),
     ]),
     "Trait of its item": declared("Trait of its item", [
       g.inclusion(
-        "ItemRefTraitItem_itemPackage_document_trait_in_ItemTrait_package_path_trait", g.hidden, g.on(ItemRefTraitItem, (x) => [x.itemPackage, x.document, x.trait]),
+        "ItemRefTraitItem_itemPackage_document_trait_in_ItemTrait", g.hidden, g.on(ItemRefTraitItem, (x) => [x.itemPackage, x.document, x.trait]),
         g.on(ItemTrait, (x) => [x.package, x.path, x.trait]),
       ),
     ]),

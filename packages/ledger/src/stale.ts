@@ -23,14 +23,14 @@ export const staleConstraints = [
   /** "Saved on its session's latest attempt", graded-laws.schema.ts. */
   "Saved_on_latest_attempt",
   /** "Nothing after a registration's end": a registration's writes while it lives, cat/registrations.schema.ts. */
-  "CatSectionMoment_where_testPackage_path_section_n_pred_w_in_livingWrites_testPackage_path_section_n_w",
-  "CatSectionRead_testPackage_path_section_n_at_in_livingWrites_testPackage_path_section_n_at",
-  "CatSectionEnd_testPackage_path_section_n_at_in_endingWrites_testPackage_path_section_n_at",
-  "endingWrites_testPackage_path_section_n_in_CatSectionEnd_testPackage_path_section_n",
+  "CatSectionMoment_where_in_livingWrites",
+  "CatSectionRead_testPackage_path_section_n_at_in_livingWrites",
+  "CatSectionEnd_testPackage_path_section_n_at_in_endingWrites",
+  "endingWrites_testPackage_path_section_n_in_CatSectionEnd",
   /** "Nothing after a registration's end": an engine's calls of a session, cat-sessions.schema.ts (metis's port). */
-  "CatSessionRequest_child_stage_section_at_in_CatSessionCall_child_stage_section_at",
-  "CatSubmission_child_stage_section_at_in_CatSessionCall_child_stage_section_at",
-  "CatSessionEnd_where_child_stage_section_at_in_CatSessionCall_child_stage_section_at",
+  "CatSessionRequest_child_stage_section_at_in_CatSessionCall",
+  "CatSubmission_child_stage_section_at_in_CatSessionCall",
+  "CatSessionEnd_where_child_stage_section_at_in_CatSessionCall",
   /** A claimed relation's declared keys: a CAT session's engine identifier, a member's place, its prior and its rank. */
   "CatSession_engine_identifier_key",
   "MemberPlace_child_stage_place_key",
