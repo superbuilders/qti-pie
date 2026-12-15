@@ -38,7 +38,6 @@
 import { Sha256 } from "@bjornpagen/grizzle/run";
 import { packageNameOf } from "@qti-pie/qti/import/extract.ts";
 import { admitPackage, foreignTraitsOf } from "@qti-pie/qti/import/program.ts";
-import { domainsHeldOf } from "@qti-pie/qti/import/qti-domains.ts";
 import type { QtiPackage } from "@qti-pie/qti/import/admit.ts";
 import { nameHexOf } from "@qti-pie/qti/qti/limits.ts"
 
@@ -331,12 +330,11 @@ export const foreignRecordedOf = <
 
 /**
  * The input of `publish` ({@link publisherOf}) for one package, its media files and its read-aloud
- * refusals: pantry's admission of the package (`admitPackage`), its rows held to their columns'
- * domains as the write holds them (`domainsHeldOf`), with the compile's verdict on each
+ * refusals: pantry's admission of the package (`admitPackage`), with the compile's verdict on each
  * of its items and tests ({@link verdictsOf}), each keyed by the package's name, which the
  * `package` parameter states; and, beside the input, each document plate's read-aloud refuses
  * (`readAloudRefused`, {@link readAloudRefusedOf}), for the host to report or to refuse the package
- * on. It judges no law of the database's, and reads the database only through `reads`, the
+ * on. It judges no law or domain of the database's (PostgreSQL is their one judge), and reads the database only through `reads`, the
  * publisher's own reads of the other packages its item refs name ({@link ForeignReads}): their
  * items' traits and their items that hold an application of a recorded class, which the publish
  * states at its own package (`ItemRefTrait`, `RecordedItemRef`). It refuses a package one of whose
@@ -367,7 +365,6 @@ export const publishInputOf = Effect.fn("publication.input")(function* publishIn
   rubrics: readonly PublishedRubric[],
 ) {
   const rows = yield* admitPackage(pkg, packageNameOf(pkg));
-  yield* domainsHeldOf(rows);
   const hex = nameHexOf(rows.package);
   const rubricRows = yield* publishedRubricRowsOf(rows.package, rubrics);
   const ownRefs = rows.insert.TestMember.flatMap(({ document, itemPackage, path }) =>

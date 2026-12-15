@@ -109,10 +109,8 @@ export const RefusedLaw = Schema.Union([
  * codec, before any row exists, with the `entry` it refused, the document it could not read, the
  * entry the container or the reader named, or the package itself for a refusal of the whole;
  * `Judge`, admission's host judge, with the entry and the laws it found broken; `Domain`, a value
- * of a package's rows its column's domain refuses, judged by grizzle's own evaluator before any SQL
- * (`#qti/import/domains.ts`), with the entry it is of, its relation and field, and how the value
- * is refused (`domain`: outside its type's domain or patterns, a text past its byte bound among
- * them; else the codec's fault, `textNul` say); or
+ * of a package's rows its column's domain refuses, with the entry it is of, its relation and field,
+ * and how the value is refused; or
  * `Database`, an `invariant-rejected` outcome, with how grizzle
  * decided its laws, every law it named, the source of every law the table holds (none where it
  * holds none of them) and its witness's kind.
