@@ -44,8 +44,20 @@
  * the list holds only what still waits. The type judge has no such list: every program is judged
  * whole, a pending module's too.
  *
+ * No module of the tree's packages loads itself at run time, through any chain: the graph whose
+ * edges are each module's loads at run time (every declaration but one type-only as a whole,
+ * `import type` and `export type`, which no run loads, and every dynamic `import()` and `require`),
+ * each resolved by Node's resolution as the specifier judge resolves it, has no cycle. A cycle
+ * makes a module's evaluation order depend on which of its members is loaded first, and a member
+ * read during another's evaluation is in its temporal dead zone; so each strongly connected
+ * component of more than one module, or a module that loads itself, is a finding, naming its
+ * members. A cycle through a module the specifier judge does not read ({@link pending}) is not
+ * seen, as its edges are not.
+ *
  * A planted tree witnesses each kind of finding, a type error that is no import among them, and
- * that a name a re-export chain or an `export *` exports is none; a clean planted tree passes.
+ * that a name a re-export chain or an `export *` exports is none, and two modules that load each
+ * other, beside two that import each other's types alone, which is none; a clean planted tree
+ * passes.
  *
  * @module
  */
@@ -261,6 +273,101 @@ const unresolvedSpecifiers = (tree: string, modules: readonly string[]): readonl
   });
 
 /**
+ * Each import cycle among the modules read, as `import cycle among <module>, <module>, …`, its
+ * members in path order: each strongly connected component of more than one module, or a module
+ * that loads itself, of the graph whose edges are each module's loads at run time, every
+ * declaration but one type-only as a whole and every dynamic `import()` or `require`, resolved by
+ * Node's resolution ({@link unresolvedSpecifiers}'s) to another module read.
+ *
+ * @param tree - The tree's root.
+ * @param modules - The modules read.
+ * @returns The findings.
+ */
+const importCycles = (tree: string, modules: readonly string[]): readonly string[] => {
+  const named = new Map(modules.map((module) => [realpathSync(module), module] as const));
+  const loadsOf = new Map(
+    [...named.keys()].map((from) => {
+      const { imports, loads } = readImports(readFileSync(from, "utf8"), languageOf(from));
+      const asked = [
+        ...imports
+          .filter(({ typeOnly }) => !typeOnly)
+          .map(({ specifier }) => ({ asked: "import" as const, specifier })),
+        ...loads.map(({ form, specifier }) => ({
+          asked: form === "require" ? ("require" as const) : ("import" as const),
+          specifier,
+        })),
+      ];
+
+      return [
+        from,
+        new Set(
+          asked.flatMap(({ asked: form, specifier }) => {
+            const resolution = nodeResolve(specifier, from, form);
+            if (resolution.kind !== "module") {
+              return [];
+            }
+
+            const target = realpathSync(resolution.module);
+
+            return named.has(target) ? [target] : [];
+          }),
+        ),
+      ] as const;
+    }),
+  );
+  const order = new Map<string, number>();
+  const lowest = new Map<string, number>();
+  const open: string[] = [];
+  const opened = new Set<string>();
+  const components: string[][] = [];
+  const visit = (from: string): void => {
+    order.set(from, order.size);
+    lowest.set(from, order.size - 1);
+    open.push(from);
+    opened.add(from);
+    for (const next of loadsOf.get(from) ?? []) {
+      if (!order.has(next)) {
+        visit(next);
+        lowest.set(from, Math.min(lowest.get(from) ?? 0, lowest.get(next) ?? 0));
+      } else if (opened.has(next)) {
+        lowest.set(from, Math.min(lowest.get(from) ?? 0, order.get(next) ?? 0));
+      }
+    }
+
+    if (lowest.get(from) === order.get(from)) {
+      const component: string[] = [];
+      for (let member = open.pop(); member !== undefined; member = open.pop()) {
+        opened.delete(member);
+        component.push(member);
+        if (member === from) {
+          break;
+        }
+      }
+      components.push(component);
+    }
+  };
+  for (const from of named.keys()) {
+    if (!order.has(from)) {
+      visit(from);
+    }
+  }
+
+  return components
+    .filter(
+      (component) =>
+        component.length > 1 ||
+        component.some((member) => loadsOf.get(member)?.has(member) === true),
+    )
+    .map(
+      (component) =>
+        `import cycle among ${component
+          .map((member) => path.relative(tree, named.get(member) ?? member))
+          .toSorted()
+          .join(", ")}`,
+    );
+};
+
+/**
  * A package's manifest, as far as the gate reads it: its scripts.
  */
 const Manifest = Schema.Struct({
@@ -449,6 +556,10 @@ const importsNoName = (module: string): boolean => {
  */
 interface Verdict {
   /**
+   * Each import cycle among the modules read, at run time ({@link importCycles}).
+   */
+  readonly cycles: readonly string[];
+  /**
    * Each specifier Node does not resolve, and each computed load, of the modules read
    * ({@link unresolvedSpecifiers}).
    */
@@ -475,7 +586,8 @@ interface Verdict {
 }
 
 /**
- * Judge a tree: its specifiers by Node, but in the modules skipped; and its every package program
+ * Judge a tree: its specifiers by Node, and its import cycles, but in the modules skipped; and its
+ * every package program
  * by the compiler, whole, whatever is skipped, with every error each one reports written to the
  * log, under its tsconfig.
  *
@@ -501,6 +613,7 @@ const verdictOn = (tree: string, skipped: ReadonlyMap<string, string>): Verdict 
   const held = new Set(runs.flatMap(({ run }) => [...run.files]));
 
   return {
+    cycles: importCycles(tree, treeModules(tree, skipped)),
     imports: [...new Set(runs.flatMap(({ run }) => run.imports))],
     scripts: findings,
     specifiers: [...new Set(unresolvedSpecifiers(tree, treeModules(tree, skipped)))],
@@ -520,6 +633,7 @@ const verdictOn = (tree: string, skipped: ReadonlyMap<string, string>): Verdict 
  * @returns The clean verdict over the same programs.
  */
 const cleanOver = (verdict: Verdict): Verdict => ({
+  cycles: [],
   imports: [],
   scripts: [],
   specifiers: [],
@@ -590,7 +704,9 @@ const plantedTsconfig = JSON.stringify({
  * none. `loose.ts` is in no program (a's tsconfig includes `src/` alone), and `table.js`, a
  * JavaScript module in none, imports b's entry as a namespace alone; the same missing file imported
  * under `migrations/` and `node_modules` is not read, nor is a RequireJS configuration, which no
- * parser reads as a module, under `fixtures/`.
+ * parser reads as a module, under `fixtures/`. `loop-a.ts` and `loop-b.ts` load each other, an
+ * import cycle; `types-a.ts` and `types-b.ts` import each other's types alone (`import type`),
+ * which no run loads, so they are none.
  */
 const plantedTree: Readonly<Record<string, string>> = {
   "packages/a/fixtures/pci/modules/module_resolution.js": '{ "paths": { "x": "modules/x" } }\n',
@@ -612,6 +728,10 @@ const plantedTree: Readonly<Record<string, string>> = {
   }),
   "packages/a/src/base.ts": "export const v = 1;\nexport const w = 2;\nexport type T = number;\n",
   "packages/a/src/chain.ts": 'export { v, type T } from "#a/relay.ts";\n',
+  "packages/a/src/loop-a.ts":
+    'import { b } from "#a/loop-b.ts";\nexport const a = 1;\nexport const ab = (): number => b;\n',
+  "packages/a/src/loop-b.ts":
+    'import { a } from "#a/loop-a.ts";\nexport const b = 2;\nexport const ba = (): number => a;\n',
   "packages/a/src/m.ts": [
     'import { gone } from "#a/gone.ts";',
     'import { lost } from "./lost.ts";',
@@ -634,6 +754,10 @@ const plantedTree: Readonly<Record<string, string>> = {
   "packages/a/src/relay.ts": 'export { v, type T } from "#a/base.ts";\n',
   "packages/a/src/star.ts": 'export * from "#a/base.ts";\n',
   "packages/a/src/table.js": 'import * as entry from "b/x.ts";\nexport const table = { entry };\n',
+  "packages/a/src/types-a.ts":
+    'import type { B } from "#a/types-b.ts";\nexport interface A {\n  readonly b?: B;\n}\n',
+  "packages/a/src/types-b.ts":
+    'import type { A } from "#a/types-a.ts";\nexport interface B {\n  readonly a?: A;\n}\n',
   "packages/a/src/wrong.ts": 'export const x: number = "a";\n',
   "packages/a/tsconfig.json": plantedTsconfig,
   "packages/b/package.json": JSON.stringify({
@@ -664,7 +788,7 @@ const plantedLinks: Readonly<Record<string, string>> = {
 
 describe("install gate", () => {
   it.effect(
-    "finds every specifier Node does not resolve, every error of every program, every name refused and every module no program holds",
+    "finds every specifier Node does not resolve, every error of every program, every name refused, every module no program holds and every import cycle",
     () =>
       Effect.scoped(
         Effect.gen(function* plantedGate() {
@@ -707,6 +831,9 @@ describe("install gate", () => {
             "packages/a/loose.ts is in no typecheck program",
           ]);
           assert.deepStrictEqual(verdict.scripts, []);
+          assert.deepStrictEqual(verdict.cycles, [
+            "import cycle among packages/a/src/loop-a.ts, packages/a/src/loop-b.ts",
+          ]);
           const waiting = verdictOn(
             tree,
             new Map([["packages/a/src/m.ts", "a decision it waits on"]]),
@@ -742,7 +869,7 @@ describe("install gate", () => {
     ),
   );
 
-  it("resolves every import the tree's modules write, and every package program has no error", () => {
+  it("resolves every import the tree's modules write, with no cycle, and every package program has no error", () => {
     const verdict = verdictOn(root, pending);
     assert.deepStrictEqual(verdict, cleanOver(verdict));
   });
