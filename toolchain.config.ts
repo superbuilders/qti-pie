@@ -11,10 +11,17 @@ import { toolchain } from "@bjornpagen/devtools/config";
  * build. qti-pie has no Tailwind app.
  */
 export default toolchain({
+  /** No file lifts the type-assertion rule. */
+  assertionModules: [],
   bannedPackages: [],
   effectFree: ["packages/processing"],
   exceptions: [],
   packs: { web: { apps: {}, root: import.meta.dirname } },
+  /**
+   * The source roots holding grizzle schema modules: beneath each, a `*.schema.ts` imports a sibling schema module as
+   * `./<name>.schema.ts`, grizzle's one admitted relative import (GZ0010).
+   */
+  schemaModules: ["packages/ledger/src", "packages/processing/src", "packages/qti-history/src", "packages/qti/src"],
   rejected: {
     diagnostics: {},
     rules: {
