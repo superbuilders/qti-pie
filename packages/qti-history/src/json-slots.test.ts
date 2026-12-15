@@ -25,7 +25,12 @@ import { assert, describe, it } from "@effect/vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { Effect, Option, Result } from "effect";
-import { bodyPositionsOf, slotPositionsOf } from "#qti-history/json-slots.ts";
+import {
+  bodyPositionsOf,
+  contentSlotsAt,
+  pointerSlotsAt,
+  slotPositionsOf,
+} from "#qti-history/json-slots.ts";
 import type { MungedSourceSlot } from "#qti-history/munged.ts";
 import { storedJsonOf } from "#qti-history/publish.ts";
 import { contentOf, readTree } from "#qti-history/sent.ts";
@@ -101,8 +106,15 @@ describe("a source slot's position", () => {
         const content = yield* contentJsonOf(text);
         const positions = Option.getOrThrow(slotPositionsOf(bytes, slots));
         assert.strictEqual(positions.content.size, slots.length, "every slot has one position");
-        for (const [pointer, spec] of positions.content) {
-          assert.strictEqual(resolved(content, pointer), spec.address, pointer);
+        const stored = Result.getOrThrow(
+          storedJsonOf(JSON.stringify(content), contentSlotsAt(positions.content), Option.none()),
+        );
+        assert.strictEqual(stored.slots.length, slots.length, "every position is placed");
+        for (const slot of stored.slots) {
+          const address = slots.find(
+            (one) => g.Sha256.toHex(one.digest) === g.Sha256.toHex(Option.getOrThrow(slot.digest)),
+          )?.address;
+          assert.strictEqual(resolved(content, slot.pointer), address, slot.pointer);
         }
       }
     }),
@@ -123,7 +135,10 @@ describe("a source slot's position", () => {
 
     assert.strictEqual(positions.content.size, 0);
     assert.deepStrictEqual(
-      Result.map(storedJsonOf(json, positions.content, Option.none()), (stored) => stored.slots),
+      Result.map(
+        storedJsonOf(json, contentSlotsAt(positions.content), Option.none()),
+        (stored) => stored.slots,
+      ),
       Result.succeed([]),
     );
   });
@@ -220,8 +235,7 @@ describe("the census's places", () => {
         const address = addressOf(row.form);
         const place = placeOf(row.tail, address, row.media);
         if (Option.isNone(place)) {
-          // `$/data`: xml2js's default attribute key, which no content JSON a write builds or the
-          // store keeps holds (`contentOf` keys attributes `_attributes`).
+          // `$/data`: xml2js's default shape, whose eight loaded items the next case reads whole.
           assert.strictEqual(row.tail[0], "$", row.tail.join("/"));
           continue;
         }
@@ -231,13 +245,15 @@ describe("the census's places", () => {
         );
         const json = JSON.stringify(yield* contentJsonOf(text));
         const positions = Option.getOrThrow(slotPositionsOf(bytes, slots));
-        const stored = Result.getOrThrow(storedJsonOf(json, positions.content, Option.none()));
+        const stored = Result.getOrThrow(
+          storedJsonOf(json, contentSlotsAt(positions.content), Option.none()),
+        );
         const storedValue: unknown = JSON.parse(new TextDecoder().decode(stored.bytes));
         const placeholder = sourcePlaceholderOf(
           g.Sha256.ofBytes(new TextEncoder().encode(address)),
         );
         const tailOf = (pointer: string) => pointer.split("/").slice(-2).join("/");
-        const kept = [...positions.content.keys()];
+        const kept = stored.slots.map((slot) => slot.pointer);
         assert.strictEqual(stored.slots.length, 1, row.tail.join("/"));
         assert.strictEqual(resolved(storedValue, kept[0] ?? ""), placeholder);
         if (row.media) {
@@ -269,7 +285,9 @@ describe("the census's places", () => {
       title: address,
     };
     const slotsAt = Result.getOrThrow(bodyPositionsOf(body, positions.cards));
-    const stored = Result.getOrThrow(storedJsonOf(JSON.stringify(body), slotsAt, Option.none()));
+    const stored = Result.getOrThrow(
+      storedJsonOf(JSON.stringify(body), pointerSlotsAt(slotsAt), Option.none()),
+    );
 
     assert.deepStrictEqual([...slotsAt.keys()], ["/catalogInfo/1/content"]);
     assert.deepStrictEqual(
@@ -281,4 +299,103 @@ describe("the census's places", () => {
       Result.fail("unplaced"),
     );
   });
+});
+
+/**
+ * A row of D5's evidence of the eight loaded items whose content JSON is xml2js's default shape:
+ * the item, its version, the pointer of its one slotted string, and the `data:` URI there.
+ */
+interface DollarRow {
+  readonly identifier: string;
+  readonly pointer: string;
+  readonly value: string;
+}
+
+/**
+ * The eight rows, read from the census's `dollar-data.tsv`, each held to the offline store's own
+ * count of its slots (`dollar-data-store.txt`: one source slot, on `<object data>`, and one content
+ * JSON slot).
+ */
+const dollarRows: readonly DollarRow[] = readFileSync(
+  path.resolve(import.meta.dirname, "test", "fixtures", "dollar-data.tsv"),
+  "utf8",
+)
+  .trim()
+  .split("\n")
+  .map((line) => {
+    const [, identifier = "", , pointer = "", value = ""] = line.split("\t");
+
+    return { identifier, pointer, value };
+  });
+
+/**
+ * Each item's slot counts in the store: its source slots and its content JSON slots.
+ */
+const dollarStore: ReadonlyMap<string, readonly [number, number]> = new Map(
+  readFileSync(
+    path.resolve(import.meta.dirname, "test", "fixtures", "dollar-data-store.txt"),
+    "utf8",
+  )
+    .split("\n")
+    .flatMap((line) => {
+      const [identifier = "", , sources, json] = line.split("|");
+
+      return sources !== undefined && json !== undefined && /^[0-9]+$/.test(json)
+        ? [[identifier, [Number(sources), Number(json)] as const] as const]
+        : [];
+    }),
+);
+
+/**
+ * The JSON value a pointer names, built: each token an object member, a numeric one an array's
+ * element, the string at its end.
+ *
+ * @param tokens - The pointer's tokens.
+ * @param value - The string.
+ * @returns The value.
+ */
+const builtAt = (tokens: readonly string[], value: string): unknown => {
+  const [token, ...rest] = tokens;
+  if (token === undefined) {
+    return value;
+  }
+  const inner = builtAt(rest, value);
+
+  return /^[0-9]+$/.test(token) ? [inner] : { [token]: inner };
+};
+
+describe("the eight loaded items of xml2js's default shape", () => {
+  it.effect("slot each one's data: URI at its $ position, and serve it from that slot", () =>
+    Effect.sync(() => {
+      assert.strictEqual(dollarRows.length, 8);
+      for (const row of dollarRows) {
+        assert.deepStrictEqual(dollarStore.get(row.identifier), [1, 1], row.identifier);
+        const tokens = row.pointer.split("/").slice(1);
+        const elements = tokens.filter((token) => !/^[0-9]+$/.test(token) && token !== "$");
+        const attribute = elements.pop() ?? "";
+        const [root = "", ...inner] = elements;
+        const opened = inner.map((name) => `<${name}>`).join("");
+        const closed = inner
+          .toReversed()
+          .map((name) => `</${name}>`)
+          .join("");
+        const { bytes, slots } = markedOf(
+          `<${root} identifier="${row.identifier}">${opened.slice(0, -1)} ${attribute}="⟦${row.value}⟧"/>${closed.slice(closed.indexOf(">") + 1)}</${root}>`,
+        );
+        const json = JSON.stringify(builtAt(tokens, row.value));
+        const positions = Option.getOrThrow(slotPositionsOf(bytes, slots));
+        const stored = Result.getOrThrow(
+          storedJsonOf(json, contentSlotsAt(positions.content), Option.none()),
+        );
+        const [slot] = stored.slots;
+        assert.strictEqual(stored.slots.length, 1, row.identifier);
+        assert.strictEqual(slot?.pointer, row.pointer, row.identifier);
+        const storedText = new TextDecoder().decode(stored.bytes);
+        const served =
+          storedText.slice(0, slot?.from ?? 0) + row.value + storedText.slice(slot?.to ?? 0);
+        assert.deepStrictEqual(JSON.parse(served), JSON.parse(json), row.identifier);
+        assert.notInclude(storedText, row.value, "the stored text holds the slot, not the URI");
+      }
+    }),
+  );
 });

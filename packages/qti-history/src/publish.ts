@@ -41,10 +41,11 @@ import { sourceXmlPlaceholder } from "#qti-history/bounds.schema.ts";
 import { folded, titleBoundBreachOf, titleOrderOf } from "#qti-history/fold.ts";
 import {
   bodyPositionsOf,
-  type JsonPointer,
+  contentSlotsAt,
   jsonSlotsOf,
   type PlacedJsonSlot,
-  type SlotSpec,
+  pointerSlotsAt,
+  type SlotsAt,
   slotPositionsOf,
 } from "#qti-history/json-slots.ts";
 import type { Munged, MungedReference, MungedRule, MungedSourceSlot } from "#qti-history/munged.ts";
@@ -521,16 +522,13 @@ const splicedJsonOf = (text: string, placed: readonly PlacedJsonSlot[]) => {
  * because it equals an address.
  *
  * @param text - The JSON text, well formed.
- * @param slotsAt - Each position's slot.
+ * @param slotsAt - Its slots, by position ({@link contentSlotsAt}, {@link pointerSlotsAt}).
  * @param rawXml - The version's stored source, as the JSON would hold it, or none.
  * @returns The stored bytes and its slots, or the refusal: a repeated member name, or a slot its
  *   position does not hold.
  */
-export const storedJsonOf = (
-  text: string,
-  slotsAt: ReadonlyMap<JsonPointer, SlotSpec>,
-  rawXml: Option.Option<string>,
-) => Result.map(jsonSlotsOf(text, slotsAt, rawXml), (placed) => splicedJsonOf(text, placed));
+export const storedJsonOf = (text: string, slotsAt: SlotsAt, rawXml: Option.Option<string>) =>
+  Result.map(jsonSlotsOf(text, slotsAt, rawXml), (placed) => splicedJsonOf(text, placed));
 
 /**
  * Order two positions.
@@ -868,7 +866,7 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
     );
   const contentOf = (bytes: Uint8Array) =>
     Effect.flatMap(jsonTextOf(bytes), (json) =>
-      Result.match(storedJsonOf(json, positions.content, Option.some(sentText)), {
+      Result.match(storedJsonOf(json, contentSlotsAt(positions.content), Option.some(sentText)), {
         onFailure: () => Effect.fail(refused("contentSlots")),
         onSuccess: Effect.succeed,
       }),
@@ -877,7 +875,7 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
     Effect.flatMap(jsonTextOf(bytes), (json) =>
       Result.match(
         Result.flatMap(bodyPositionsOf(JSON.parse(json), positions.cards), (slotsAt) =>
-          storedJsonOf(json, slotsAt, Option.none()),
+          storedJsonOf(json, pointerSlotsAt(slotsAt), Option.none()),
         ),
         {
           onFailure: () => Effect.fail(refused("bodySlots")),

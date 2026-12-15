@@ -6,8 +6,9 @@
  * URL, a `data-audio-stimulus` naming a catalog's file) stands at a position no slot names: no
  * value selects a slot.
  *
- * A source slot is an attribute's value whole, at `.../_attributes/<qname>`; or a card's
- * `qti-html-content` whose whole text, white space around it aside, is one address, at the
+ * A source slot is an attribute's value whole, at `.../_attributes/<qname>` (or `.../$/<qname>`,
+ * the default xml2js shape 8 of TimeBack's loaded items hold, every child there an array); or a
+ * card's `qti-html-content` whose whole text, white space around it aside, is one address, at the
  * element's pointer (`/_` beside its attributes; metis `timeback-import/src/source-slots.ts`,
  * QTI-service's ruling of 12 Dec 2026); a `srcset` candidate's URL inside a value has no position
  * in a JSON, whose strings are slotted whole, so its JSON string is served as stored. The positions
@@ -53,7 +54,10 @@ export interface CardSlot {
  */
 export interface SlotPositions {
   readonly cards: readonly CardSlot[];
-  readonly content: ReadonlyMap<JsonPointer, SlotSpec>;
+  /**
+   * Each content JSON slot, by its source place ({@link positionOfPointer}'s form).
+   */
+  readonly content: ReadonlyMap<string, SlotSpec>;
 }
 
 /**
@@ -289,28 +293,70 @@ const markupOf = (
 };
 
 /**
- * The reference tokens of an element in the xml2js shape of its document: the root's qname, then
- * each element below the root down to it, its qname and, where its parent holds more than one child
- * of that qname, its index among them.
+ * An element's position, the same in either xml2js shape a content JSON holds: each element from
+ * the root down to it, its qname and its index among its parent's children of that qname (0 for
+ * the only one), as `qname[i]`, joined by `/`.
  *
  * @param elements - The document's elements.
  * @param index - The element's index.
- * @returns Its tokens.
+ * @returns Its position.
  */
-const elementTokensOf = (elements: readonly ElementAt[], index: number) => {
-  const tokens: string[] = [];
+const elementPositionOf = (elements: readonly ElementAt[], index: number) => {
+  const steps: string[] = [];
   for (let at = index; at >= 0; at = elements[at]?.parent ?? -1) {
     const element = elements[at];
     if (element === undefined) {
       break;
     }
-    if (element.parent >= 0 && element.nth >= 0) {
-      tokens.push(String(element.nth));
-    }
-    tokens.push(element.qname);
+    steps.push(`${element.qname}[${String(Math.max(element.nth, 0))}]`);
   }
 
-  return tokens.reverse();
+  return steps.reverse().join("/");
+};
+
+/**
+ * The position a JSON string's pointer names in the source, or none: in xml2js's compact shape
+ * (`contentOf`: attributes under `_attributes`, a child an array only where its qname repeats) and
+ * in its default shape (attributes under `$`, every child an array), an element is a member named
+ * by its qname, followed by its index where it stands in an array (no qname is numeric, so a
+ * numeric token is always an index), and a string is an attribute's value (the token after
+ * `_attributes` or `$`, last) or the element's text (the element itself, or `_` beside its
+ * attributes, last). So both shapes name one source place one way: `qname[i]/...` and
+ * `@<attribute>` or `#text`.
+ *
+ * @param pointer - The string's pointer.
+ * @returns Its position, or none where the pointer names no element's attribute or text.
+ */
+export const positionOfPointer = (pointer: JsonPointer): Option.Option<string> => {
+  const tokens = pointer
+    .split("/")
+    .slice(1)
+    .map((token) => token.replaceAll("~1", "/").replaceAll("~0", "~"));
+  const steps: string[] = [];
+  for (let k = 0; k < tokens.length; k++) {
+    const token = tokens[k] ?? "";
+    const last = k === tokens.length - 1;
+    if (token === "_attributes" || token === "$") {
+      const attribute = tokens[k + 1];
+      return k === tokens.length - 2 && attribute !== undefined && steps.length > 0
+        ? Option.some(`${steps.join("/")}@${attribute}`)
+        : Option.none();
+    }
+    if (token === "_") {
+      return last && steps.length > 0 ? Option.some(`${steps.join("/")}#text`) : Option.none();
+    }
+    if (/^[0-9]+$/.test(token)) {
+      const step = steps.pop();
+      if (step === undefined || !step.endsWith("[0]")) {
+        return Option.none();
+      }
+      steps.push(`${step.slice(0, -3)}[${token}]`);
+      continue;
+    }
+    steps.push(`${token}[0]`);
+  }
+
+  return steps.length > 0 ? Option.some(`${steps.join("/")}#text`) : Option.none();
 };
 
 /**
@@ -370,14 +416,7 @@ export const slotPositionsOf = (
       const attribute = attributes.find((one) => one.from <= slot.from && slot.to <= one.to);
       if (attribute !== undefined) {
         if (slot.from === attribute.from && slot.to === attribute.to) {
-          content.set(
-            pointerOf([
-              ...elementTokensOf(elements, attribute.element),
-              "_attributes",
-              attribute.qname,
-            ]),
-            spec,
-          );
+          content.set(`${elementPositionOf(elements, attribute.element)}@${attribute.qname}`, spec);
           continue;
         }
         if (localOf(attribute.qname) === "srcset") {
@@ -399,8 +438,7 @@ export const slotPositionsOf = (
       if (element === undefined) {
         return Option.none();
       }
-      const tokens = elementTokensOf(elements, index);
-      content.set(pointerOf(element.attributes ? [...tokens, "_"] : tokens), spec);
+      content.set(`${elementPositionOf(elements, index)}#text`, spec);
       const card = elements[element.parent];
       const catalog = elements[card?.parent ?? -1];
       if (
@@ -521,6 +559,39 @@ export interface PlacedJsonSlot {
 }
 
 /**
+ * Which JSON positions hold a slot: the slot at a string's pointer, and how many there are, each to
+ * be placed once.
+ */
+export interface SlotsAt {
+  readonly at: (pointer: JsonPointer) => SlotSpec | undefined;
+  readonly count: number;
+}
+
+/**
+ * A content JSON's slots: the slot of the source place a string's pointer names, in either xml2js
+ * shape ({@link positionOfPointer}).
+ *
+ * @param content - Each source place's slot ({@link slotPositionsOf}).
+ * @returns The slots.
+ */
+export const contentSlotsAt = (content: ReadonlyMap<string, SlotSpec>): SlotsAt => ({
+  at: (pointer) =>
+    Option.getOrUndefined(Option.map(positionOfPointer(pointer), (place) => content.get(place))),
+  count: content.size,
+});
+
+/**
+ * A JSON's slots by their pointers (a body's, {@link bodyPositionsOf}).
+ *
+ * @param slots - Each pointer's slot.
+ * @returns The slots.
+ */
+export const pointerSlotsAt = (slots: ReadonlyMap<JsonPointer, SlotSpec>): SlotsAt => ({
+  at: (pointer) => slots.get(pointer),
+  count: slots.size,
+});
+
+/**
  * Place the slots of a JSON text at their positions: each value string whose pointer `slotsAt`
  * names, where it reads as that slot's address, its characters between the quotes; and the
  * `rawXml` member, where it is the version's source, quotes included. Every slot of `slotsAt` is
@@ -534,7 +605,7 @@ export interface PlacedJsonSlot {
  */
 export const jsonSlotsOf = (
   text: string,
-  slotsAt: ReadonlyMap<JsonPointer, SlotSpec>,
+  slotsAt: SlotsAt,
   rawXml: Option.Option<string>,
 ): Result.Result<readonly PlacedJsonSlot[], "duplicate" | "unplaced"> =>
   Result.flatMap(valueStringsOf(text), (strings) => {
@@ -549,7 +620,7 @@ export const jsonSlotsOf = (
         });
         continue;
       }
-      const spec = slotsAt.get(string.pointer);
+      const spec = slotsAt.at(string.pointer);
       if (spec !== undefined && string.value === spec.address) {
         placed.push({
           digest: Option.some(spec.digest),
@@ -561,7 +632,7 @@ export const jsonSlotsOf = (
     }
     const media = placed.filter((slot) => Option.isSome(slot.digest)).length;
 
-    return media === slotsAt.size ? Result.succeed(placed) : Result.fail("unplaced");
+    return media === slotsAt.count ? Result.succeed(placed) : Result.fail("unplaced");
   });
 
 /**

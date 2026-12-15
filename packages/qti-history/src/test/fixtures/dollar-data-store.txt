@@ -1,0 +1,16 @@
+BEGIN
+drawing-item-1739903476871|0|1|1|0/0
+drawing-item-1739904291816|0|1|1|0/0
+drawing-item-1739904459711|0|1|1|0/0
+drawing-item-1739904500964|0|1|1|0/0
+drawing-item-1739904542518|0|1|1|0/0
+drawing-item-1739904647846|0|1|1|0/0
+drawing-item-1739904668592|0|1|1|0/0
+item-0016|0|1|1|0/0
+COMMIT
+BEGIN
+drawing-item-1739903476871|s.</qti-prompt>
+      <object data="urn:timeback:media:431ced6916a2a21a156e38701afe55bbd7f88969fbbfc56d7fe099d47f265460" 
+item-0016|p.</qti-prompt>
+      <object data="urn:timeback:media:431ced6916a2a21a156e38701afe55bbd7f88969fbbfc56d7fe099d47f265460" 
+COMMIT

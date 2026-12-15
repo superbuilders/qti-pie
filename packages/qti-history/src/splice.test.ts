@@ -23,6 +23,7 @@ import { agree, exact } from "@bjornpagen/testing/oracle";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Duration, Effect, Formatter, Option, Result, Schema } from "effect";
 import { readXml } from "@qti-pie/crust/read.ts";
+import { pointerSlotsAt } from "#qti-history/json-slots.ts";
 import { storedJsonOf } from "#qti-history/publish.ts";
 import { sentSplicesSource, sourcePlaceholderOf, spliced } from "#qti-history/splice.ts";
 import * as g from "@bjornpagen/grizzle/schema";
@@ -242,7 +243,9 @@ describe("storedJsonOf", () => {
               c.note(file);
               const { value: item, xml } = realItemOf(file);
               const whole = JSON.stringify(item);
-              const kept = Result.getOrThrow(storedJsonOf(whole, new Map(), Option.some(xml)));
+              const kept = Result.getOrThrow(
+                storedJsonOf(whole, pointerSlotsAt(new Map()), Option.some(xml)),
+              );
               assert.strictEqual(kept.slots.length, 1, "the JSON's rawXml is its one slot");
               const [xmlSlot] = kept.slots;
               assert.isDefined(xmlSlot, "the JSON's rawXml is a slot");
@@ -372,7 +375,9 @@ describe("storedJsonOf", () => {
 
   it("stores a rawXml that is not the source as it was sent, no slot", () => {
     const text = '{"rawXml":"<a/>"}';
-    const stored = Result.getOrThrow(storedJsonOf(text, new Map(), Option.some("<b/>")));
+    const stored = Result.getOrThrow(
+      storedJsonOf(text, pointerSlotsAt(new Map()), Option.some("<b/>")),
+    );
 
     assert.strictEqual(new TextDecoder().decode(stored.bytes), text);
     assert.isEmpty(stored.slots);
@@ -380,7 +385,9 @@ describe("storedJsonOf", () => {
 
   it("places the slot at the member, not at a rawXml inside another value", () => {
     const text = '{"note":"\\"rawXml\\":\\"<a/>\\"","rawXml":"<a/>"}';
-    const stored = Result.getOrThrow(storedJsonOf(text, new Map(), Option.some("<a/>")));
+    const stored = Result.getOrThrow(
+      storedJsonOf(text, pointerSlotsAt(new Map()), Option.some("<a/>")),
+    );
     const [placed] = stored.slots;
     const slot = {
       encoding: "jsonValue",

@@ -18,6 +18,7 @@ import { Effect, Option, Result } from "effect";
 import type { Munged } from "#qti-history/munged.ts";
 import { documentNameOf } from "#qti-history/name.ts";
 import type { PublishInput } from "#qti-history/publish.ts";
+import { pointerSlotsAt } from "#qti-history/json-slots.ts";
 import { noMediaVerdicts, publishFactsOf, storedJsonOf } from "#qti-history/publish.ts";
 import { sourceXmlPlaceholder } from "#qti-history/bounds.schema.ts";
 import { encodedValue, sourcePlaceholderOf } from "#qti-history/splice.ts";
@@ -253,7 +254,9 @@ describe("a publish's content JSON", () => {
       const slotsAt = new Map(
         held.filter(([at]) => slotted.has(at)).map(([at, value]) => [at, specOf(value)] as const),
       );
-      const stored = Result.getOrThrow(storedJsonOf(text, slotsAt, Option.some(rawXml)));
+      const stored = Result.getOrThrow(
+        storedJsonOf(text, pointerSlotsAt(slotsAt), Option.some(rawXml)),
+      );
       const storedText = utf8.decode(stored.bytes);
       assert.deepStrictEqual(JSON.parse(storedText), slottedTreeOf(sent, "", slotted), text);
 
@@ -298,13 +301,19 @@ describe("a publish's content JSON", () => {
     const text = JSON.stringify({ a: { _attributes: { src: addressB } }, p: addressA });
     const slotsAt = new Map([["/a/_attributes/src", specOf(addressA)]]);
 
-    assert.deepStrictEqual(storedJsonOf(text, slotsAt, Option.none()), Result.fail("unplaced"));
+    assert.deepStrictEqual(
+      storedJsonOf(text, pointerSlotsAt(slotsAt), Option.none()),
+      Result.fail("unplaced"),
+    );
   });
 
   it("refuses an object that names one member twice", () => {
     const text = `{"a":{"_attributes":{"src":${JSON.stringify(addressA)},"src":"x"}}}`;
 
-    assert.deepStrictEqual(storedJsonOf(text, new Map(), Option.none()), Result.fail("duplicate"));
+    assert.deepStrictEqual(
+      storedJsonOf(text, pointerSlotsAt(new Map()), Option.none()),
+      Result.fail("duplicate"),
+    );
   });
 });
 
