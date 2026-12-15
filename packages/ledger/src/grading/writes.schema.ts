@@ -226,7 +226,7 @@ export const gradesOf = perLevel((delivery: DeliveryLevel) => {
    */
   const ungradedAttempt = gSchema
     .query("ungradedAttempt", delivery.layer)
-    .params({ sittings: gSchema.relationParam(sittingHeading), reads: gSchema.relationParam(readHeading) })
+    .params({ reads: gSchema.relationParam(readHeading), sittings: gSchema.relationParam(sittingHeading) })
     .rule((r, p) => {
       const sittings = p.sittings;
       const graded = p.reads;
@@ -489,7 +489,7 @@ export const gradesOf = perLevel((delivery: DeliveryLevel) => {
    */
   const pendingAttempt: typeof ungradedAttempt = gSchema
     .query("pendingAttempt", delivery.layer)
-    .params({ sittings: gSchema.relationParam(sittingHeading), reads: gSchema.relationParam(readHeading) })
+    .params({ reads: gSchema.relationParam(readHeading), sittings: gSchema.relationParam(sittingHeading) })
     .rule((r, p) => {
       const sittings = p.sittings;
       const graded = p.reads;
@@ -675,7 +675,7 @@ const settledOf = perLevel((delivery: DeliveryLevel) => {
    */
   const runSitting = gSchema
     .query("runSitting", delivery.layer)
-    .params({ sittings: gSchema.relationParam(sittingHeading), run: gSchema.relationParam(runHeading) })
+    .params({ run: gSchema.relationParam(runHeading), sittings: gSchema.relationParam(sittingHeading) })
     .rule((r, p) => {
       const sittings = p.sittings;
       const run = p.run;
@@ -845,7 +845,7 @@ const closeOf = perLevel((delivery: DeliveryLevel) => {
    */
   const unreadEnds = gSchema
     .query("unreadEnds", delivery.layer)
-    .params({ sittings: gSchema.relationParam(sittingHeading), next: gSchema.relationParam(nextHeading) })
+    .params({ next: gSchema.relationParam(nextHeading), sittings: gSchema.relationParam(sittingHeading) })
     .rule((r, p) => {
       const sittings = p.sittings;
       const pin = learnerPinOf(delivery.learner);
@@ -1160,7 +1160,7 @@ const finishEndOf = perLevel((delivery: DeliveryLevel) => {
    */
   const finishing = gSchema
     .query("finishing", delivery.layer)
-    .params({ sittings: gSchema.relationParam(sittingHeading), finish: gSchema.relationParam(finishHeading) })
+    .params({ finish: gSchema.relationParam(finishHeading), sittings: gSchema.relationParam(sittingHeading) })
     .rule((r, p) => {
       const open = openVisit.bind({ sittings: p.sittings });
       const finish = p.finish;
@@ -1589,8 +1589,8 @@ export const catStartGradedOf = perLevel((delivery: DeliveryLevel) => {
   const entries = gSchema
     .query("entries", delivery.layer)
     .params({
-      sittings: gSchema.relationParam(sittingHeading),
       next: gSchema.relationParam({ item: QtiIdentifier }),
+      sittings: gSchema.relationParam(sittingHeading),
     })
     .rule((r, p) => {
       const sittings = p.sittings;
@@ -1694,9 +1694,9 @@ export const itemAnswerGradedOf = perLevel((delivery: DeliveryLevel) => {
   const target = gSchema
     .query("target", delivery.layer)
     .params({
-      sittings: gSchema.relationParam(sittingHeading),
       package: f.ItemStage.heading.package,
       path: f.ItemStage.heading.path,
+      sittings: gSchema.relationParam(sittingHeading),
     })
     .rule((r, p) => {
       const sittings = p.sittings;
@@ -1715,9 +1715,6 @@ export const itemAnswerGradedOf = perLevel((delivery: DeliveryLevel) => {
   const answer = gSchema
     .transition(delivery.layer)
     .params({
-      package: f.ItemStage.heading.package,
-      path: f.ItemStage.heading.path,
-      sittings: gSchema.relationParam(sittingHeading),
       fields: gSchema.relationParam({
         field: f.SnapshotRecord.heading.field,
         value: f.SnapshotRecord.heading.value,
@@ -1733,10 +1730,13 @@ export const itemAnswerGradedOf = perLevel((delivery: DeliveryLevel) => {
         value: f.SnapshotOrdered.heading.value,
         variable: f.SnapshotOrdered.heading.variable,
       }),
+      package: f.ItemStage.heading.package,
+      path: f.ItemStage.heading.path,
       singles: gSchema.relationParam({
         value: f.SnapshotSingle.heading.value,
         variable: f.SnapshotSingle.heading.variable,
       }),
+      sittings: gSchema.relationParam(sittingHeading),
       submittedDefaults: gSchema.relationParam({
         package: f.ResponseSnapshot.heading.package,
         path: f.ResponseSnapshot.heading.path,

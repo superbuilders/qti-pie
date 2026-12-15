@@ -2249,13 +2249,13 @@ const SittingOrderRules = gSchema
 
   return {
     ...level,
-    /** The timed parts of each test and the `max-time` each is timed by, which an application's own limits read. */
-    timedParts,
+    declarations,
     /** The registry's roster enumerations, carried up so a level built on this one reads them. */
     enumerations: ledger.enumerations,
     /** The application's type of a learner, carried up so a level built on this one types its learners by it. */
     learner: ledger.learner,
-    declarations,
+    /** The timed parts of each test and the `max-time` each is timed by, which an application's own limits read. */
+    timedParts,
   };
 };
 

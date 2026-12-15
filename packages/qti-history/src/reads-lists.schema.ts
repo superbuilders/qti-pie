@@ -360,11 +360,11 @@ export const itemRepliesOf = listedKeysOf("itemRepliesOf").nest(
     reply: (child, key) =>
       child.rule(textReplyOfKey("item", key.identifier)).nest(
         {
-          sourceSlots: (grand, row) => grand.rule(sourceSlotsOf(row)),
-          jsonSlots: (grand, row) => grand.rule(jsonSlotsOf(row)),
-          jsonMedia: (grand, row) => grand.rule(jsonMediaOf(row)),
           bodySlots: (grand, row) => grand.rule(bodySlotsOf(row)),
+          jsonMedia: (grand, row) => grand.rule(jsonMediaOf(row)),
+          jsonSlots: (grand, row) => grand.rule(jsonSlotsOf(row)),
           metadata: (grand, row) => grand.rule(metadataOf(row)),
+          sourceSlots: (grand, row) => grand.rule(sourceSlotsOf(row)),
         },
         gSchema.many,
       ),
@@ -381,11 +381,11 @@ export const stimulusRepliesOf = listedKeysOf("stimulusRepliesOf").nest(
     reply: (child, key) =>
       child.rule(textReplyOfKey("stimulus", key.identifier)).nest(
         {
-          sourceSlots: (grand, row) => grand.rule(sourceSlotsOf(row)),
-          jsonSlots: (grand, row) => grand.rule(jsonSlotsOf(row)),
-          jsonMedia: (grand, row) => grand.rule(jsonMediaOf(row)),
           bodySlots: (grand, row) => grand.rule(bodySlotsOf(row)),
+          jsonMedia: (grand, row) => grand.rule(jsonMediaOf(row)),
+          jsonSlots: (grand, row) => grand.rule(jsonSlotsOf(row)),
           metadata: (grand, row) => grand.rule(metadataOf(row)),
+          sourceSlots: (grand, row) => grand.rule(sourceSlotsOf(row)),
         },
         gSchema.many,
       ),
@@ -401,25 +401,25 @@ export const testRepliesOf = listedKeysOf("testRepliesOf").nest(
     reply: (child, key) =>
       child.rule(testReplyOfKey(key.identifier)).nest(
         {
-          sourceSlots: (grand, row) => grand.rule(sourceSlotsOf(row)),
-          jsonSlots: (grand, row) => grand.rule(jsonSlotsOf(row)),
-          jsonMedia: (grand, row) => grand.rule(jsonMediaOf(row)),
-          bodySlots: (grand, row) => grand.rule(bodySlotsOf(row)),
-          metadata: (grand, row) => grand.rule(metadataOf(row)),
-          tools: (grand, row) => grand.rule(toolsOf(row)),
           attributes: (grand, row) =>
             grand.rule(structureAttributesOf(row)).orderBy((h) => [gSchema.asc(h.start)]),
-          parts: (grand, row) => grand.rule(structurePartsOf(row)).orderBy((h) => [gSchema.asc(h.part)]),
-          sections: (grand, row) =>
-            grand.rule(structureSectionsOf(row)).orderBy((h) => [gSchema.asc(h.part), gSchema.asc(h.ordinal)]),
+          bodySlots: (grand, row) => grand.rule(bodySlotsOf(row)),
           itemRefs: (grand, row) =>
             grand.rule(structureRefsOf(row)).orderBy((h) => [gSchema.asc(h.start)]),
+          jsonMedia: (grand, row) => grand.rule(jsonMediaOf(row)),
+          jsonSlots: (grand, row) => grand.rule(jsonSlotsOf(row)),
+          metadata: (grand, row) => grand.rule(metadataOf(row)),
           nestedRefs: (grand, row) =>
             grand.rule(structureNestedRefsOf(row)).orderBy((h) => [gSchema.asc(h.start)]),
-          rules: (grand, row) =>
-            grand.rule(structureRulesOf(row)).orderBy((h) => [gSchema.asc(h.owner), gSchema.asc(h.place)]),
           outcomes: (grand, row) =>
             grand.rule(structureOutcomesOf(row)).orderBy((h) => [gSchema.asc(h.place)]),
+          parts: (grand, row) => grand.rule(structurePartsOf(row)).orderBy((h) => [gSchema.asc(h.part)]),
+          rules: (grand, row) =>
+            grand.rule(structureRulesOf(row)).orderBy((h) => [gSchema.asc(h.owner), gSchema.asc(h.place)]),
+          sections: (grand, row) =>
+            grand.rule(structureSectionsOf(row)).orderBy((h) => [gSchema.asc(h.part), gSchema.asc(h.ordinal)]),
+          sourceSlots: (grand, row) => grand.rule(sourceSlotsOf(row)),
+          tools: (grand, row) => grand.rule(toolsOf(row)),
         },
         gSchema.many,
       ),

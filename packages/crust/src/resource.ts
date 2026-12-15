@@ -178,7 +178,7 @@ export const parseHttpsUri = (text: string): Result.Result<ParsedHttpsUri, Https
   }
   return Result.map(pathFault(after), (path) => {
     provedUri(text);
-    return { uri: text, origin: `${httpsPrefix}${host}`, path };
+    return { origin: `${httpsPrefix}${host}`, path, uri: text };
   });
 };
 
@@ -304,7 +304,7 @@ export const parseProtectedResource = (
 ): Result.Result<ProtectedResource, ProtectedResourceFault> => {
   const resource = parseHttpsUri(input.uri);
   if (Result.isErr(resource)) {
-    return Result.err({ kind: "resource", fault: resource.error });
+    return Result.err({ fault: resource.error, kind: "resource" });
   }
   const { uri, origin, path } = resource.value;
   if (path === wellKnown || path.startsWith(`${wellKnown}/`)) {
@@ -331,15 +331,15 @@ export const parseProtectedResource = (
   const metadataPath = `${metadataSuffix}${path}`;
   const metadata = parseHttpsUri(`${origin}${metadataPath}`);
   if (Result.isErr(metadata)) {
-    return Result.err({ kind: "resource", fault: metadata.error });
+    return Result.err({ fault: metadata.error, kind: "resource" });
   }
   return Result.ok({
-    uri,
-    origin,
-    path,
+    authorizationServers: servers.value,
     metadataPath,
     metadataUrl: metadata.value.uri,
-    authorizationServers: servers.value,
+    origin,
+    path,
     scopes: scopes.value,
+    uri,
   });
 };

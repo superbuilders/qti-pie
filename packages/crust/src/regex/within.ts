@@ -73,7 +73,7 @@ export const includedWithin = (
   }
   const seconds = completedStates(outer);
   const dead = outer.states.length;
-  const reached: Array<Reached> = [{ a: 0, b: 0, bytes: 0, parent: -1, last: -1 }];
+  const reached: Array<Reached> = [{ a: 0, b: 0, bytes: 0, last: -1, parent: -1 }];
   /**
    * The fewest bytes each pair is reached at so far, with its place in `reached`.
    */
@@ -124,7 +124,7 @@ export const includedWithin = (
           }
           fewest.set(key, reached.length);
           entry(ring, after % ring.length).push(reached.length);
-          reached.push({ a: to, b: next, bytes: after, parent: at, last: least[0] });
+          reached.push({ a: to, b: next, bytes: after, last: least[0], parent: at });
         }
         return undefined;
       };

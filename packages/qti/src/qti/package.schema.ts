@@ -146,13 +146,13 @@ export const DigitalMaterial = gSchema.relation(
  * The relations of this module, by name.
  */
 export const packageRelations = {
-  Package,
   Content,
+  DigitalMaterial,
   Document,
   Media,
-  PackageManifest,
   MediaReference,
-  DigitalMaterial,
+  Package,
+  PackageManifest,
 } as const;
 
 /**

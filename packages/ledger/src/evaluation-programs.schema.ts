@@ -197,7 +197,7 @@ export const evaluationProgramsOf = perLevel((delivery: DeliveryLevel) => {
       });
   });
 
-  const record = gSchema.transition(delivery.layer).params({ replies: gSchema.relationParam(replyHeading), levels: gSchema.relationParam(levelHeading), feedbacks: gSchema.relationParam(feedbackHeading), declines: gSchema.relationParam(declineHeading) }).changes((u, p) => [u.insert(f.OperatorEvaluation,
+  const record = gSchema.transition(delivery.layer).params({ declines: gSchema.relationParam(declineHeading), feedbacks: gSchema.relationParam(feedbackHeading), levels: gSchema.relationParam(levelHeading), replies: gSchema.relationParam(replyHeading) }).changes((u, p) => [u.insert(f.OperatorEvaluation,
       (r, p) => {
         const replied = pendingReplies.bind({ replies: p.replies });
         const {

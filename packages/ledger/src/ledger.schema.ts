@@ -2012,11 +2012,11 @@ const SessionVariableNameRules = gSchema
 
   return {
     ...level,
+    declarations,
     /** The registry's roster enumerations, carried up so a level built on this one reads them. */
     enumerations: qti.enumerations,
     /** The application's type of a learner, carried up so a level built on this one types its learners by it. */
     learner,
-    declarations,
   };
 };
 

@@ -805,6 +805,7 @@ const pendingRowsOf = perLevel((delivery: DeliveryLevel) => {
       })
       .nest(
         {
+          demands: attempt.demands,
           ends: (c, pending) =>
             c.rule((r, p) => {
               const { part } = r.vars({ ownEnd: PartEnd }).ownEnd;
@@ -832,6 +833,8 @@ const pendingRowsOf = perLevel((delivery: DeliveryLevel) => {
                 })
                 .project({ part });
             }),
+          multiple: attempt.multiple,
+          ordered: attempt.ordered,
           pendingIn: (c, pending) =>
             c.rule((r, p) => {
               const { part } = r.vars({ pendingEnd: EndPending }).pendingEnd;
@@ -847,19 +850,16 @@ const pendingRowsOf = perLevel((delivery: DeliveryLevel) => {
                 })
                 .project({ part });
             }),
-          demands: attempt.demands,
-          priorSingle: priors.values.single,
           priorMultiple: priors.values.multiple,
           priorOrdered: priors.values.ordered,
           priorRecord: priors.values.record,
-          savedSingle: submission.saved.single,
+          priorSingle: priors.values.single,
+          record: attempt.record,
           savedMultiple: submission.saved.multiple,
           savedOrdered: submission.saved.ordered,
           savedRecord: submission.saved.record,
+          savedSingle: submission.saved.single,
           single: attempt.single,
-          multiple: attempt.multiple,
-          ordered: attempt.ordered,
-          record: attempt.record,
         },
         gSchema.many,
       )
@@ -885,6 +885,21 @@ const pendingRowsOf = perLevel((delivery: DeliveryLevel) => {
       )
       .nest(
         {
+          declines: (c, pending) =>
+            c.rule((r, p) => {
+              const { operator } = r.vars({ pendingDecline: OperatorDecline }).pendingDecline;
+
+              return r
+                .atom(OperatorDecline, {
+                  at: pending.at,
+                  child: pending.child,
+                  operator,
+                  package: pending.package,
+                  path: pending.path,
+                  stage: pending.stage,
+                })
+                .project({ operator });
+            }),
           evaluations: (c, pending) =>
             c.rule((r, p) => {
               const { evaluated, operator, reply } = r.vars({
@@ -903,6 +918,25 @@ const pendingRowsOf = perLevel((delivery: DeliveryLevel) => {
                   stage: pending.stage,
                 })
                 .project({ evaluated, operator, reply });
+            }),
+          feedbacks: (c, pending) =>
+            c.rule((r, p) => {
+              const { evaluated, feedback, operator } = r.vars({
+                pendingFeedback: OperatorFeedback,
+              }).pendingFeedback;
+
+              return r
+                .atom(OperatorFeedback, {
+                  at: pending.at,
+                  child: pending.child,
+                  evaluated,
+                  feedback,
+                  operator,
+                  package: pending.package,
+                  path: pending.path,
+                  stage: pending.stage,
+                })
+                .project({ evaluated, feedback, operator });
             }),
           levels: (c, pending) =>
             c.rule((r, p) => {
@@ -923,40 +957,6 @@ const pendingRowsOf = perLevel((delivery: DeliveryLevel) => {
                   stage: pending.stage,
                 })
                 .project({ criterion, evaluated, level, operator });
-            }),
-          declines: (c, pending) =>
-            c.rule((r, p) => {
-              const { operator } = r.vars({ pendingDecline: OperatorDecline }).pendingDecline;
-
-              return r
-                .atom(OperatorDecline, {
-                  at: pending.at,
-                  child: pending.child,
-                  operator,
-                  package: pending.package,
-                  path: pending.path,
-                  stage: pending.stage,
-                })
-                .project({ operator });
-            }),
-          feedbacks: (c, pending) =>
-            c.rule((r, p) => {
-              const { evaluated, feedback, operator } = r.vars({
-                pendingFeedback: OperatorFeedback,
-              }).pendingFeedback;
-
-              return r
-                .atom(OperatorFeedback, {
-                  at: pending.at,
-                  child: pending.child,
-                  evaluated,
-                  feedback,
-                  operator,
-                  package: pending.package,
-                  path: pending.path,
-                  stage: pending.stage,
-                })
-                .project({ evaluated, feedback, operator });
             }),
         },
         gSchema.many,
@@ -1036,14 +1036,14 @@ export const endReadsOf = perLevel((delivery: DeliveryLevel) => {
         })
         .nest(
           {
-            single: attempt.single,
             multiple: attempt.multiple,
             ordered: attempt.ordered,
             record: attempt.record,
-            savedSingle: submission.saved.single,
             savedMultiple: submission.saved.multiple,
             savedOrdered: submission.saved.ordered,
             savedRecord: submission.saved.record,
+            savedSingle: submission.saved.single,
+            single: attempt.single,
           },
           gSchema.many,
         ),
@@ -1307,7 +1307,7 @@ export const answerEndingOf = <
 
       const built = gSchema
         .query("answerEnding", servedLayer(source))
-        .params({ ...openParams(source), next: QtiIdentifier, item: QtiIdentifier })
+        .params({ ...openParams(source), item: QtiIdentifier, next: QtiIdentifier })
         .rule((r, p) => {
           const { bindings, child, mapping } = learnerOf(
             delivery,
@@ -1399,16 +1399,7 @@ export const endInputsOf = <
       })
       .nest(
         {
-          members: reads.membersOf,
-          unselected: reads.unselectedOf,
-          parts: reads.partsOf,
-          ending: (c, sitting) =>
-            c.rule((r, p) => {
-              const ending = rowsAt(through, { ...p, through: sitting.through });
-              const { part } = r.vars({ ending }).ending;
-
-              return r.atom(ending, { part, stage: sitting.stage }).project({ part });
-            }),
+          attempts: reads.attempts,
           closing: (c, sitting) =>
             c.rule((r, p) => {
               const now = rowsAt(closing, p);
@@ -1428,14 +1419,23 @@ export const endInputsOf = <
                 })
                 .project({ package: pkg, path });
             }),
-          saves: reads.saved,
-          attempts: reads.attempts,
+          contexts: reads.contextsOf,
           counts: reads.countsOf,
           durations: reads.durationsOf,
-          contexts: reads.contextsOf,
-          fedTest: reads.fedTestOf,
+          ending: (c, sitting) =>
+            c.rule((r, p) => {
+              const ending = rowsAt(through, { ...p, through: sitting.through });
+              const { part } = r.vars({ ending }).ending;
+
+              return r.atom(ending, { part, stage: sitting.stage }).project({ part });
+            }),
           fedItems: reads.fedItemsOf,
+          fedTest: reads.fedTestOf,
+          members: reads.membersOf,
+          parts: reads.partsOf,
           pending: reads.pending,
+          saves: reads.saved,
+          unselected: reads.unselectedOf,
         },
         gSchema.many,
       );
@@ -1510,16 +1510,7 @@ export const moveInputsOf = <
         })
         .nest(
           {
-            members: reads.membersOf,
-            unselected: reads.unselectedOf,
-            parts: reads.partsOf,
-            ending: (c, sitting) =>
-              c.rule((r, p) => {
-                const ending = rowsAt(before, { ...p, next: sitting.next });
-                const { part } = r.vars({ ending }).ending;
-
-                return r.atom(ending, { part, stage: sitting.stage }).project({ part });
-              }),
+            attempts: reads.attempts,
             closing: (c, sitting) =>
               c.rule((r, p) => {
                 const now = rowsAt(closing, p);
@@ -1539,14 +1530,23 @@ export const moveInputsOf = <
                   })
                   .project({ package: pkg, path });
               }),
-            saves: reads.saved,
-            attempts: reads.attempts,
+            contexts: reads.contextsOf,
             counts: reads.countsOf,
             durations: reads.durationsOf,
-            contexts: reads.contextsOf,
-            fedTest: reads.fedTestOf,
+            ending: (c, sitting) =>
+              c.rule((r, p) => {
+                const ending = rowsAt(before, { ...p, next: sitting.next });
+                const { part } = r.vars({ ending }).ending;
+
+                return r.atom(ending, { part, stage: sitting.stage }).project({ part });
+              }),
             fedItems: reads.fedItemsOf,
+            fedTest: reads.fedTestOf,
+            members: reads.membersOf,
+            parts: reads.partsOf,
             pending: reads.pending,
+            saves: reads.saved,
+            unselected: reads.unselectedOf,
           },
           gSchema.many,
         );
@@ -1681,9 +1681,9 @@ export const answerInputsOf = <N extends string, S extends gSchema.AnyQueryProgr
             testPackage,
           });
       })
-      .nest({ members: membersOf, attempts: attempts.session }, gSchema.many)
+      .nest({ attempts: attempts.session, members: membersOf }, gSchema.many)
       .nest({ count: session.countOf }, gSchema.one)
-      .nest({ duration: session.durationOf, contexts: contextsOf }, gSchema.many);
+      .nest({ contexts: contextsOf, duration: session.durationOf }, gSchema.many);
 
     return declaring(built as Over<SittingsSource<N, S>, typeof built>, [
       built,
@@ -1755,7 +1755,7 @@ export const itemAnswerInputsOf = <N extends string, S extends gSchema.AnyQueryP
       })
       .nest({ attempts: attempts.session }, gSchema.many)
       .nest({ count: session.countOf }, gSchema.one)
-      .nest({ duration: session.durationOf, contexts: contextsOf }, gSchema.many);
+      .nest({ contexts: contextsOf, duration: session.durationOf }, gSchema.many);
 
     return declaring(built as Over<SittingsSource<N, S>, typeof built>, [
       built,
@@ -1830,47 +1830,6 @@ export const evaluationInputsOf = <N extends string, S extends gSchema.AnyQueryP
       })
       .nest(
         {
-          members: membersOf,
-          unselected: unselectedOf,
-          parts: partsOf,
-          contexts: contextsOf,
-          fedTest: fedTestOf,
-          fedItems: fedItemsOf,
-          pending: pendingRowsOf(delivery),
-          ends: (c, sitting) =>
-            c.rule((r, p) => {
-              const { inputDigest, part, readAt } = r.vars({ endRead: EndRead }).endRead;
-              const { at } = r.vars({ readEnd: PartEnd }).readEnd;
-
-              return r
-                .atom(EndRead, {
-                  child: sitting.child,
-                  inputDigest,
-                  part,
-                  readAt,
-                  stage: sitting.stage,
-                })
-                .atom(PartEnd, { at, child: sitting.child, part, stage: sitting.stage })
-                .project({ at, inputDigest, part, readAt });
-            }),
-          endDurations: (c, sitting) =>
-            c.rule((r, p) => {
-              const {
-                micros,
-                package: pkg,
-                path,
-              } = r.vars({ endDuration: EndDuration }).endDuration;
-
-              return r
-                .atom(EndDuration, {
-                  child: sitting.child,
-                  micros,
-                  package: pkg,
-                  path,
-                  stage: sitting.stage,
-                })
-                .project({ micros, package: pkg, path });
-            }),
           carried: (c, sitting) =>
             c
               .rule((r, p) => {
@@ -1950,6 +1909,47 @@ export const evaluationInputsOf = <N extends string, S extends gSchema.AnyQueryP
                 },
                 gSchema.one,
               ),
+          contexts: contextsOf,
+          endDurations: (c, sitting) =>
+            c.rule((r, p) => {
+              const {
+                micros,
+                package: pkg,
+                path,
+              } = r.vars({ endDuration: EndDuration }).endDuration;
+
+              return r
+                .atom(EndDuration, {
+                  child: sitting.child,
+                  micros,
+                  package: pkg,
+                  path,
+                  stage: sitting.stage,
+                })
+                .project({ micros, package: pkg, path });
+            }),
+          ends: (c, sitting) =>
+            c.rule((r, p) => {
+              const { inputDigest, part, readAt } = r.vars({ endRead: EndRead }).endRead;
+              const { at } = r.vars({ readEnd: PartEnd }).readEnd;
+
+              return r
+                .atom(EndRead, {
+                  child: sitting.child,
+                  inputDigest,
+                  part,
+                  readAt,
+                  stage: sitting.stage,
+                })
+                .atom(PartEnd, { at, child: sitting.child, part, stage: sitting.stage })
+                .project({ at, inputDigest, part, readAt });
+            }),
+          fedItems: fedItemsOf,
+          fedTest: fedTestOf,
+          members: membersOf,
+          parts: partsOf,
+          pending: pendingRowsOf(delivery),
+          unselected: unselectedOf,
         },
         gSchema.many,
       );

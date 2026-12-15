@@ -355,17 +355,17 @@ const learnerParametered = [
     .transition(delivery.layer)
     .params({ sittings: gSchema.relationParam({ child: ProbeLearner, stage: delivery.relations.TestSession.heading.stage }) })
     .changes(() => []),
-  { layers: [], params: { who: LearnerSum, span: gSchema.range(ProbeLearner as never) }, query: true, name: "learnerShaped" },
+  { layers: [], name: "learnerShaped", params: { span: gSchema.range(ProbeLearner as never), who: LearnerSum }, query: true },
 ];
 
 /** Stand-in programs built to break check (b): an instant by type, by refinement, in a relation's column, and by name. */
 const clockParametered = [
-  { name: "clockTyped", params: { when: gSchema.timestamp, sensed: BrowserReading, read: Reading }, query: true },
+  { name: "clockTyped", params: { read: Reading, sensed: BrowserReading, when: gSchema.timestamp }, query: true },
   {
     layers: [],
-    params: { rows: gSchema.relationParam({ stamped: gSchema.transactionTime, k: gSchema.natural }), span: gSchema.range(gSchema.timestamp) },
+    params: { rows: gSchema.relationParam({ k: gSchema.natural, stamped: gSchema.transactionTime }), span: gSchema.range(gSchema.timestamp) },
   },
-  { name: "clockNamed", params: { now: gSchema.int8, readAt: gSchema.int8, takenAt: gSchema.natural, asOf: gSchema.int8 }, query: true },
+  { name: "clockNamed", params: { asOf: gSchema.int8, now: gSchema.int8, readAt: gSchema.int8, takenAt: gSchema.natural }, query: true },
 ];
 
 describe("the checks", () => {

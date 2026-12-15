@@ -627,7 +627,7 @@ export const feedbackQuestionOf = gSchema
   .query("feedbackQuestionOf", qti)
   .params({ identifier: FeedbackRef, ordinal: FeedbackOrdinal })
   .rule((r, p) => {
-    const { q, l } = r.vars({ q: FeedbackQuestion, l: LiveQuestionFeedback });
+    const { q, l } = r.vars({ l: LiveQuestionFeedback, q: FeedbackQuestion });
     return r
       .atom(FeedbackQuestion, {
         identifier: p.identifier,

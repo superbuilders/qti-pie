@@ -53,14 +53,14 @@ const pathGen: Gen<string> = weighted([
   [
     3,
     (source) => {
-      const segments = Arr.join(source.draw(array(segment, { min: 0, max: 4 })), "/");
+      const segments = Arr.join(source.draw(array(segment, { max: 4, min: 0 })), "/");
       return source.draw(element([false, true])) ? `/${segments}` : segments;
     },
   ],
   [
     1,
     (source) =>
-      `${source.draw(element([".", ".."] as const))}//${Arr.join(source.draw(array(segment, { min: 1, max: 3 })), "/")}`,
+      `${source.draw(element([".", ".."] as const))}//${Arr.join(source.draw(array(segment, { max: 3, min: 1 })), "/")}`,
   ],
 ]);
 
@@ -168,7 +168,7 @@ export const referenceCaseGen: Gen<{
 }> = (source) => {
   const base = source.draw(baseGen);
   const reference = source.draw(referenceGen);
-  return { base, reference, features: referenceFeatures(base, reference) };
+  return { base, features: referenceFeatures(base, reference), reference };
 };
 
 /**
@@ -311,7 +311,7 @@ export const pathTextOf = (path: DrawnPath): string =>
  * place among them.
  */
 export const encodedPathGen: Gen<DrawnPath> = (s) => {
-  const plain = s.draw(array(plainGen, { min: 0, max: 5 }));
+  const plain = s.draw(array(plainGen, { max: 5, min: 0 }));
   if (!s.draw(element([false, true]))) {
     return { tokens: plain };
   }

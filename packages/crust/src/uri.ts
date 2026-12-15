@@ -207,16 +207,16 @@ const componentsOf = (reference: string): Components => {
   const scheme = schemed ? stated(hierarchical.slice(0, colon)) : unstated;
   const afterScheme = schemed ? hierarchical.slice(colon + 1) : hierarchical;
   if (!afterScheme.startsWith("//")) {
-    return { scheme, authority: unstated, path: afterScheme, query, fragment };
+    return { authority: unstated, fragment, path: afterScheme, query, scheme };
   }
   const slash = afterScheme.indexOf("/", 2);
   const end = slash < 0 ? afterScheme.length : slash;
   return {
-    scheme,
     authority: stated(afterScheme.slice(2, end)),
+    fragment,
     path: afterScheme.slice(end),
     query,
-    fragment,
+    scheme,
   };
 };
 
@@ -296,7 +296,7 @@ const walked = (path: string): Walked => {
       depth += 1;
     }
   }
-  return { path: output, climbed };
+  return { climbed, path: output };
 };
 
 /**
@@ -336,17 +336,18 @@ const resolution = (
   const r = componentsOf(reference);
   if (r.scheme.kind === "stated") {
     const path = walked(r.path);
-    return { target: recomposed({ ...r, path: path.path }), climbed: path.climbed };
+    return { climbed: path.climbed, target: recomposed({ ...r, path: path.path }) };
   }
   if (r.authority.kind === "stated") {
     const path = walked(r.path);
     return {
-      target: recomposed({ ...r, scheme: b.scheme, path: path.path }),
       climbed: path.climbed,
+      target: recomposed({ ...r, scheme: b.scheme, path: path.path }),
     };
   }
   if (r.path === "") {
     return {
+      climbed: 0,
       target: recomposed({
         scheme: b.scheme,
         authority: b.authority,
@@ -354,11 +355,11 @@ const resolution = (
         query: r.query.kind === "stated" ? r.query : b.query,
         fragment: r.fragment,
       }),
-      climbed: 0,
     };
   }
   const path = walked(r.path.startsWith("/") ? r.path : merge(b, r.path));
   return {
+    climbed: path.climbed,
     target: recomposed({
       scheme: b.scheme,
       authority: b.authority,
@@ -366,7 +367,6 @@ const resolution = (
       query: r.query,
       fragment: r.fragment,
     }),
-    climbed: path.climbed,
   };
 };
 

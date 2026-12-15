@@ -119,11 +119,11 @@ export const ItemMode = gSchema.relation(
  */
 export const declarationRelations = {
   DeclarationName,
-  TypedDeclarationName,
+  ItemMode,
   NormalMaximum,
   OutcomeExternalScored,
   OutcomeHiddenFromCandidate,
-  ItemMode,
+  TypedDeclarationName,
 } as const;
 
 /**

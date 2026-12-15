@@ -281,7 +281,7 @@ type Task =
  * An end of a construction at a state the builder allocated inside it, which no edge's operations
  * name.
  */
-const inner = (state: State): End => ({ state, counts: noCounts });
+const inner = (state: State): End => ({ counts: noCounts, state });
 
 class Builder {
   readonly states: Array<State> = [];
@@ -289,7 +289,7 @@ class Builder {
   readonly #ir = new RegexBuilder();
 
   fresh(): State {
-    const state: State = { id: this.states.length, edges: [] };
+    const state: State = { edges: [], id: this.states.length };
     this.states.push(state);
     return state;
   }
@@ -320,7 +320,7 @@ class Builder {
    * recursive construction makes them.
    */
   build(node: RegexNode, from: End, to: End): void {
-    const tasks: Array<Task> = [{ kind: "build", node, from, to, scope: { kind: "top" } }];
+    const tasks: Array<Task> = [{ from, kind: "build", node, scope: { kind: "top" }, to }];
     for (let task = tasks.pop(); task !== undefined; task = tasks.pop()) {
       switch (task.kind) {
         case "build":
@@ -339,30 +339,30 @@ class Builder {
   #start(node: RegexNode, from: End, to: End, scope: Around, tasks: Array<Task>): void {
     switch (node.kind) {
       case "empty":
-        this.edge(from, to, noCounts, (t, counts) => ({ kind: "eps", to: t, counts }));
+        this.edge(from, to, noCounts, (t, counts) => ({ counts, kind: "eps", to: t }));
         return;
       case "never":
         return;
       case "set":
         this.edge(from, to, consumedIn(scope), (t, counts) => ({
+          counts,
           kind: "set",
           set: node.set,
           to: t,
-          counts,
         }));
         return;
       case "start":
-        this.edge(from, to, noCounts, (t, counts) => ({ kind: "start", to: t, counts }));
+        this.edge(from, to, noCounts, (t, counts) => ({ counts, kind: "start", to: t }));
         return;
       case "end":
-        this.edge(from, to, noCounts, (t, counts) => ({ kind: "end", to: t, counts }));
+        this.edge(from, to, noCounts, (t, counts) => ({ counts, kind: "end", to: t }));
         return;
       case "seq":
-        tasks.push({ kind: "item", node, item: 0, at: from, to, scope });
+        tasks.push({ at: from, item: 0, kind: "item", node, scope, to });
         return;
       case "alt":
         for (const arm of node.arms.toReversed()) {
-          tasks.push({ kind: "build", node: arm, from, to, scope });
+          tasks.push({ from, kind: "build", node: arm, scope, to });
         }
         return;
       case "look":
@@ -380,32 +380,32 @@ class Builder {
         const repeat = this.repeats.length;
         this.repeats.push(
           Object.freeze({
-            least,
-            copies: node.max === "unbounded" ? Math.max(least, 1) : node.max,
-            loops,
             consuming,
+            copies: node.max === "unbounded" ? Math.max(least, 1) : node.max,
+            least,
+            loops,
           }),
         );
         const chain = this.fresh();
         const op = (kind: "enter" | "again" | "counted" | "loop" | "leave"): End => ({
-          state: chain,
           counts: Object.freeze([{ kind, repeat }]),
+          state: chain,
         });
-        this.edge(from, op("enter"), noCounts, (t, counts) => ({ kind: "eps", to: t, counts }));
-        this.edge(op("leave"), to, noCounts, (t, counts) => ({ kind: "eps", to: t, counts }));
+        this.edge(from, op("enter"), noCounts, (t, counts) => ({ counts, kind: "eps", to: t }));
+        this.edge(op("leave"), to, noCounts, (t, counts) => ({ counts, kind: "eps", to: t }));
         if (loops) {
           this.edge(op("loop"), inner(chain), noCounts, (t, counts) => ({
+            counts,
             kind: "eps",
             to: t,
-            counts,
           }));
         }
         tasks.push({
+          from: op("again"),
           kind: "build",
           node: node.body,
-          from: op("again"),
+          scope: { consuming, kind: "inside", outer: scope, repeat },
           to: op("counted"),
-          scope: { kind: "inside", repeat, consuming, outer: scope },
         });
         return;
       }
@@ -420,9 +420,9 @@ class Builder {
     const last = item === node.items.length - 1;
     const next = last ? to : inner(this.fresh());
     if (!last) {
-      tasks.push({ kind: "item", node, item: item + 1, at: next, to, scope });
+      tasks.push({ at: next, item: item + 1, kind: "item", node, scope, to });
     }
-    tasks.push({ kind: "build", node: entry(node.items, item), from: at, to: next, scope });
+    tasks.push({ from: at, kind: "build", node: entry(node.items, item), scope, to: next });
   }
 }
 
@@ -435,7 +435,7 @@ const consumedIn = (scope: Around): ReadonlyArray<CountOp> => {
   let below = 0;
   for (let s = scope; s.kind === "inside"; s = s.outer) {
     if (s.consuming) {
-      out.push({ kind: "consumed", repeat: s.repeat, below });
+      out.push({ below, kind: "consumed", repeat: s.repeat });
     }
     below += 1;
   }
@@ -463,9 +463,9 @@ export const buildNfa = (node: RegexNode): Nfa => {
   const accept = builder.fresh();
   builder.build(node, inner(start), inner(accept));
   return {
-    start: start.id,
     accept: accept.id,
     edges: builder.states.map((s) => s.edges),
     repeats: builder.repeats,
+    start: start.id,
   };
 };

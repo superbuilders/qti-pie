@@ -151,14 +151,14 @@ export const levelOver = <
  * overrides one.
  */
 export const levelSuffixes = {
-  documents: "documents",
-  traits: "traits",
-  rubrics: "rubrics",
-  registryRoster: "registry_roster",
-  registry: "registry",
-  ledger: "ledger",
-  sessions: "sessions",
   delivery: "delivery",
+  documents: "documents",
+  ledger: "ledger",
+  registry: "registry",
+  registryRoster: "registry_roster",
+  rubrics: "rubrics",
+  sessions: "sessions",
+  traits: "traits",
 } as const;
 
 /**
