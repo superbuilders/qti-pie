@@ -343,7 +343,7 @@ export const deliveryOf = <const Root extends string, const Learner extends AnyL
       return r
         .atom(TestVisit, { at, child, k, stage })
         .select(r.antijoin(PresenceSessionLast, { child, k, stage }))
-        .project({ at: at, child, k, stage });
+        .project({ at: g.epochMicros(at), child, k, stage });
     });
 
   /**
