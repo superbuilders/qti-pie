@@ -52,7 +52,7 @@
  * @module
  */
 
-import * as gSchema from "@bjornpagen/grizzle/schema";
+import * as g from "@bjornpagen/grizzle/schema"
 import { DocumentRoot } from "@qti-pie/qti/qti/rosters.schema.ts";
 import { identifierSortedBy, sortedBy } from "#qti-history/reads-lists.schema.ts";
 import {
@@ -96,15 +96,15 @@ const textClause = { field: ListTextField.one, op: ListOp.one, value: ListFactVa
 const textNeClause = { field: ListTextField.one, value: ListFactValue } as const;
 const timeClause = { field: ListTimeField.one, op: ListOp.one, value: DocumentTime } as const;
 const timeNeClause = { field: ListTimeField.one, value: DocumentTime } as const;
-const countClause = { op: ListOp.one, value: gSchema.natural } as const;
-const countNeClause = { value: gSchema.natural } as const;
+const countClause = { op: ListOp.one, value: g.natural } as const;
+const countNeClause = { value: g.natural } as const;
 const metaClause = {
-  depth: gSchema.natural,
+  depth: g.natural,
   op: ListOp.one,
   path: MetadataPath,
   value: MetadataText,
 } as const;
-const metaNeClause = { depth: gSchema.natural, path: MetadataPath, value: MetadataText } as const;
+const metaNeClause = { depth: g.natural, path: MetadataPath, value: MetadataText } as const;
 
 /**
  * The headings of the facets, each a clause that must hold: items' `subject=` and `grade=` (some
@@ -119,7 +119,7 @@ const promptClause = { term: ListFold } as const;
  * A `~` clause's number among its list's, the caller's, which keeps two clauses of one field and
  * their two patterns two rows.
  */
-const ClauseNumber = gSchema.str.bytes(8);
+const ClauseNumber = g.str.bytes(8);
 
 /**
  * The headings of a filter's `~` clauses: a text field, or a metadata path, each with its own
@@ -132,13 +132,13 @@ const ClauseNumber = gSchema.str.bytes(8);
 const matchClause = {
   clause: ClauseNumber,
   field: ListTextField.one,
-  pattern: gSchema.pattern("i", "s"),
+  pattern: g.pattern("i", "s"),
 } as const;
 const metaMatchClause = {
   clause: ClauseNumber,
-  depth: gSchema.natural,
+  depth: g.natural,
   path: MetadataPath,
-  pattern: gSchema.pattern("i"),
+  pattern: g.pattern("i"),
 } as const;
 
 /**
@@ -147,27 +147,27 @@ const metaMatchClause = {
  * (`RawXmlBytes.bytes`, or `SourceBytes.bytes` for a version that holds none, each UTF-8 by its
  * column's type).
  */
-const rawXmlClause = { clause: ClauseNumber, pattern: gSchema.pattern("i", "s") } as const;
+const rawXmlClause = { clause: ClauseNumber, pattern: g.pattern("i", "s") } as const;
 
 /**
  * The clauses a filter requires, as a call sends them: each a relation parameter of
  * {@link allFails}'s.
  */
 const requiredParams = {
-  countAll: gSchema.relationParam(countClause),
-  countAllNe: gSchema.relationParam(countNeClause),
-  itemFacets: gSchema.relationParam(itemFacetClause),
-  matchAll: gSchema.relationParam(matchClause),
-  metaAll: gSchema.relationParam(metaClause),
-  metaAllNe: gSchema.relationParam(metaNeClause),
-  metaMatchAll: gSchema.relationParam(metaMatchClause),
-  modes: gSchema.relationParam(modeClause),
-  prompts: gSchema.relationParam(promptClause),
-  rawXmlAll: gSchema.relationParam(rawXmlClause),
-  textAll: gSchema.relationParam(textClause),
-  textAllNe: gSchema.relationParam(textNeClause),
-  timeAll: gSchema.relationParam(timeClause),
-  timeAllNe: gSchema.relationParam(timeNeClause),
+  countAll: g.relationParam(countClause),
+  countAllNe: g.relationParam(countNeClause),
+  itemFacets: g.relationParam(itemFacetClause),
+  matchAll: g.relationParam(matchClause),
+  metaAll: g.relationParam(metaClause),
+  metaAllNe: g.relationParam(metaNeClause),
+  metaMatchAll: g.relationParam(metaMatchClause),
+  modes: g.relationParam(modeClause),
+  prompts: g.relationParam(promptClause),
+  rawXmlAll: g.relationParam(rawXmlClause),
+  textAll: g.relationParam(textClause),
+  textAllNe: g.relationParam(textNeClause),
+  timeAll: g.relationParam(timeClause),
+  timeAllNe: g.relationParam(timeNeClause),
 } as const;
 
 /**
@@ -175,17 +175,17 @@ const requiredParams = {
  * parameter of {@link anyHolds}'s.
  */
 const alternativeParams = {
-  countAny: gSchema.relationParam(countClause),
-  countAnyNe: gSchema.relationParam(countNeClause),
-  matchAny: gSchema.relationParam(matchClause),
-  metaAny: gSchema.relationParam(metaClause),
-  metaAnyNe: gSchema.relationParam(metaNeClause),
-  metaMatchAny: gSchema.relationParam(metaMatchClause),
-  rawXmlAny: gSchema.relationParam(rawXmlClause),
-  textAny: gSchema.relationParam(textClause),
-  textAnyNe: gSchema.relationParam(textNeClause),
-  timeAny: gSchema.relationParam(timeClause),
-  timeAnyNe: gSchema.relationParam(timeNeClause),
+  countAny: g.relationParam(countClause),
+  countAnyNe: g.relationParam(countNeClause),
+  matchAny: g.relationParam(matchClause),
+  metaAny: g.relationParam(metaClause),
+  metaAnyNe: g.relationParam(metaNeClause),
+  metaMatchAny: g.relationParam(metaMatchClause),
+  rawXmlAny: g.relationParam(rawXmlClause),
+  textAny: g.relationParam(textClause),
+  textAnyNe: g.relationParam(textNeClause),
+  timeAny: g.relationParam(timeClause),
+  timeAnyNe: g.relationParam(timeNeClause),
 } as const;
 
 /**
@@ -196,8 +196,8 @@ const clauseParams = { ...requiredParams, ...alternativeParams } as const;
 /**
  * Each clause relation of a record of relation parameters, as a read's term.
  */
-type TermsOf<P extends Readonly<Record<string, { readonly relationParam: gSchema.Heading }>>> = {
-  readonly [K in keyof P]: gSchema.RelationParam<P[K]["relationParam"]>;
+type TermsOf<P extends Readonly<Record<string, { readonly relationParam: g.Heading }>>> = {
+  readonly [K in keyof P]: g.RelationParam<P[K]["relationParam"]>;
 };
 
 /**
@@ -253,27 +253,27 @@ const clausesOf = (p: TermsOf<typeof clauseParams>) => ({ ...requiredOf(p), ...a
 /**
  * A comparison's operator as a term.
  */
-type OpTerm<V extends string> = gSchema.Expr<(typeof ListOp.one)["ty"], V>;
+type OpTerm<V extends string> = g.Expr<(typeof ListOp.one)["ty"], V>;
 
 /**
  * The types a clause compares: text, a count, a time at its base.
  */
-type Compared = gSchema.Prim<"text" | "natural" | "int8">;
+type Compared = g.Prim<"text" | "natural" | "int8">;
 
 /**
  * Whether `actual` meets the clause `op value`: one disjunct an operator.
  */
 const meets = <T extends Compared, V1 extends string, V2 extends string, V3 extends string>(
   op: OpTerm<V1>,
-  actual: gSchema.Expr<T, V2>,
-  value: gSchema.Expr<T, V3>,
+  actual: g.Expr<T, V2>,
+  value: g.Expr<T, V3>,
 ) =>
-  gSchema.or<V1 | V2 | V3>(
-    gSchema.and<V1 | V2 | V3>(gSchema.eq(op, ListOp.value.eq), gSchema.eq(actual, value)),
-    gSchema.and<V1 | V2 | V3>(gSchema.eq(op, ListOp.value.ge), gSchema.ge(actual, value)),
-    gSchema.and<V1 | V2 | V3>(gSchema.eq(op, ListOp.value.gt), gSchema.gt(actual, value)),
-    gSchema.and<V1 | V2 | V3>(gSchema.eq(op, ListOp.value.le), gSchema.le(actual, value)),
-    gSchema.and<V1 | V2 | V3>(gSchema.eq(op, ListOp.value.lt), gSchema.lt(actual, value)),
+  g.or<V1 | V2 | V3>(
+    g.and<V1 | V2 | V3>(g.eq(op, ListOp.value.eq), g.eq(actual, value)),
+    g.and<V1 | V2 | V3>(g.eq(op, ListOp.value.ge), g.ge(actual, value)),
+    g.and<V1 | V2 | V3>(g.eq(op, ListOp.value.gt), g.gt(actual, value)),
+    g.and<V1 | V2 | V3>(g.eq(op, ListOp.value.le), g.le(actual, value)),
+    g.and<V1 | V2 | V3>(g.eq(op, ListOp.value.lt), g.lt(actual, value)),
   );
 
 /**
@@ -281,39 +281,39 @@ const meets = <T extends Compared, V1 extends string, V2 extends string, V3 exte
  */
 const failsOp = <T extends Compared, V1 extends string, V2 extends string, V3 extends string>(
   op: OpTerm<V1>,
-  actual: gSchema.Expr<T, V2>,
-  value: gSchema.Expr<T, V3>,
+  actual: g.Expr<T, V2>,
+  value: g.Expr<T, V3>,
 ) =>
-  gSchema.or<V1 | V2 | V3>(
-    gSchema.and<V1 | V2 | V3>(gSchema.eq(op, ListOp.value.eq), gSchema.ne(actual, value)),
-    gSchema.and<V1 | V2 | V3>(gSchema.eq(op, ListOp.value.ge), gSchema.lt(actual, value)),
-    gSchema.and<V1 | V2 | V3>(gSchema.eq(op, ListOp.value.gt), gSchema.le(actual, value)),
-    gSchema.and<V1 | V2 | V3>(gSchema.eq(op, ListOp.value.le), gSchema.gt(actual, value)),
-    gSchema.and<V1 | V2 | V3>(gSchema.eq(op, ListOp.value.lt), gSchema.ge(actual, value)),
+  g.or<V1 | V2 | V3>(
+    g.and<V1 | V2 | V3>(g.eq(op, ListOp.value.eq), g.ne(actual, value)),
+    g.and<V1 | V2 | V3>(g.eq(op, ListOp.value.ge), g.lt(actual, value)),
+    g.and<V1 | V2 | V3>(g.eq(op, ListOp.value.gt), g.le(actual, value)),
+    g.and<V1 | V2 | V3>(g.eq(op, ListOp.value.le), g.gt(actual, value)),
+    g.and<V1 | V2 | V3>(g.eq(op, ListOp.value.lt), g.ge(actual, value)),
   );
 
 /**
  * A time at its base, as a clause compares it.
  */
-const timeOf = <V extends string>(t: gSchema.Expr<(typeof DocumentTime)["ty"], V>) => gSchema.cast(gSchema.int8, t);
+const timeOf = <V extends string>(t: g.Expr<(typeof DocumentTime)["ty"], V>) => g.cast(g.int8, t);
 
 /**
  * A helper's parameters: the kind and one list of clauses.
  */
-const clausesParam = <H extends gSchema.Heading>(heading: H) =>
-  ({ clauses: gSchema.relationParam(heading), kind: DocumentRoot.one }) as const;
+const clausesParam = <H extends g.Heading>(heading: H) =>
+  ({ clauses: g.relationParam(heading), kind: DocumentRoot.one }) as const;
 
 /**
  * Each live key of the kind and each positive text clause its field's value meets.
  */
-export const textHolds = gSchema
+export const textHolds = g
   .query("textHolds", qti)
   .params(clausesParam(textClause))
   .rule((r, p) => {
     const { c, e } = r.vars({ c: p.clauses, e: LiveEntry });
     return r
       .atom(p.clauses, { field: c.field, op: c.op, value: c.value })
-      .select(gSchema.eq(c.field, ListTextField.value.identifier))
+      .select(g.eq(c.field, ListTextField.value.identifier))
       .select(r.semijoin(p.clauses, { field: "identifier" }))
       .atom(LiveEntry, { identifier: e.identifier, kind: p.kind })
       .select(meets(c.op, e.identifier, c.value))
@@ -323,7 +323,7 @@ export const textHolds = gSchema
     const { c, e } = r.vars({ c: p.clauses, e: LiveEntry });
     return r
       .atom(p.clauses, { field: c.field, op: c.op, value: c.value })
-      .select(gSchema.eq(c.field, ListTextField.value.title))
+      .select(g.eq(c.field, ListTextField.value.title))
       .select(r.semijoin(p.clauses, { field: "title" }))
       .atom(LiveEntry, { identifier: e.identifier, kind: p.kind, titleOrder: e.titleOrder })
       .select(meets(c.op, e.titleOrder, c.value))
@@ -333,10 +333,10 @@ export const textHolds = gSchema
     const { c, e, o } = r.vars({ c: p.clauses, e: LiveEntry, o: DocumentOwner });
     return r
       .atom(p.clauses, { field: c.field, op: c.op, value: c.value })
-      .select(gSchema.eq(c.field, ListTextField.value.owner))
+      .select(g.eq(c.field, ListTextField.value.owner))
       .select(r.semijoin(p.clauses, { field: "owner" }))
       .atom(LiveEntry, {
-        hasOwner: gSchema.bool.of(true),
+        hasOwner: g.bool.of(true),
         identifier: e.identifier,
         kind: p.kind,
         ownerSeq: e.ownerSeq,
@@ -354,7 +354,7 @@ export const textHolds = gSchema
     const { c, e, t } = r.vars({ c: p.clauses, e: LiveEntry, t: VersionItemType });
     return r
       .atom(p.clauses, { field: c.field, op: c.op, value: c.value })
-      .select(gSchema.eq(c.field, ListTextField.value.type))
+      .select(g.eq(c.field, ListTextField.value.type))
       .select(r.semijoin(p.clauses, { field: "type" }))
       .atom(LiveEntry, { identifier: e.identifier, kind: p.kind, version: e.version })
       .atom(VersionItemType, {
@@ -370,7 +370,7 @@ export const textHolds = gSchema
     const { c, e, f } = r.vars({ c: p.clauses, e: LiveEntry, f: MetadataFacet });
     return r
       .atom(p.clauses, { field: c.field, op: c.op, value: c.value })
-      .select(gSchema.eq(c.field, ListTextField.value.subject))
+      .select(g.eq(c.field, ListTextField.value.subject))
       .select(r.semijoin(p.clauses, { field: "subject" }))
       .atom(LiveEntry, { identifier: e.identifier, kind: p.kind, metadataSeq: e.metadataSeq })
       .atom(MetadataFacet, {
@@ -387,7 +387,7 @@ export const textHolds = gSchema
     const { c, e, f } = r.vars({ c: p.clauses, e: LiveEntry, f: MetadataFacet });
     return r
       .atom(p.clauses, { field: c.field, op: c.op, value: c.value })
-      .select(gSchema.eq(c.field, ListTextField.value.grade))
+      .select(g.eq(c.field, ListTextField.value.grade))
       .select(r.semijoin(p.clauses, { field: "grade" }))
       .atom(LiveEntry, { identifier: e.identifier, kind: p.kind, metadataSeq: e.metadataSeq })
       .atom(MetadataFacet, {
@@ -404,37 +404,37 @@ export const textHolds = gSchema
 /**
  * Each live key of the kind and each `!=` text clause whose bound its field's value equals.
  */
-export const textEquals = gSchema
+export const textEquals = g
   .query("textEquals", qti)
   .params(clausesParam(textNeClause))
   .rule((r, p) => {
     const { c, e } = r.vars({ c: p.clauses, e: LiveEntry });
     return r
       .atom(p.clauses, { field: c.field, value: c.value })
-      .select(gSchema.eq(c.field, ListTextField.value.identifier))
+      .select(g.eq(c.field, ListTextField.value.identifier))
       .select(r.semijoin(p.clauses, { field: "identifier" }))
       .atom(LiveEntry, { identifier: e.identifier, kind: p.kind })
-      .select(gSchema.eq(e.identifier, c.value))
+      .select(g.eq(e.identifier, c.value))
       .project({ field: c.field, identifier: e.identifier, value: c.value });
   })
   .rule((r, p) => {
     const { c, e } = r.vars({ c: p.clauses, e: LiveEntry });
     return r
       .atom(p.clauses, { field: c.field, value: c.value })
-      .select(gSchema.eq(c.field, ListTextField.value.title))
+      .select(g.eq(c.field, ListTextField.value.title))
       .select(r.semijoin(p.clauses, { field: "title" }))
       .atom(LiveEntry, { identifier: e.identifier, kind: p.kind, titleOrder: e.titleOrder })
-      .select(gSchema.eq(e.titleOrder, c.value))
+      .select(g.eq(e.titleOrder, c.value))
       .project({ field: c.field, identifier: e.identifier, value: c.value });
   })
   .rule((r, p) => {
     const { c, e, o } = r.vars({ c: p.clauses, e: LiveEntry, o: DocumentOwner });
     return r
       .atom(p.clauses, { field: c.field, value: c.value })
-      .select(gSchema.eq(c.field, ListTextField.value.owner))
+      .select(g.eq(c.field, ListTextField.value.owner))
       .select(r.semijoin(p.clauses, { field: "owner" }))
       .atom(LiveEntry, {
-        hasOwner: gSchema.bool.of(true),
+        hasOwner: g.bool.of(true),
         identifier: e.identifier,
         kind: p.kind,
         ownerSeq: e.ownerSeq,
@@ -445,14 +445,14 @@ export const textEquals = gSchema
         owner: o.owner,
         seq: e.ownerSeq,
       })
-      .select(gSchema.eq(o.owner, c.value))
+      .select(g.eq(o.owner, c.value))
       .project({ field: c.field, identifier: e.identifier, value: c.value });
   })
   .rule((r, p) => {
     const { c, e, t } = r.vars({ c: p.clauses, e: LiveEntry, t: VersionItemType });
     return r
       .atom(p.clauses, { field: c.field, value: c.value })
-      .select(gSchema.eq(c.field, ListTextField.value.type))
+      .select(g.eq(c.field, ListTextField.value.type))
       .select(r.semijoin(p.clauses, { field: "type" }))
       .atom(LiveEntry, { identifier: e.identifier, kind: p.kind, version: e.version })
       .atom(VersionItemType, {
@@ -461,14 +461,14 @@ export const textEquals = gSchema
         kind: p.kind,
         number: e.version,
       })
-      .select(gSchema.eq(t.itemType, c.value))
+      .select(g.eq(t.itemType, c.value))
       .project({ field: c.field, identifier: e.identifier, value: c.value });
   })
   .rule((r, p) => {
     const { c, e, f } = r.vars({ c: p.clauses, e: LiveEntry, f: MetadataFacet });
     return r
       .atom(p.clauses, { field: c.field, value: c.value })
-      .select(gSchema.eq(c.field, ListTextField.value.subject))
+      .select(g.eq(c.field, ListTextField.value.subject))
       .select(r.semijoin(p.clauses, { field: "subject" }))
       .atom(LiveEntry, { identifier: e.identifier, kind: p.kind, metadataSeq: e.metadataSeq })
       .atom(MetadataFacet, {
@@ -478,14 +478,14 @@ export const textEquals = gSchema
         seq: e.metadataSeq,
         value: f.value,
       })
-      .select(gSchema.eq(f.value, c.value))
+      .select(g.eq(f.value, c.value))
       .project({ field: c.field, identifier: e.identifier, value: c.value });
   })
   .rule((r, p) => {
     const { c, e, f } = r.vars({ c: p.clauses, e: LiveEntry, f: MetadataFacet });
     return r
       .atom(p.clauses, { field: c.field, value: c.value })
-      .select(gSchema.eq(c.field, ListTextField.value.grade))
+      .select(g.eq(c.field, ListTextField.value.grade))
       .select(r.semijoin(p.clauses, { field: "grade" }))
       .atom(LiveEntry, { identifier: e.identifier, kind: p.kind, metadataSeq: e.metadataSeq })
       .atom(MetadataFacet, {
@@ -495,21 +495,21 @@ export const textEquals = gSchema
         seq: e.metadataSeq,
         value: f.value,
       })
-      .select(gSchema.eq(f.value, c.value))
+      .select(g.eq(f.value, c.value))
       .project({ field: c.field, identifier: e.identifier, value: c.value });
   });
 
 /**
  * Each live key of the kind and each positive time clause its field meets.
  */
-export const timeHolds = gSchema
+export const timeHolds = g
   .query("timeHolds", qti)
   .params(clausesParam(timeClause))
   .rule((r, p) => {
     const { c, e } = r.vars({ c: p.clauses, e: LiveEntry });
     return r
       .atom(p.clauses, { field: c.field, op: c.op, value: c.value })
-      .select(gSchema.eq(c.field, ListTimeField.value.createdAt))
+      .select(g.eq(c.field, ListTimeField.value.createdAt))
       .select(r.semijoin(p.clauses, { field: "createdAt" }))
       .atom(LiveEntry, { createdAt: e.createdAt, identifier: e.identifier, kind: p.kind })
       .select(meets(c.op, timeOf(e.createdAt), timeOf(c.value)))
@@ -519,7 +519,7 @@ export const timeHolds = gSchema
     const { c, e } = r.vars({ c: p.clauses, e: LiveEntry });
     return r
       .atom(p.clauses, { field: c.field, op: c.op, value: c.value })
-      .select(gSchema.eq(c.field, ListTimeField.value.updatedAt))
+      .select(g.eq(c.field, ListTimeField.value.updatedAt))
       .select(r.semijoin(p.clauses, { field: "updatedAt" }))
       .atom(LiveEntry, { identifier: e.identifier, kind: p.kind, updatedAt: e.updatedAt })
       .select(meets(c.op, timeOf(e.updatedAt), timeOf(c.value)))
@@ -529,34 +529,34 @@ export const timeHolds = gSchema
 /**
  * Each live key of the kind and each `!=` time clause whose bound its field equals.
  */
-export const timeEquals = gSchema
+export const timeEquals = g
   .query("timeEquals", qti)
   .params(clausesParam(timeNeClause))
   .rule((r, p) => {
     const { c, e } = r.vars({ c: p.clauses, e: LiveEntry });
     return r
       .atom(p.clauses, { field: c.field, value: c.value })
-      .select(gSchema.eq(c.field, ListTimeField.value.createdAt))
+      .select(g.eq(c.field, ListTimeField.value.createdAt))
       .select(r.semijoin(p.clauses, { field: "createdAt" }))
       .atom(LiveEntry, { createdAt: e.createdAt, identifier: e.identifier, kind: p.kind })
-      .select(gSchema.eq(e.createdAt, c.value))
+      .select(g.eq(e.createdAt, c.value))
       .project({ field: c.field, identifier: e.identifier, value: c.value });
   })
   .rule((r, p) => {
     const { c, e } = r.vars({ c: p.clauses, e: LiveEntry });
     return r
       .atom(p.clauses, { field: c.field, value: c.value })
-      .select(gSchema.eq(c.field, ListTimeField.value.updatedAt))
+      .select(g.eq(c.field, ListTimeField.value.updatedAt))
       .select(r.semijoin(p.clauses, { field: "updatedAt" }))
       .atom(LiveEntry, { identifier: e.identifier, kind: p.kind, updatedAt: e.updatedAt })
-      .select(gSchema.eq(e.updatedAt, c.value))
+      .select(g.eq(e.updatedAt, c.value))
       .project({ field: c.field, identifier: e.identifier, value: c.value });
   });
 
 /**
  * Each live test and each positive `qti-assessment-item-count` clause its count meets.
  */
-export const countHolds = gSchema
+export const countHolds = g
   .query("countHolds", qti)
   .params(clausesParam(countClause))
   .rule((r, p) => {
@@ -578,7 +578,7 @@ export const countHolds = gSchema
 /**
  * Each live test and each `!=` count clause whose bound its count equals.
  */
-export const countEquals = gSchema
+export const countEquals = g
   .query("countEquals", qti)
   .params(clausesParam(countNeClause))
   .rule((r, p) => {
@@ -593,7 +593,7 @@ export const countEquals = gSchema
         kind: p.kind,
         number: e.version,
       })
-      .select(gSchema.eq(n.items, c.value))
+      .select(g.eq(n.items, c.value))
       .project({ identifier: e.identifier, value: c.value });
   });
 
@@ -601,7 +601,7 @@ export const countEquals = gSchema
  * Each live key of the kind and each positive `metadata.*` clause some string at its path meets
  * (TimeBack's lax jsonpath).
  */
-export const metaHolds = gSchema
+export const metaHolds = g
   .query("metaHolds", qti)
   .params(clausesParam(metaClause))
   .rule((r, p) => {
@@ -610,7 +610,7 @@ export const metaHolds = gSchema
       .atom(p.clauses, { depth: c.depth, op: c.op, path: c.path, value: c.value })
       .select(r.semijoin(p.clauses, {}))
       .atom(LiveEntry, {
-        hasMetadata: gSchema.bool.of(true),
+        hasMetadata: g.bool.of(true),
         identifier: e.identifier,
         kind: p.kind,
         metadataSeq: e.metadataSeq,
@@ -636,7 +636,7 @@ export const metaHolds = gSchema
 /**
  * Each live key of the kind and each `!=` `metadata.*` clause some string at its path equals.
  */
-export const metaEquals = gSchema
+export const metaEquals = g
   .query("metaEquals", qti)
   .params(clausesParam(metaNeClause))
   .rule((r, p) => {
@@ -645,7 +645,7 @@ export const metaEquals = gSchema
       .atom(p.clauses, { depth: c.depth, path: c.path, value: c.value })
       .select(r.semijoin(p.clauses, {}))
       .atom(LiveEntry, {
-        hasMetadata: gSchema.bool.of(true),
+        hasMetadata: g.bool.of(true),
         identifier: e.identifier,
         kind: p.kind,
         metadataSeq: e.metadataSeq,
@@ -670,7 +670,7 @@ export const metaEquals = gSchema
  * the refs naming it, never the tests of the kind. No match states a kind: the referencing
  * document's is its `VersionDocument`'s, and only a test holds a facet ("Facet of a test").
  */
-export const itemFacetHeldBy = gSchema
+export const itemFacetHeldBy = g
   .query("itemFacetHeldBy", qti)
   .params(clausesParam(itemFacetClause))
   .rule((r, p) => {
@@ -717,7 +717,7 @@ export const itemFacetHeldBy = gSchema
  * Each owner value of a key's change and each positive `owner` clause it meets, read off
  * `DocumentOwner`'s key alone.
  */
-export const ownerMeets = gSchema
+export const ownerMeets = g
   .query("ownerMeets", qti)
   .params(clausesParam(textClause))
   .rule((r, p) => {
@@ -734,7 +734,7 @@ export const ownerMeets = gSchema
  * Each owner value of a key's change and each `!=` `owner` clause it equals, read off
  * `DocumentOwner`'s key alone.
  */
-export const ownerEquals = gSchema
+export const ownerEquals = g
   .query("ownerEquals", qti)
   .params(clausesParam(textNeClause))
   .rule((r, p) => {
@@ -750,7 +750,7 @@ export const ownerEquals = gSchema
  * Each type value of a key's version and each positive `type` clause it meets, read off
  * `VersionItemType`'s key alone.
  */
-export const typeMeets = gSchema
+export const typeMeets = g
   .query("typeMeets", qti)
   .params(clausesParam(textClause))
   .rule((r, p) => {
@@ -772,7 +772,7 @@ export const typeMeets = gSchema
  * Each type value of a key's version and each `!=` `type` clause it equals, read off
  * `VersionItemType`'s key alone.
  */
-export const typeEquals = gSchema
+export const typeEquals = g
   .query("typeEquals", qti)
   .params(clausesParam(textNeClause))
   .rule((r, p) => {
@@ -794,7 +794,7 @@ export const typeEquals = gSchema
  * `MetadataFacet`'s key.
  */
 const facetMeetsOf = (name: string, facet: "grade" | "subject") =>
-  gSchema
+  g
     .query(name, qti)
     .params(clausesParam(textClause))
     .rule((r, p) => {
@@ -818,7 +818,7 @@ const facetMeetsOf = (name: string, facet: "grade" | "subject") =>
  * `MetadataFacet`'s key.
  */
 const facetEqualsOf = (name: string, facet: "grade" | "subject") =>
-  gSchema
+  g
     .query(name, qti)
     .params(clausesParam(textNeClause))
     .rule((r, p) => {
@@ -856,7 +856,7 @@ export const gradeEquals = facetEqualsOf("gradeEquals", "grade");
 /**
  * Each test version's item count and each positive count clause it meets.
  */
-export const countMeets = gSchema
+export const countMeets = g
   .query("countMeets", qti)
   .params(clausesParam(countClause))
   .rule((r, p) => {
@@ -877,7 +877,7 @@ export const countMeets = gSchema
 /**
  * Each test version's item count and each `!=` count clause it equals.
  */
-export const countEqualsFact = gSchema
+export const countEqualsFact = g
   .query("countEqualsFact", qti)
   .params(clausesParam(countNeClause))
   .rule((r, p) => {
@@ -897,7 +897,7 @@ export const countEqualsFact = gSchema
 /**
  * Each test version's modes and each `navigationMode=` or `submissionMode=` facet it holds.
  */
-export const modeMeets = gSchema
+export const modeMeets = g
   .query("modeMeets", qti)
   .params(clausesParam(modeClause))
   .rule((r, p) => {
@@ -918,7 +918,7 @@ export const modeMeets = gSchema
 /**
  * Each item version's folded prompt and each `search=` term it holds.
  */
-export const promptMeets = gSchema
+export const promptMeets = g
   .query("promptMeets", qti)
   .params(clausesParam(promptClause))
   .rule((r, p) => {
@@ -932,7 +932,7 @@ export const promptMeets = gSchema
         number: v.number,
         promptFolded: v.promptFolded,
       })
-      .select(gSchema.contains(v.promptFolded, c.term))
+      .select(g.contains(v.promptFolded, c.term))
       .project({ identifier: v.identifier, number: v.number, term: c.term });
   });
 
@@ -946,7 +946,7 @@ export const promptMeets = gSchema
  * alternative's hold its existence at the key, each read once as a set, every pattern tested once
  * per call against the keys' values.
  */
-export const textMatches = gSchema
+export const textMatches = g
   .query("textMatches", qti)
   .params(clausesParam(matchClause))
   .rule((r, p) => {
@@ -955,7 +955,7 @@ export const textMatches = gSchema
       .atom(p.clauses, { clause: c.clause, field: "identifier", pattern: c.pattern })
       .select(r.semijoin(p.clauses, { field: "identifier" }))
       .atom(LiveEntry, { identifier: e.identifier, kind: p.kind })
-      .select(gSchema.matches(e.identifier, c.pattern))
+      .select(g.matches(e.identifier, c.pattern))
       .project({ clause: c.clause, identifier: e.identifier });
   })
   .rule((r, p) => {
@@ -964,7 +964,7 @@ export const textMatches = gSchema
       .atom(p.clauses, { clause: c.clause, field: "title", pattern: c.pattern })
       .select(r.semijoin(p.clauses, { field: "title" }))
       .atom(LiveEntry, { identifier: e.identifier, kind: p.kind, titleFolded: e.titleFolded })
-      .select(gSchema.matches(e.titleFolded, c.pattern))
+      .select(g.matches(e.titleFolded, c.pattern))
       .project({ clause: c.clause, identifier: e.identifier });
   })
   .rule((r, p) => {
@@ -973,7 +973,7 @@ export const textMatches = gSchema
       .atom(p.clauses, { clause: c.clause, field: "owner", pattern: c.pattern })
       .select(r.semijoin(p.clauses, { field: "owner" }))
       .atom(LiveEntry, {
-        hasOwner: gSchema.bool.of(true),
+        hasOwner: g.bool.of(true),
         identifier: e.identifier,
         kind: p.kind,
         ownerSeq: e.ownerSeq,
@@ -984,7 +984,7 @@ export const textMatches = gSchema
         owner: o.owner,
         seq: e.ownerSeq,
       })
-      .select(gSchema.matches(o.owner, c.pattern))
+      .select(g.matches(o.owner, c.pattern))
       .project({ clause: c.clause, identifier: e.identifier });
   })
   .rule((r, p) => {
@@ -999,7 +999,7 @@ export const textMatches = gSchema
         kind: p.kind,
         number: e.version,
       })
-      .select(gSchema.matches(t.itemType, c.pattern))
+      .select(g.matches(t.itemType, c.pattern))
       .project({ clause: c.clause, identifier: e.identifier });
   })
   .rule((r, p) => {
@@ -1015,7 +1015,7 @@ export const textMatches = gSchema
         seq: e.metadataSeq,
         value: f.value,
       })
-      .select(gSchema.matches(f.value, c.pattern))
+      .select(g.matches(f.value, c.pattern))
       .project({ clause: c.clause, identifier: e.identifier });
   })
   .rule((r, p) => {
@@ -1031,7 +1031,7 @@ export const textMatches = gSchema
         seq: e.metadataSeq,
         value: f.value,
       })
-      .select(gSchema.matches(f.value, c.pattern))
+      .select(g.matches(f.value, c.pattern))
       .project({ clause: c.clause, identifier: e.identifier });
   });
 
@@ -1040,7 +1040,7 @@ export const textMatches = gSchema
  * under the clause's own pattern (upstream's lax jsonpath `like_regex`), a key with no string at
  * the path matching nothing.
  */
-export const metaMatches = gSchema
+export const metaMatches = g
   .query("metaMatches", qti)
   .params(clausesParam(metaMatchClause))
   .rule((r, p) => {
@@ -1049,7 +1049,7 @@ export const metaMatches = gSchema
       .atom(p.clauses, { clause: c.clause, depth: c.depth, path: c.path, pattern: c.pattern })
       .select(r.semijoin(p.clauses, {}))
       .atom(LiveEntry, {
-        hasMetadata: gSchema.bool.of(true),
+        hasMetadata: g.bool.of(true),
         identifier: e.identifier,
         kind: p.kind,
         metadataSeq: e.metadataSeq,
@@ -1062,7 +1062,7 @@ export const metaMatches = gSchema
         seq: e.metadataSeq,
         value: s.value,
       })
-      .select(gSchema.matches(s.value, c.pattern))
+      .select(g.matches(s.value, c.pattern))
       .project({ clause: c.clause, identifier: e.identifier });
   });
 
@@ -1073,7 +1073,7 @@ export const metaMatches = gSchema
  * read in its stored source, which is its sent bytes where the source has no media slot. Each rule
  * reads the version's rows by their keys and runs the pattern once over its bytes.
  */
-export const sourceMatches = gSchema
+export const sourceMatches = g
   .query("sourceMatches", qti)
   .params(clausesParam(rawXmlClause))
   .rule((r, p) => {
@@ -1097,7 +1097,7 @@ export const sourceMatches = gSchema
         source: v.source,
       })
       .atom(SourceBytes, { bytes: b.bytes, source: v.source })
-      .select(gSchema.matches(gSchema.utf8Text(b.bytes), c.pattern))
+      .select(g.matches(g.utf8Text(b.bytes), c.pattern))
       .project({ clause: c.clause, identifier: e.identifier });
   })
   .rule((r, p) => {
@@ -1113,7 +1113,7 @@ export const sourceMatches = gSchema
         rawXmlDigest: v.rawXmlDigest,
       })
       .atom(RawXmlBytes, { bytes: b.bytes, rawXmlDigest: v.rawXmlDigest })
-      .select(gSchema.matches(gSchema.utf8Text(b.bytes), c.pattern))
+      .select(g.matches(g.utf8Text(b.bytes), c.pattern))
       .project({ clause: c.clause, identifier: e.identifier });
   });
 
@@ -1131,7 +1131,7 @@ const allFailsParams = { kind: DocumentRoot.one, ...requiredParams } as const;
  * comparison, any other by the absence of a value of its fact that meets it, read off the fact's
  * key alone.
  */
-export const allFails = gSchema
+export const allFails = g
   .query("allFails", qti)
   .params(allFailsParams)
   .rule((r, p) => {
@@ -1165,8 +1165,8 @@ export const allFails = gSchema
         ownerSeq: e.ownerSeq,
       })
       .select(
-        gSchema.or(
-          gSchema.not(e.hasOwner),
+        g.or(
+          g.not(e.hasOwner),
           r.antijoin(met, { identifier: e.identifier, op: c.op, seq: e.ownerSeq, value: c.value }),
         ),
       )
@@ -1347,9 +1347,9 @@ export const allFails = gSchema
 /**
  * Each live key of the kind some alternative `~` text clause matches under its own pattern.
  */
-export const textHeld = gSchema
+export const textHeld = g
   .query("textHeld", qti)
-  .params({ kind: DocumentRoot.one, matchAny: gSchema.relationParam(matchClause) })
+  .params({ kind: DocumentRoot.one, matchAny: g.relationParam(matchClause) })
   .rule((r, p) => {
     const matched = textMatches.bind({ clauses: p.matchAny, kind: p.kind });
     const { m } = r.vars({ m: matched });
@@ -1360,9 +1360,9 @@ export const textHeld = gSchema
  * Each live key of the kind some alternative `metadata.<path>~` clause matches under its own
  * pattern.
  */
-export const metaHeld = gSchema
+export const metaHeld = g
   .query("metaHeld", qti)
-  .params({ kind: DocumentRoot.one, metaMatchAny: gSchema.relationParam(metaMatchClause) })
+  .params({ kind: DocumentRoot.one, metaMatchAny: g.relationParam(metaMatchClause) })
   .rule((r, p) => {
     const matched = metaMatches.bind({ clauses: p.metaMatchAny, kind: p.kind });
     const { m } = r.vars({ m: matched });
@@ -1375,9 +1375,9 @@ export const metaHeld = gSchema
  * of it, so each is tested at the key a page or a count reads, its `SourceBytes` row probed by the
  * key's own source and k patterns tested over it: one shape for EVERY and ANY.
  */
-export const sourceHeld = gSchema
+export const sourceHeld = g
   .query("sourceHeld", qti)
-  .params({ kind: DocumentRoot.one, rawXmlAny: gSchema.relationParam(rawXmlClause) })
+  .params({ kind: DocumentRoot.one, rawXmlAny: g.relationParam(rawXmlClause) })
   .rule((r, p) => {
     const matched = sourceMatches.bind({ clauses: p.rawXmlAny, kind: p.kind });
     const { c, e } = r.vars({ c: p.rawXmlAny, e: LiveEntry });
@@ -1399,7 +1399,7 @@ const anyHoldsParams = { kind: DocumentRoot.one, ...alternativeParams } as const
  * `!=` clause whose bound its field does not hold, each rule of one field gated as
  * {@link allFails}'s are.
  */
-export const anyHolds = gSchema
+export const anyHolds = g
   .query("anyHolds", qti)
   .params(anyHoldsParams)
   .rule((r, p) => {
@@ -1428,7 +1428,7 @@ export const anyHolds = gSchema
       .atom(p.textAnyNe, { field: "identifier", value: c.value })
       .select(r.semijoin(p.textAnyNe, { field: "identifier" }))
       .atom(LiveEntry, { identifier: e.identifier, kind: p.kind })
-      .select(gSchema.ne(e.identifier, c.value))
+      .select(g.ne(e.identifier, c.value))
       .project({ identifier: e.identifier });
   })
   .rule((r, p) => {
@@ -1437,7 +1437,7 @@ export const anyHolds = gSchema
       .atom(p.textAnyNe, { field: "title", value: c.value })
       .select(r.semijoin(p.textAnyNe, { field: "title" }))
       .atom(LiveEntry, { identifier: e.identifier, kind: p.kind, titleOrder: e.titleOrder })
-      .select(gSchema.ne(e.titleOrder, c.value))
+      .select(g.ne(e.titleOrder, c.value))
       .project({ identifier: e.identifier });
   })
   .rule((r, p) => {
@@ -1453,8 +1453,8 @@ export const anyHolds = gSchema
         ownerSeq: e.ownerSeq,
       })
       .select(
-        gSchema.or(
-          gSchema.not(e.hasOwner),
+        g.or(
+          g.not(e.hasOwner),
           r.antijoin(equals, { identifier: e.identifier, seq: e.ownerSeq, value: c.value }),
         ),
       )
@@ -1496,7 +1496,7 @@ export const anyHolds = gSchema
       .atom(p.timeAnyNe, { field: "createdAt", value: c.value })
       .select(r.semijoin(p.timeAnyNe, { field: "createdAt" }))
       .atom(LiveEntry, { createdAt: e.createdAt, identifier: e.identifier, kind: p.kind })
-      .select(gSchema.ne(e.createdAt, c.value))
+      .select(g.ne(e.createdAt, c.value))
       .project({ identifier: e.identifier });
   })
   .rule((r, p) => {
@@ -1505,7 +1505,7 @@ export const anyHolds = gSchema
       .atom(p.timeAnyNe, { field: "updatedAt", value: c.value })
       .select(r.semijoin(p.timeAnyNe, { field: "updatedAt" }))
       .atom(LiveEntry, { identifier: e.identifier, kind: p.kind, updatedAt: e.updatedAt })
-      .select(gSchema.ne(e.updatedAt, c.value))
+      .select(g.ne(e.updatedAt, c.value))
       .project({ identifier: e.identifier });
   })
   .rule((r, p) => {
@@ -1566,8 +1566,8 @@ type FilterTerms = KindTerm & TermsOf<typeof clauseParams>;
  * filter.
  */
 const noAlternativeOf = (r: QtiRule, p: TermsOf<typeof alternativeParams>) =>
-  gSchema.not(
-    gSchema.or(
+  g.not(
+    g.or(
       r.semijoin(p.countAny, {}),
       r.semijoin(p.countAnyNe, {}),
       r.semijoin(p.matchAny, {}),
@@ -1589,7 +1589,7 @@ const noAlternativeOf = (r: QtiRule, p: TermsOf<typeof alternativeParams>) =>
  * {@link allFails} or {@link anyHolds} and a rule of it, so a new one is added there once and every
  * family tests it, by construction.
  */
-export const matching = gSchema
+export const matching = g
   .query("matching", qti)
   .params(filterParams)
   .rule((r, p) => {
@@ -1599,9 +1599,9 @@ export const matching = gSchema
     return r
       .atom(LiveEntry, { identifier: e.identifier, kind: p.kind })
       .select(
-        gSchema.and(
+        g.and(
           r.antijoin(fails, { identifier: e.identifier }),
-          gSchema.or(r.semijoin(holds, { identifier: e.identifier }), noAlternativeOf(r, p)),
+          g.or(r.semijoin(holds, { identifier: e.identifier }), noAlternativeOf(r, p)),
         ),
       )
       .project({ identifier: e.identifier });
@@ -1619,8 +1619,8 @@ const keptOf = (p: FilterTerms) => matching.bind({ kind: p.kind, ...clausesOf(p)
  * so a call of its driver alone probes nothing more a key.
  */
 const noClauseOf = (r: QtiRule, p: TermsOf<typeof clauseParams>) =>
-  gSchema.not(
-    gSchema.or(
+  g.not(
+    g.or(
       r.semijoin(p.countAll, {}),
       r.semijoin(p.countAllNe, {}),
       r.semijoin(p.countAny, {}),
@@ -1655,8 +1655,8 @@ const noClauseOf = (r: QtiRule, p: TermsOf<typeof clauseParams>) =>
 const keptAt = <V extends string>(
   r: QtiRule,
   p: FilterTerms,
-  identifier: gSchema.Expr<(typeof DocumentIdentifier)["ty"], V>,
-) => gSchema.or(noClauseOf(r, p), r.semijoin(keptOf(p), { identifier }));
+  identifier: g.Expr<(typeof DocumentIdentifier)["ty"], V>,
+) => g.or(noClauseOf(r, p), r.semijoin(keptOf(p), { identifier }));
 
 /**
  * A kind's filtered listing driven by no clause, unordered: each live key of the kind the filter
@@ -1668,7 +1668,7 @@ const keptAt = <V extends string>(
  * count reads.
  */
 const filteredOf = (name: string) =>
-  gSchema
+  g
     .query(name, qti)
     .params(filterParams)
     .rule((r, p) => {
@@ -1712,7 +1712,7 @@ const ownerParams = { ...filterParams, owner: ListFactValue } as const;
  * count reads the d. Never the kind's other keys, a superseded owner's or a withdrawn key.
  */
 const ownerDrivenNamed = (name: string) =>
-  gSchema
+  g
     .query(name, qti)
     .params(ownerParams)
     .rule((r, p) => {
@@ -1725,12 +1725,12 @@ const ownerDrivenNamed = (name: string) =>
           kind: o.kind,
           ordinal: o.ordinal,
           owner: o.owner,
-          ownerDigest: gSchema.sha256Of(p.owner),
+          ownerDigest: g.sha256Of(p.owner),
           titleOrder: o.titleOrder,
           updatedAt: o.updatedAt,
         })
-        .select(gSchema.eq(o.kind, p.kind))
-        .select(gSchema.and(gSchema.eq(o.owner, p.owner), keptAt(r, p, o.identifier)))
+        .select(g.eq(o.kind, p.kind))
+        .select(g.and(g.eq(o.owner, p.owner), keptAt(r, p, o.identifier)))
         .project({
           at: o.at,
           createdAt: o.createdAt,
@@ -1773,7 +1773,7 @@ const itemFacetParams = {
  * LiveFacet}).
  */
 const itemFacetDrivenNamed = (name: string) =>
-  gSchema
+  g
     .query(name, qti)
     .params(itemFacetParams)
     .rule((r, p) => {
@@ -1789,7 +1789,7 @@ const itemFacetDrivenNamed = (name: string) =>
           identifier: t.identifier,
           kind: t.kind,
           value: t.value,
-          valueDigest: gSchema.sha256Of(p.value),
+          valueDigest: g.sha256Of(p.value),
         })
         .atom(LiveEntry, { identifier: t.identifier, kind: t.kind, version: te.version })
         .atom(VersionDocument, {
@@ -1815,11 +1815,11 @@ const itemFacetDrivenNamed = (name: string) =>
           titleOrder: e.titleOrder,
           updatedAt: e.updatedAt,
         })
-        .select(gSchema.eq(e.kind, p.kind))
+        .select(g.eq(e.kind, p.kind))
         .select(
-          gSchema.and(
-            gSchema.eq(t.kind, DocumentRoot.value.test),
-            gSchema.eq(t.value, p.value),
+          g.and(
+            g.eq(t.kind, DocumentRoot.value.test),
+            g.eq(t.value, p.value),
             keptAt(r, p, e.identifier),
           ),
         )
@@ -1843,7 +1843,7 @@ export const itemFacetDrivenOf = itemFacetDrivenNamed("itemFacetDrivenOf");
  * The first instant an owner's window reads: TimeBack's `updatedAt>='…'` beside its `owner=`
  * clause, in microseconds since the epoch, a document time's base.
  */
-const ownerSinceParams = { ...ownerParams, since: gSchema.int8 } as const;
+const ownerSinceParams = { ...ownerParams, since: g.int8 } as const;
 
 /**
  * A kind's filtered listing driven by its `owner=` clause and the `updatedAt>=` clause beside it,
@@ -1857,7 +1857,7 @@ const ownerSinceParams = { ...ownerParams, since: gSchema.int8 } as const;
  * in another field's order can serve it: the sort is the page's, by construction.
  */
 const ownerSinceDrivenNamed = (name: string) =>
-  gSchema
+  g
     .query(name, qti)
     .params(ownerSinceParams)
     .rule((r, p) => {
@@ -1867,10 +1867,10 @@ const ownerSinceDrivenNamed = (name: string) =>
           identifier: o.identifier,
           kind: o.kind,
           owner: p.owner,
-          ownerDigest: gSchema.sha256Of(p.owner),
+          ownerDigest: g.sha256Of(p.owner),
           updatedAt: o.updatedAt,
         })
-        .select(gSchema.eq(o.kind, p.kind))
+        .select(g.eq(o.kind, p.kind))
         .atom(LiveEntry, {
           at: e.at,
           createdAt: e.createdAt,
@@ -1880,7 +1880,7 @@ const ownerSinceDrivenNamed = (name: string) =>
           titleOrder: e.titleOrder,
           updatedAt: e.updatedAt,
         })
-        .select(gSchema.and(gSchema.ge(timeOf(o.updatedAt), p.since), keptAt(r, p, o.identifier)))
+        .select(g.and(g.ge(timeOf(o.updatedAt), p.since), keptAt(r, p, o.identifier)))
         .project({
           at: e.at,
           createdAt: e.createdAt,
@@ -1903,7 +1903,7 @@ export const ownerSinceDrivenOf = ownerSinceDrivenNamed("ownerSinceDrivenOf");
  * being whole microseconds: `>t` is `from` t+1, `>=t` `from` t, `<t` `before` t, `<=t` `before`
  * t+1, and an open side the int8 bound.
  */
-const rangeParams = { ...filterParams, before: gSchema.int8, from: gSchema.int8 } as const;
+const rangeParams = { ...filterParams, before: g.int8, from: g.int8 } as const;
 
 /**
  * The time field a range driver reads.
@@ -1922,7 +1922,7 @@ type RangeField = "createdAt" | "updatedAt";
  * range is the call's own parameters, not sent again among the clauses.
  */
 const rangeDrivenNamed = (name: string, field: RangeField) =>
-  gSchema
+  g
     .query(name, qti)
     .params(rangeParams)
     .rule((r, p) => {
@@ -1937,11 +1937,11 @@ const rangeDrivenNamed = (name: string, field: RangeField) =>
           titleOrder: e.titleOrder,
           updatedAt: e.updatedAt,
         })
-        .select(gSchema.eq(e.kind, p.kind))
+        .select(g.eq(e.kind, p.kind))
         .select(
-          gSchema.and(
-            gSchema.ge(timeOf(e[field]), p.from),
-            gSchema.lt(timeOf(e[field]), p.before),
+          g.and(
+            g.ge(timeOf(e[field]), p.from),
+            g.lt(timeOf(e[field]), p.before),
             keptAt(r, p, e.identifier),
           ),
         )
@@ -1981,7 +1981,7 @@ const promptParams = { ...filterParams, term: ListFold } as const;
  * is the call's own parameter, not sent again among the clauses.
  */
 const promptDrivenNamed = (name: string) =>
-  gSchema
+  g
     .query(name, qti)
     .params(promptParams)
     .rule((r, p) => {
@@ -1993,8 +1993,8 @@ const promptDrivenNamed = (name: string) =>
           number: v.number,
           promptFolded: v.promptFolded,
         })
-        .select(gSchema.eq(v.kind, p.kind))
-        .select(gSchema.contains(v.promptFolded, p.term))
+        .select(g.eq(v.kind, p.kind))
+        .select(g.contains(v.promptFolded, p.term))
         .atom(LiveEntry, {
           at: e.at,
           createdAt: e.createdAt,
@@ -2029,7 +2029,7 @@ export const promptDrivenOf = promptDrivenNamed("promptDrivenOf");
  */
 const identifiersParams = {
   ...filterParams,
-  keys: gSchema.relationParam({ identifier: DocumentIdentifier }),
+  keys: g.relationParam({ identifier: DocumentIdentifier }),
 } as const;
 
 /**
@@ -2042,7 +2042,7 @@ const identifiersParams = {
  * drives before every other keyed clause of an `AND`: at most k rows, fixed by the call.
  */
 const identifiersDrivenNamed = (name: string) =>
-  gSchema
+  g
     .query(name, qti)
     .params(identifiersParams)
     .rule((r, p) => {
@@ -2058,7 +2058,7 @@ const identifiersDrivenNamed = (name: string) =>
           titleOrder: e.titleOrder,
           updatedAt: e.updatedAt,
         })
-        .select(gSchema.eq(e.kind, p.kind))
+        .select(g.eq(e.kind, p.kind))
         .select(keptAt(r, p, k.identifier))
         .project({
           at: e.at,
@@ -2094,7 +2094,7 @@ const titledParams = { ...filterParams, title: ListFactValue } as const;
  * left out of `textAll`.
  */
 const titledDrivenNamed = (name: string) =>
-  gSchema
+  g
     .query(name, qti)
     .params(titledParams)
     .rule((r, p) => {
@@ -2109,8 +2109,8 @@ const titledDrivenNamed = (name: string) =>
           titleOrder: e.titleOrder,
           updatedAt: e.updatedAt,
         })
-        .select(gSchema.eq(e.kind, p.kind))
-        .select(gSchema.and(gSchema.eq(e.titleOrder, p.title), keptAt(r, p, e.identifier)))
+        .select(g.eq(e.kind, p.kind))
+        .select(g.and(g.eq(e.titleOrder, p.title), keptAt(r, p, e.identifier)))
         .project({
           at: e.at,
           createdAt: e.createdAt,
@@ -2133,7 +2133,7 @@ export const titledDrivenOf = titledDrivenNamed("titledDrivenOf");
  */
 const metadataParams = {
   ...filterParams,
-  metaDepth: gSchema.natural,
+  metaDepth: g.natural,
   metaPath: MetadataPath,
   metaValue: MetadataText,
 } as const;
@@ -2151,7 +2151,7 @@ const metadataParams = {
  * keys; never the kind's other keys.
  */
 const metadataDrivenNamed = (name: string) =>
-  gSchema
+  g
     .query(name, qti)
     .params(metadataParams)
     .rule((r, p) => {
@@ -2164,13 +2164,13 @@ const metadataDrivenNamed = (name: string) =>
           path: p.metaPath,
           seq: s.seq,
           value: s.value,
-          valueDigest: gSchema.sha256Of(p.metaValue),
+          valueDigest: g.sha256Of(p.metaValue),
         })
-        .select(gSchema.eq(s.kind, p.kind))
+        .select(g.eq(s.kind, p.kind))
         .atom(LiveEntry, {
           at: e.at,
           createdAt: e.createdAt,
-          hasMetadata: gSchema.bool.of(true),
+          hasMetadata: g.bool.of(true),
           identifier: s.identifier,
           kind: s.kind,
           metadataSeq: s.seq,
@@ -2178,7 +2178,7 @@ const metadataDrivenNamed = (name: string) =>
           titleOrder: e.titleOrder,
           updatedAt: e.updatedAt,
         })
-        .select(gSchema.and(gSchema.eq(s.value, p.metaValue), keptAt(r, p, s.identifier)))
+        .select(g.and(g.eq(s.value, p.metaValue), keptAt(r, p, s.identifier)))
         .project({
           at: e.at,
           createdAt: e.createdAt,
@@ -2205,7 +2205,7 @@ export const metadataDrivenOf = metadataDrivenNamed("metadataDrivenOf");
  * refused at the boundary; Next has no parameter of a subset of an enumeration, so it is
  * `DocumentRoot`'s, and a stimulus, whose metadata no `~` clause lists, lists nothing.
  */
-const metaPatternParams = { ...filterParams, metaDrive: gSchema.relationParam(metaMatchClause) } as const;
+const metaPatternParams = { ...filterParams, metaDrive: g.relationParam(metaMatchClause) } as const;
 
 /**
  * A kind's filtered listing driven by its `metadata.<path>~` clause, unordered: each string at the
@@ -2220,7 +2220,7 @@ const metaPatternParams = { ...filterParams, metaDrive: gSchema.relationParam(me
  * other keys.
  */
 const metaPatternDrivenNamed = (name: string) =>
-  gSchema
+  g
     .query(name, qti)
     .params(metaPatternParams)
     .rule((r, p) => {
@@ -2235,11 +2235,11 @@ const metaPatternDrivenNamed = (name: string) =>
           seq: s.seq,
           value: s.value,
         })
-        .select(gSchema.eq(s.kind, p.kind))
+        .select(g.eq(s.kind, p.kind))
         .atom(LiveEntry, {
           at: e.at,
           createdAt: e.createdAt,
-          hasMetadata: gSchema.bool.of(true),
+          hasMetadata: g.bool.of(true),
           identifier: s.identifier,
           kind: s.kind,
           metadataSeq: s.seq,
@@ -2247,7 +2247,7 @@ const metaPatternDrivenNamed = (name: string) =>
           titleOrder: e.titleOrder,
           updatedAt: e.updatedAt,
         })
-        .select(gSchema.and(gSchema.matches(s.value, d.pattern), keptAt(r, p, s.identifier)))
+        .select(g.and(g.matches(s.value, d.pattern), keptAt(r, p, s.identifier)))
         .project({
           at: e.at,
           createdAt: e.createdAt,
@@ -2267,7 +2267,7 @@ export const metaPatternDrivenOf = metaPatternDrivenNamed("metaPatternDrivenOf")
 /**
  * A filtered list's `total` driven by no clause: the count of the keys it lists.
  */
-export const filterCountOf = gSchema
+export const filterCountOf = g
   .query("filterCountOf", qti)
   .params(filterParams)
   .rule((r, p) => {
@@ -2279,7 +2279,7 @@ export const filterCountOf = gSchema
 /**
  * A filtered list's `total` driven by an `updatedAt` range.
  */
-export const filterUpdatedInCountOf = gSchema
+export const filterUpdatedInCountOf = g
   .query("filterUpdatedInCountOf", qti)
   .params(rangeParams)
   .rule((r, p) => {
@@ -2306,7 +2306,7 @@ export const filterUpdatedInCountOf = gSchema
 /**
  * A filtered list's `total` driven by a `createdAt` range.
  */
-export const filterCreatedInCountOf = gSchema
+export const filterCreatedInCountOf = g
   .query("filterCreatedInCountOf", qti)
   .params(rangeParams)
   .rule((r, p) => {
@@ -2334,7 +2334,7 @@ export const filterCreatedInCountOf = gSchema
  * A filtered list's `total` driven by a `search=` clause: the term's live items the other clauses
  * keep.
  */
-export const filterPromptCountOf = gSchema
+export const filterPromptCountOf = g
   .query("filterPromptCountOf", qti)
   .params(promptParams)
   .rule((r, p) => {
@@ -2356,7 +2356,7 @@ export const filterPromptCountOf = gSchema
 /**
  * A filtered list's `total` driven by its `owner=` and `updatedAt>=` clauses.
  */
-export const filterOwnerSinceCountOf = gSchema
+export const filterOwnerSinceCountOf = g
   .query("filterOwnerSinceCountOf", qti)
   .params(ownerSinceParams)
   .rule((r, p) => {
@@ -2383,7 +2383,7 @@ export const filterOwnerSinceCountOf = gSchema
 /**
  * A filtered list's `total` driven by its `owner=` clause.
  */
-export const filterOwnerCountOf = gSchema
+export const filterOwnerCountOf = g
   .query("filterOwnerCountOf", qti)
   .params(ownerParams)
   .rule((r, p) => {
@@ -2405,7 +2405,7 @@ export const filterOwnerCountOf = gSchema
 /**
  * A filtered list's `total` driven by a test facet its items require.
  */
-export const filterItemFacetCountOf = gSchema
+export const filterItemFacetCountOf = g
   .query("filterItemFacetCountOf", qti)
   .params(itemFacetParams)
   .rule((r, p) => {
@@ -2432,7 +2432,7 @@ export const filterItemFacetCountOf = gSchema
 /**
  * A filtered list's `total` driven by the keys its `identifier=` clauses name.
  */
-export const filterIdentifiersCountOf = gSchema
+export const filterIdentifiersCountOf = g
   .query("filterIdentifiersCountOf", qti)
   .params(identifiersParams)
   .rule((r, p) => {
@@ -2454,7 +2454,7 @@ export const filterIdentifiersCountOf = gSchema
 /**
  * A filtered list's `total` driven by its `title=` clause.
  */
-export const filterTitledCountOf = gSchema
+export const filterTitledCountOf = g
   .query("filterTitledCountOf", qti)
   .params(titledParams)
   .rule((r, p) => {
@@ -2476,7 +2476,7 @@ export const filterTitledCountOf = gSchema
 /**
  * A filtered list's `total` driven by its `metadata.<path>=` clause.
  */
-export const filterMetadataCountOf = gSchema
+export const filterMetadataCountOf = g
   .query("filterMetadataCountOf", qti)
   .params(metadataParams)
   .rule((r, p) => {
@@ -2504,7 +2504,7 @@ export const filterMetadataCountOf = gSchema
 /**
  * A filtered list's `total` driven by its `metadata.<path>~` clause.
  */
-export const filterMetaPatternCountOf = gSchema
+export const filterMetaPatternCountOf = g
   .query("filterMetaPatternCountOf", qti)
   .params(metaPatternParams)
   .rule((r, p) => {
@@ -2532,110 +2532,110 @@ export const filterMetaPatternCountOf = gSchema
  */
 export const filterIdentifiersCreatedAtAsc = identifiersDrivenNamed(
   "filterIdentifiersCreatedAtAsc",
-).page(sortedBy("createdAt", "asc"), gSchema.keyset);
+).page(sortedBy("createdAt", "asc"), g.keyset);
 /**
  * A filtered list driven by the keys its `identifier=` clauses name, in createdAt order,
  * descending.
  */
 export const filterIdentifiersCreatedAtDesc = identifiersDrivenNamed(
   "filterIdentifiersCreatedAtDesc",
-).page(sortedBy("createdAt", "desc"), gSchema.keyset);
+).page(sortedBy("createdAt", "desc"), g.keyset);
 /**
  * A filtered list driven by the keys its `identifier=` clauses name, in identifier order,
  * ascending.
  */
 export const filterIdentifiersIdentifierAsc = identifiersDrivenNamed(
   "filterIdentifiersIdentifierAsc",
-).page(identifierSortedBy("asc"), gSchema.keyset);
+).page(identifierSortedBy("asc"), g.keyset);
 /**
  * A filtered list driven by the keys its `identifier=` clauses name, in identifier order,
  * descending.
  */
 export const filterIdentifiersIdentifierDesc = identifiersDrivenNamed(
   "filterIdentifiersIdentifierDesc",
-).page(identifierSortedBy("desc"), gSchema.keyset);
+).page(identifierSortedBy("desc"), g.keyset);
 /**
  * A filtered list driven by the keys its `identifier=` clauses name, in title order, ascending.
  */
 export const filterIdentifiersTitleAsc = identifiersDrivenNamed("filterIdentifiersTitleAsc").page(
   sortedBy("titleOrder", "asc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A filtered list driven by the keys its `identifier=` clauses name, in title order, descending.
  */
 export const filterIdentifiersTitleDesc = identifiersDrivenNamed("filterIdentifiersTitleDesc").page(
   sortedBy("titleOrder", "desc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A filtered list driven by the keys its `identifier=` clauses name, in updatedAt order, ascending.
  */
 export const filterIdentifiersUpdatedAtAsc = identifiersDrivenNamed(
   "filterIdentifiersUpdatedAtAsc",
-).page(sortedBy("updatedAt", "asc"), gSchema.keyset);
+).page(sortedBy("updatedAt", "asc"), g.keyset);
 /**
  * A filtered list driven by the keys its `identifier=` clauses name, in updatedAt order,
  * descending.
  */
 export const filterIdentifiersUpdatedAtDesc = identifiersDrivenNamed(
   "filterIdentifiersUpdatedAtDesc",
-).page(sortedBy("updatedAt", "desc"), gSchema.keyset);
+).page(sortedBy("updatedAt", "desc"), g.keyset);
 /**
  * A filtered list driven by no clause, the general walk, in createdAt order, ascending.
  */
 export const filterCreatedAtAsc = filteredOf("filterCreatedAtAsc").page(
   sortedBy("createdAt", "asc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A filtered list driven by no clause, the general walk, in createdAt order, descending.
  */
 export const filterCreatedAtDesc = filteredOf("filterCreatedAtDesc").page(
   sortedBy("createdAt", "desc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A filtered list driven by no clause, the general walk, in identifier order, ascending.
  */
 export const filterIdentifierAsc = filteredOf("filterIdentifierAsc").page(
   identifierSortedBy("asc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A filtered list driven by no clause, the general walk, in identifier order, descending.
  */
 export const filterIdentifierDesc = filteredOf("filterIdentifierDesc").page(
   identifierSortedBy("desc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A filtered list driven by no clause, the general walk, in title order, ascending.
  */
 export const filterTitleAsc = filteredOf("filterTitleAsc").page(
   sortedBy("titleOrder", "asc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A filtered list driven by no clause, the general walk, in title order, descending.
  */
 export const filterTitleDesc = filteredOf("filterTitleDesc").page(
   sortedBy("titleOrder", "desc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A filtered list driven by no clause, the general walk, in updatedAt order, ascending.
  */
 export const filterUpdatedAtAsc = filteredOf("filterUpdatedAtAsc").page(
   sortedBy("updatedAt", "asc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A filtered list driven by no clause, the general walk, in updatedAt order, descending.
  */
 export const filterUpdatedAtDesc = filteredOf("filterUpdatedAtDesc").page(
   sortedBy("updatedAt", "desc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A filtered list driven by a `createdAt` range, in createdAt order, ascending.
@@ -2643,475 +2643,475 @@ export const filterUpdatedAtDesc = filteredOf("filterUpdatedAtDesc").page(
 export const filterCreatedInCreatedAtAsc = rangeDrivenNamed(
   "filterCreatedInCreatedAtAsc",
   "createdAt",
-).page(sortedBy("createdAt", "asc"), gSchema.keyset);
+).page(sortedBy("createdAt", "asc"), g.keyset);
 /**
  * A filtered list driven by a `createdAt` range, in createdAt order, descending.
  */
 export const filterCreatedInCreatedAtDesc = rangeDrivenNamed(
   "filterCreatedInCreatedAtDesc",
   "createdAt",
-).page(sortedBy("createdAt", "desc"), gSchema.keyset);
+).page(sortedBy("createdAt", "desc"), g.keyset);
 /**
  * A filtered list driven by a `createdAt` range, in identifier order, ascending.
  */
 export const filterCreatedInIdentifierAsc = rangeDrivenNamed(
   "filterCreatedInIdentifierAsc",
   "createdAt",
-).page(identifierSortedBy("asc"), gSchema.keyset);
+).page(identifierSortedBy("asc"), g.keyset);
 /**
  * A filtered list driven by a `createdAt` range, in identifier order, descending.
  */
 export const filterCreatedInIdentifierDesc = rangeDrivenNamed(
   "filterCreatedInIdentifierDesc",
   "createdAt",
-).page(identifierSortedBy("desc"), gSchema.keyset);
+).page(identifierSortedBy("desc"), g.keyset);
 /**
  * A filtered list driven by a `createdAt` range, in title order, ascending.
  */
 export const filterCreatedInTitleAsc = rangeDrivenNamed(
   "filterCreatedInTitleAsc",
   "createdAt",
-).page(sortedBy("titleOrder", "asc"), gSchema.keyset);
+).page(sortedBy("titleOrder", "asc"), g.keyset);
 /**
  * A filtered list driven by a `createdAt` range, in title order, descending.
  */
 export const filterCreatedInTitleDesc = rangeDrivenNamed(
   "filterCreatedInTitleDesc",
   "createdAt",
-).page(sortedBy("titleOrder", "desc"), gSchema.keyset);
+).page(sortedBy("titleOrder", "desc"), g.keyset);
 /**
  * A filtered list driven by a `createdAt` range, in updatedAt order, ascending.
  */
 export const filterCreatedInUpdatedAtAsc = rangeDrivenNamed(
   "filterCreatedInUpdatedAtAsc",
   "createdAt",
-).page(sortedBy("updatedAt", "asc"), gSchema.keyset);
+).page(sortedBy("updatedAt", "asc"), g.keyset);
 /**
  * A filtered list driven by a `createdAt` range, in updatedAt order, descending.
  */
 export const filterCreatedInUpdatedAtDesc = rangeDrivenNamed(
   "filterCreatedInUpdatedAtDesc",
   "createdAt",
-).page(sortedBy("updatedAt", "desc"), gSchema.keyset);
+).page(sortedBy("updatedAt", "desc"), g.keyset);
 /**
  * A filtered list driven by an `updatedAt` range, in createdAt order, ascending.
  */
 export const filterUpdatedInCreatedAtAsc = rangeDrivenNamed(
   "filterUpdatedInCreatedAtAsc",
   "updatedAt",
-).page(sortedBy("createdAt", "asc"), gSchema.keyset);
+).page(sortedBy("createdAt", "asc"), g.keyset);
 /**
  * A filtered list driven by an `updatedAt` range, in createdAt order, descending.
  */
 export const filterUpdatedInCreatedAtDesc = rangeDrivenNamed(
   "filterUpdatedInCreatedAtDesc",
   "updatedAt",
-).page(sortedBy("createdAt", "desc"), gSchema.keyset);
+).page(sortedBy("createdAt", "desc"), g.keyset);
 /**
  * A filtered list driven by an `updatedAt` range, in identifier order, ascending.
  */
 export const filterUpdatedInIdentifierAsc = rangeDrivenNamed(
   "filterUpdatedInIdentifierAsc",
   "updatedAt",
-).page(identifierSortedBy("asc"), gSchema.keyset);
+).page(identifierSortedBy("asc"), g.keyset);
 /**
  * A filtered list driven by an `updatedAt` range, in identifier order, descending.
  */
 export const filterUpdatedInIdentifierDesc = rangeDrivenNamed(
   "filterUpdatedInIdentifierDesc",
   "updatedAt",
-).page(identifierSortedBy("desc"), gSchema.keyset);
+).page(identifierSortedBy("desc"), g.keyset);
 /**
  * A filtered list driven by an `updatedAt` range, in title order, ascending.
  */
 export const filterUpdatedInTitleAsc = rangeDrivenNamed(
   "filterUpdatedInTitleAsc",
   "updatedAt",
-).page(sortedBy("titleOrder", "asc"), gSchema.keyset);
+).page(sortedBy("titleOrder", "asc"), g.keyset);
 /**
  * A filtered list driven by an `updatedAt` range, in title order, descending.
  */
 export const filterUpdatedInTitleDesc = rangeDrivenNamed(
   "filterUpdatedInTitleDesc",
   "updatedAt",
-).page(sortedBy("titleOrder", "desc"), gSchema.keyset);
+).page(sortedBy("titleOrder", "desc"), g.keyset);
 /**
  * A filtered list driven by an `updatedAt` range, in updatedAt order, ascending.
  */
 export const filterUpdatedInUpdatedAtAsc = rangeDrivenNamed(
   "filterUpdatedInUpdatedAtAsc",
   "updatedAt",
-).page(sortedBy("updatedAt", "asc"), gSchema.keyset);
+).page(sortedBy("updatedAt", "asc"), g.keyset);
 /**
  * A filtered list driven by an `updatedAt` range, in updatedAt order, descending.
  */
 export const filterUpdatedInUpdatedAtDesc = rangeDrivenNamed(
   "filterUpdatedInUpdatedAtDesc",
   "updatedAt",
-).page(sortedBy("updatedAt", "desc"), gSchema.keyset);
+).page(sortedBy("updatedAt", "desc"), g.keyset);
 /**
  * A filtered list driven by a test facet its items require, in createdAt order, ascending.
  */
 export const filterItemFacetCreatedAtAsc = itemFacetDrivenNamed("filterItemFacetCreatedAtAsc").page(
   sortedBy("createdAt", "asc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A filtered list driven by a test facet its items require, in createdAt order, descending.
  */
 export const filterItemFacetCreatedAtDesc = itemFacetDrivenNamed(
   "filterItemFacetCreatedAtDesc",
-).page(sortedBy("createdAt", "desc"), gSchema.keyset);
+).page(sortedBy("createdAt", "desc"), g.keyset);
 /**
  * A filtered list driven by a test facet its items require, in identifier order, ascending.
  */
 export const filterItemFacetIdentifierAsc = itemFacetDrivenNamed(
   "filterItemFacetIdentifierAsc",
-).page(identifierSortedBy("asc"), gSchema.keyset);
+).page(identifierSortedBy("asc"), g.keyset);
 /**
  * A filtered list driven by a test facet its items require, in identifier order, descending.
  */
 export const filterItemFacetIdentifierDesc = itemFacetDrivenNamed(
   "filterItemFacetIdentifierDesc",
-).page(identifierSortedBy("desc"), gSchema.keyset);
+).page(identifierSortedBy("desc"), g.keyset);
 /**
  * A filtered list driven by a test facet its items require, in title order, ascending.
  */
 export const filterItemFacetTitleAsc = itemFacetDrivenNamed("filterItemFacetTitleAsc").page(
   sortedBy("titleOrder", "asc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A filtered list driven by a test facet its items require, in title order, descending.
  */
 export const filterItemFacetTitleDesc = itemFacetDrivenNamed("filterItemFacetTitleDesc").page(
   sortedBy("titleOrder", "desc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A filtered list driven by a test facet its items require, in updatedAt order, ascending.
  */
 export const filterItemFacetUpdatedAtAsc = itemFacetDrivenNamed("filterItemFacetUpdatedAtAsc").page(
   sortedBy("updatedAt", "asc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A filtered list driven by a test facet its items require, in updatedAt order, descending.
  */
 export const filterItemFacetUpdatedAtDesc = itemFacetDrivenNamed(
   "filterItemFacetUpdatedAtDesc",
-).page(sortedBy("updatedAt", "desc"), gSchema.keyset);
+).page(sortedBy("updatedAt", "desc"), g.keyset);
 /**
  * A filtered list driven by its `metadata.<path>~` clauses, in createdAt order, ascending.
  */
 export const filterMetaPatternCreatedAtAsc = metaPatternDrivenNamed(
   "filterMetaPatternCreatedAtAsc",
-).page(sortedBy("createdAt", "asc"), gSchema.keyset);
+).page(sortedBy("createdAt", "asc"), g.keyset);
 /**
  * A filtered list driven by its `metadata.<path>~` clauses, in createdAt order, descending.
  */
 export const filterMetaPatternCreatedAtDesc = metaPatternDrivenNamed(
   "filterMetaPatternCreatedAtDesc",
-).page(sortedBy("createdAt", "desc"), gSchema.keyset);
+).page(sortedBy("createdAt", "desc"), g.keyset);
 /**
  * A filtered list driven by its `metadata.<path>~` clauses, in identifier order, ascending.
  */
 export const filterMetaPatternIdentifierAsc = metaPatternDrivenNamed(
   "filterMetaPatternIdentifierAsc",
-).page(identifierSortedBy("asc"), gSchema.keyset);
+).page(identifierSortedBy("asc"), g.keyset);
 /**
  * A filtered list driven by its `metadata.<path>~` clauses, in identifier order, descending.
  */
 export const filterMetaPatternIdentifierDesc = metaPatternDrivenNamed(
   "filterMetaPatternIdentifierDesc",
-).page(identifierSortedBy("desc"), gSchema.keyset);
+).page(identifierSortedBy("desc"), g.keyset);
 /**
  * A filtered list driven by its `metadata.<path>~` clauses, in title order, ascending.
  */
 export const filterMetaPatternTitleAsc = metaPatternDrivenNamed("filterMetaPatternTitleAsc").page(
   sortedBy("titleOrder", "asc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A filtered list driven by its `metadata.<path>~` clauses, in title order, descending.
  */
 export const filterMetaPatternTitleDesc = metaPatternDrivenNamed("filterMetaPatternTitleDesc").page(
   sortedBy("titleOrder", "desc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A filtered list driven by its `metadata.<path>~` clauses, in updatedAt order, ascending.
  */
 export const filterMetaPatternUpdatedAtAsc = metaPatternDrivenNamed(
   "filterMetaPatternUpdatedAtAsc",
-).page(sortedBy("updatedAt", "asc"), gSchema.keyset);
+).page(sortedBy("updatedAt", "asc"), g.keyset);
 /**
  * A filtered list driven by its `metadata.<path>~` clauses, in updatedAt order, descending.
  */
 export const filterMetaPatternUpdatedAtDesc = metaPatternDrivenNamed(
   "filterMetaPatternUpdatedAtDesc",
-).page(sortedBy("updatedAt", "desc"), gSchema.keyset);
+).page(sortedBy("updatedAt", "desc"), g.keyset);
 /**
  * A filtered list driven by its `metadata.<path>=` clause, in createdAt order, ascending.
  */
 export const filterMetadataCreatedAtAsc = metadataDrivenNamed("filterMetadataCreatedAtAsc").page(
   sortedBy("createdAt", "asc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A filtered list driven by its `metadata.<path>=` clause, in createdAt order, descending.
  */
 export const filterMetadataCreatedAtDesc = metadataDrivenNamed("filterMetadataCreatedAtDesc").page(
   sortedBy("createdAt", "desc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A filtered list driven by its `metadata.<path>=` clause, in identifier order, ascending.
  */
 export const filterMetadataIdentifierAsc = metadataDrivenNamed("filterMetadataIdentifierAsc").page(
   identifierSortedBy("asc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A filtered list driven by its `metadata.<path>=` clause, in identifier order, descending.
  */
 export const filterMetadataIdentifierDesc = metadataDrivenNamed(
   "filterMetadataIdentifierDesc",
-).page(identifierSortedBy("desc"), gSchema.keyset);
+).page(identifierSortedBy("desc"), g.keyset);
 /**
  * A filtered list driven by its `metadata.<path>=` clause, in title order, ascending.
  */
 export const filterMetadataTitleAsc = metadataDrivenNamed("filterMetadataTitleAsc").page(
   sortedBy("titleOrder", "asc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A filtered list driven by its `metadata.<path>=` clause, in title order, descending.
  */
 export const filterMetadataTitleDesc = metadataDrivenNamed("filterMetadataTitleDesc").page(
   sortedBy("titleOrder", "desc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A filtered list driven by its `metadata.<path>=` clause, in updatedAt order, ascending.
  */
 export const filterMetadataUpdatedAtAsc = metadataDrivenNamed("filterMetadataUpdatedAtAsc").page(
   sortedBy("updatedAt", "asc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A filtered list driven by its `metadata.<path>=` clause, in updatedAt order, descending.
  */
 export const filterMetadataUpdatedAtDesc = metadataDrivenNamed("filterMetadataUpdatedAtDesc").page(
   sortedBy("updatedAt", "desc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A filtered list driven by its `owner=` clause, in createdAt order, ascending.
  */
 export const filterOwnerCreatedAtAsc = ownerDrivenNamed("filterOwnerCreatedAtAsc").page(
   sortedBy("createdAt", "asc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A filtered list driven by its `owner=` clause, in createdAt order, descending.
  */
 export const filterOwnerCreatedAtDesc = ownerDrivenNamed("filterOwnerCreatedAtDesc").page(
   sortedBy("createdAt", "desc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A filtered list driven by its `owner=` clause, in identifier order, ascending.
  */
 export const filterOwnerIdentifierAsc = ownerDrivenNamed("filterOwnerIdentifierAsc").page(
   identifierSortedBy("asc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A filtered list driven by its `owner=` clause, in identifier order, descending.
  */
 export const filterOwnerIdentifierDesc = ownerDrivenNamed("filterOwnerIdentifierDesc").page(
   identifierSortedBy("desc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A filtered list driven by its `owner=` clause, in title order, ascending.
  */
 export const filterOwnerTitleAsc = ownerDrivenNamed("filterOwnerTitleAsc").page(
   sortedBy("titleOrder", "asc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A filtered list driven by its `owner=` clause, in title order, descending.
  */
 export const filterOwnerTitleDesc = ownerDrivenNamed("filterOwnerTitleDesc").page(
   sortedBy("titleOrder", "desc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A filtered list driven by its `owner=` clause, in updatedAt order, ascending.
  */
 export const filterOwnerUpdatedAtAsc = ownerDrivenNamed("filterOwnerUpdatedAtAsc").page(
   sortedBy("updatedAt", "asc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A filtered list driven by its `owner=` clause, in updatedAt order, descending.
  */
 export const filterOwnerUpdatedAtDesc = ownerDrivenNamed("filterOwnerUpdatedAtDesc").page(
   sortedBy("updatedAt", "desc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A filtered list driven by its `owner=` and `updatedAt>=` clauses, in createdAt order, ascending.
  */
 export const filterOwnerSinceCreatedAtAsc = ownerSinceDrivenNamed(
   "filterOwnerSinceCreatedAtAsc",
-).page(sortedBy("createdAt", "asc"), gSchema.keyset);
+).page(sortedBy("createdAt", "asc"), g.keyset);
 /**
  * A filtered list driven by its `owner=` and `updatedAt>=` clauses, in createdAt order, descending.
  */
 export const filterOwnerSinceCreatedAtDesc = ownerSinceDrivenNamed(
   "filterOwnerSinceCreatedAtDesc",
-).page(sortedBy("createdAt", "desc"), gSchema.keyset);
+).page(sortedBy("createdAt", "desc"), g.keyset);
 /**
  * A filtered list driven by its `owner=` and `updatedAt>=` clauses, in identifier order, ascending.
  */
 export const filterOwnerSinceIdentifierAsc = ownerSinceDrivenNamed(
   "filterOwnerSinceIdentifierAsc",
-).page(identifierSortedBy("asc"), gSchema.keyset);
+).page(identifierSortedBy("asc"), g.keyset);
 /**
  * A filtered list driven by its `owner=` and `updatedAt>=` clauses, in identifier order,
  * descending.
  */
 export const filterOwnerSinceIdentifierDesc = ownerSinceDrivenNamed(
   "filterOwnerSinceIdentifierDesc",
-).page(identifierSortedBy("desc"), gSchema.keyset);
+).page(identifierSortedBy("desc"), g.keyset);
 /**
  * A filtered list driven by its `owner=` and `updatedAt>=` clauses, in title order, ascending.
  */
 export const filterOwnerSinceTitleAsc = ownerSinceDrivenNamed("filterOwnerSinceTitleAsc").page(
   sortedBy("titleOrder", "asc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A filtered list driven by its `owner=` and `updatedAt>=` clauses, in title order, descending.
  */
 export const filterOwnerSinceTitleDesc = ownerSinceDrivenNamed("filterOwnerSinceTitleDesc").page(
   sortedBy("titleOrder", "desc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A filtered list driven by a `search=` clause, in createdAt order, ascending.
  */
 export const filterPromptCreatedAtAsc = promptDrivenNamed("filterPromptCreatedAtAsc").page(
   sortedBy("createdAt", "asc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A filtered list driven by a `search=` clause, in createdAt order, descending.
  */
 export const filterPromptCreatedAtDesc = promptDrivenNamed("filterPromptCreatedAtDesc").page(
   sortedBy("createdAt", "desc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A filtered list driven by a `search=` clause, in identifier order, ascending.
  */
 export const filterPromptIdentifierAsc = promptDrivenNamed("filterPromptIdentifierAsc").page(
   identifierSortedBy("asc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A filtered list driven by a `search=` clause, in identifier order, descending.
  */
 export const filterPromptIdentifierDesc = promptDrivenNamed("filterPromptIdentifierDesc").page(
   identifierSortedBy("desc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A filtered list driven by a `search=` clause, in title order, ascending.
  */
 export const filterPromptTitleAsc = promptDrivenNamed("filterPromptTitleAsc").page(
   sortedBy("titleOrder", "asc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A filtered list driven by a `search=` clause, in title order, descending.
  */
 export const filterPromptTitleDesc = promptDrivenNamed("filterPromptTitleDesc").page(
   sortedBy("titleOrder", "desc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A filtered list driven by a `search=` clause, in updatedAt order, ascending.
  */
 export const filterPromptUpdatedAtAsc = promptDrivenNamed("filterPromptUpdatedAtAsc").page(
   sortedBy("updatedAt", "asc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A filtered list driven by a `search=` clause, in updatedAt order, descending.
  */
 export const filterPromptUpdatedAtDesc = promptDrivenNamed("filterPromptUpdatedAtDesc").page(
   sortedBy("updatedAt", "desc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A filtered list driven by its `title=` clause, in createdAt order, ascending.
  */
 export const filterTitledCreatedAtAsc = titledDrivenNamed("filterTitledCreatedAtAsc").page(
   sortedBy("createdAt", "asc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A filtered list driven by its `title=` clause, in createdAt order, descending.
  */
 export const filterTitledCreatedAtDesc = titledDrivenNamed("filterTitledCreatedAtDesc").page(
   sortedBy("createdAt", "desc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A filtered list driven by its `title=` clause, in identifier order, ascending.
  */
 export const filterTitledIdentifierAsc = titledDrivenNamed("filterTitledIdentifierAsc").page(
   identifierSortedBy("asc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A filtered list driven by its `title=` clause, in identifier order, descending.
  */
 export const filterTitledIdentifierDesc = titledDrivenNamed("filterTitledIdentifierDesc").page(
   identifierSortedBy("desc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A filtered list driven by its `title=` clause, in title order, ascending.
  */
 export const filterTitledTitleAsc = titledDrivenNamed("filterTitledTitleAsc").page(
   sortedBy("titleOrder", "asc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A filtered list driven by its `title=` clause, in title order, descending.
  */
 export const filterTitledTitleDesc = titledDrivenNamed("filterTitledTitleDesc").page(
   sortedBy("titleOrder", "desc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A filtered list driven by its `title=` clause, in updatedAt order, ascending.
  */
 export const filterTitledUpdatedAtAsc = titledDrivenNamed("filterTitledUpdatedAtAsc").page(
   sortedBy("updatedAt", "asc"),
-  gSchema.keyset,
+  g.keyset,
 );
 /**
  * A filtered list driven by its `title=` clause, in updatedAt order, descending.
  */
 export const filterTitledUpdatedAtDesc = titledDrivenNamed("filterTitledUpdatedAtDesc").page(
   sortedBy("updatedAt", "desc"),
-  gSchema.keyset,
+  g.keyset,
 );
 
 /**

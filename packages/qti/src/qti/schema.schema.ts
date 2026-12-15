@@ -1,4 +1,4 @@
-import * as gSchema from "@bjornpagen/grizzle/schema";
+import * as g from "@bjornpagen/grizzle/schema"
 import { type Declaration, layerName, levelOver } from "#qti/level.schema.ts"
 import { PackageName } from "#qti/qti/limits.schema.ts"
 import type { QtiStoredLevel } from "#qti/qti/stored.schema.ts"
@@ -31,9 +31,9 @@ export const qtiOf = <const Root extends string>(root: Root, base: QtiStoredLeve
    * (pantry's uploader, the ledger's publisher, Timeback's loader) from the level's record: grizzle
    * refuses two queries of one name in one installation (GZ0104).
    */
-  const itemTraitsOf = gSchema
+  const itemTraitsOf = g
     .query("itemTraitsOf", level.layer)
-    .params({ packages: gSchema.relationParam({ package: PackageName }) })
+    .params({ packages: g.relationParam({ package: PackageName }) })
     .rule((r, p) => {
       const { package: pkg } = r.vars({ asked: p.packages }).asked;
       const { path, trait } = r.vars({ trait: ItemTrait }).trait;
@@ -71,6 +71,6 @@ export type QtiRelations = QtiLevel<string>["relations"];
  * level).
  */
 export interface AtopQti {
-  readonly layer: gSchema.Layer<string>;
+  readonly layer: g.Layer<string>;
   readonly relations: QtiRelations;
 }

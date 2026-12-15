@@ -1,4 +1,4 @@
-import type * as g from "@bjornpagen/grizzle";
+import type * as gConfig from "@bjornpagen/grizzle"
 
 /**
  * The grizzle configuration of Timeback's level: its installation, `Timeback` over pantry's `Qti`,
@@ -72,4 +72,4 @@ export default {
    * No installation declares a retirement of its committed generation: every advance serves beside it.
    */
   retirements: [],
-} satisfies g.Config;
+} satisfies gConfig.Config;

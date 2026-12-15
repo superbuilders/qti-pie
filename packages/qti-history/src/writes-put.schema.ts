@@ -8,7 +8,7 @@
  * @module
  */
 
-import * as gSchema from "@bjornpagen/grizzle/schema";
+import * as g from "@bjornpagen/grizzle/schema"
 import { DocumentRoot } from "@qti-pie/qti/qti/rosters.schema.ts";
 import {
   ChangeRevision,
@@ -82,27 +82,27 @@ const DocumentIdentifier = DocumentKey.heading.identifier;
 /**
  * The caller's subject, a row where the token carries one.
  */
-const subjectParam = gSchema.relationParam({ subject: DocumentOwner.heading.owner });
+const subjectParam = g.relationParam({ subject: DocumentOwner.heading.owner });
 
 /**
  * The metadata a PUT sets (`setMetadata`, none to keep the stored one), and its strings' count.
  */
-const metadataParam = gSchema.relationParam({
-  strings: gSchema.natural,
+const metadataParam = g.relationParam({
+  strings: g.natural,
   value: DocumentMetadata.heading.value,
 });
 
 /**
  * The tools a test's PUT sets (`setTools`, none to keep the stored ones), by their count.
  */
-const toolsParam = gSchema.relationParam({ tools: gSchema.natural });
+const toolsParam = g.relationParam({ tools: g.natural });
 
 /**
  * A test's tools as its PUT sends them (`testTools`).
  */
-const testToolsParam = gSchema.relationParam({
-  enabled: gSchema.bool,
-  place: gSchema.natural,
+const testToolsParam = g.relationParam({
+  enabled: g.bool,
+  place: g.natural,
   tool: TestTool.heading.tool,
 });
 
@@ -112,13 +112,13 @@ const testToolsParam = gSchema.relationParam({
  * document has an owner other than its subject. A document no one owns is any caller's to write
  * (and claim).
  */
-export const putForbidden = gSchema
+export const putForbidden = g
   .query("putForbidden", qti)
   .params({
-    admin: gSchema.bool,
+    admin: g.bool,
     identifier: DocumentIdentifier,
     kind: DocumentRoot.one,
-    ownOnly: gSchema.bool,
+    ownOnly: g.bool,
     subject: subjectParam,
   })
   .rule((r, p) => {
@@ -129,21 +129,21 @@ export const putForbidden = gSchema
         kind: p.kind,
         standing: Standing.value.live,
       })
-      .select(gSchema.eq(c.identifier, p.identifier))
-      .select(gSchema.and(p.ownOnly, gSchema.not(p.admin), gSchema.not(r.semijoin(p.subject, {}))))
+      .select(g.eq(c.identifier, p.identifier))
+      .select(g.and(p.ownOnly, g.not(p.admin), g.not(r.semijoin(p.subject, {}))))
       .project({ identifier: c.identifier });
   })
   .rule((r, p) => {
     const { c, o, s } = r.vars({ c: CurrentChange, o: DocumentOwner, s: p.subject });
     return r
       .atom(CurrentChange, {
-        hasOwner: gSchema.bool.of(true),
+        hasOwner: g.bool.of(true),
         identifier: c.identifier,
         kind: p.kind,
         ownerSeq: c.ownerSeq,
         standing: Standing.value.live,
       })
-      .select(gSchema.eq(c.identifier, p.identifier))
+      .select(g.eq(c.identifier, p.identifier))
       .atom(DocumentOwner, {
         identifier: c.identifier,
         kind: p.kind,
@@ -151,20 +151,20 @@ export const putForbidden = gSchema
         seq: c.ownerSeq,
       })
       .atom(p.subject, { subject: s.subject })
-      .select(gSchema.and(p.ownOnly, gSchema.not(p.admin), gSchema.ne(o.owner, s.subject)))
+      .select(g.and(p.ownOnly, g.not(p.admin), g.ne(o.owner, s.subject)))
       .project({ identifier: c.identifier });
   });
 
 /**
  * The key's live current change where the caller may write it: what an unconditional PUT follows.
  */
-export const putLiveWritable = gSchema
+export const putLiveWritable = g
   .query("putLiveWritable", qti)
   .params({
-    admin: gSchema.bool,
+    admin: g.bool,
     identifier: DocumentIdentifier,
     kind: DocumentRoot.one,
-    ownOnly: gSchema.bool,
+    ownOnly: g.bool,
     subject: subjectParam,
   })
   .rule((r, p) => {
@@ -212,7 +212,7 @@ export const putLiveWritable = gSchema
 /**
  * The key's live current change, whoever may write it: a PUT of a key it does not hold is 404.
  */
-export const putLive = gSchema
+export const putLive = g
   .query("putLive", qti)
   .params({ identifier: DocumentIdentifier, kind: DocumentRoot.one })
   .rule((r, p) => {
@@ -232,7 +232,7 @@ export const putLive = gSchema
  * current one, which a lost version may follow. One descent of the versions' key, its greatest
  * number as one rule's maximum, so a write reads it as an atom (no row where the key has none).
  */
-export const putGreatestVersion = gSchema
+export const putGreatestVersion = g
   .query("putGreatestVersion", qti)
   .params({ identifier: DocumentIdentifier, kind: DocumentRoot.one })
   .rule((r, p) => {
@@ -246,7 +246,7 @@ export const putGreatestVersion = gSchema
  * The metadata a PUT sets (`setMetadata`, none to keep the stored one), where it differs from the
  * current change's: no row where it is the same value.
  */
-export const putMetadataChange = gSchema
+export const putMetadataChange = g
   .query("putMetadataChange", qti)
   .params({ identifier: DocumentIdentifier, kind: DocumentRoot.one, setMetadata: metadataParam })
   .rule((r, p) => {
@@ -261,8 +261,8 @@ export const putMetadataChange = gSchema
       })
       .atom(p.setMetadata, { strings: m.strings, value: m.value })
       .select(
-        gSchema.or(
-          gSchema.not(c.hasMetadata),
+        g.or(
+          g.not(c.hasMetadata),
           r.antijoin(DocumentMetadata, {
             identifier: p.identifier,
             kind: p.kind,
@@ -278,10 +278,10 @@ export const putMetadataChange = gSchema
  * The owner a PUT claims: its caller's subject, where the document has no owner and the caller is
  * no admin (beyond-qti-2 `claimedOwner`).
  */
-export const putOwnerClaim = gSchema
+export const putOwnerClaim = g
   .query("putOwnerClaim", qti)
   .params({
-    admin: gSchema.bool,
+    admin: g.bool,
     identifier: DocumentIdentifier,
     kind: DocumentRoot.one,
     subject: subjectParam,
@@ -296,7 +296,7 @@ export const putOwnerClaim = gSchema
         standing: Standing.value.live,
       })
       .atom(p.subject, { subject: s.subject })
-      .select(gSchema.and(gSchema.not(c.hasOwner), gSchema.not(p.admin)))
+      .select(g.and(g.not(c.hasOwner), g.not(p.admin)))
       .project({ owner: s.subject });
   });
 
@@ -305,7 +305,7 @@ export const putOwnerClaim = gSchema
  * where they differ from the current change's: none stored, another count, or a tool one side holds
  * and the other does not.
  */
-export const putToolsChange = gSchema
+export const putToolsChange = g
   .query("putToolsChange", qti)
   .params({
     identifier: DocumentIdentifier,
@@ -323,14 +323,14 @@ export const putToolsChange = gSchema
         standing: Standing.value.live,
       })
       .atom(p.setTools, { tools: s.tools })
-      .select(gSchema.not(c.hasTools))
+      .select(g.not(c.hasTools))
       .project({ tools: s.tools });
   })
   .rule((r, p) => {
     const { c, s, t } = r.vars({ c: CurrentChange, s: p.setTools, t: TestTools });
     return r
       .atom(CurrentChange, {
-        hasTools: gSchema.bool.of(true),
+        hasTools: g.bool.of(true),
         identifier: p.identifier,
         kind: p.kind,
         standing: Standing.value.live,
@@ -338,14 +338,14 @@ export const putToolsChange = gSchema
       })
       .atom(p.setTools, { tools: s.tools })
       .atom(TestTools, { identifier: p.identifier, kind: p.kind, seq: c.toolsSeq, tools: t.tools })
-      .select(gSchema.ne(s.tools, t.tools))
+      .select(g.ne(s.tools, t.tools))
       .project({ tools: s.tools });
   })
   .rule((r, p) => {
     const { c, s, t } = r.vars({ c: CurrentChange, s: p.setTools, t: p.testTools });
     return r
       .atom(CurrentChange, {
-        hasTools: gSchema.bool.of(true),
+        hasTools: g.bool.of(true),
         identifier: p.identifier,
         kind: p.kind,
         standing: Standing.value.live,
@@ -368,7 +368,7 @@ export const putToolsChange = gSchema
     const { c, s, t } = r.vars({ c: CurrentChange, s: p.setTools, t: TestTool });
     return r
       .atom(CurrentChange, {
-        hasTools: gSchema.bool.of(true),
+        hasTools: g.bool.of(true),
         identifier: p.identifier,
         kind: p.kind,
         standing: Standing.value.live,
@@ -391,19 +391,19 @@ export const putToolsChange = gSchema
  * repairs, its source, and its titles.
  */
 const putVersion = {
-  digest: gSchema.sha256,
+  digest: g.sha256,
   extractor: VersionDocument.heading.extractor,
   name: VersionDocument.heading.name,
   package: VersionDocument.heading.package,
   path: VersionDocument.heading.path,
-  renamedResponses: gSchema.natural,
-  renames: gSchema.natural,
-  repairs: gSchema.natural,
-  rootTitleDigest: gSchema.sha256,
+  renamedResponses: g.natural,
+  renames: g.natural,
+  repairs: g.natural,
+  rootTitleDigest: g.sha256,
   sentKey: SentKey,
-  source: gSchema.sha256,
+  source: g.sha256,
   sourceIdentifier: VersionDocument.heading.sourceIdentifier,
-  titleDigest: gSchema.sha256,
+  titleDigest: g.sha256,
   titleFolded: VersionListing.heading.titleFolded,
   titleOrder: VersionListing.heading.titleOrder,
 } as const;
@@ -412,10 +412,10 @@ const putVersion = {
  * What a PUT's decision reads beside the key: the caller's claims and what it sets.
  */
 const decisionParams = {
-  admin: gSchema.bool,
+  admin: g.bool,
   identifier: DocumentIdentifier,
   kind: DocumentRoot.one,
-  ownOnly: gSchema.bool,
+  ownOnly: g.bool,
   sentKey: SentKey,
   setMetadata: metadataParam,
   setTools: toolsParam,
@@ -430,7 +430,7 @@ const decisionParams = {
  * `setsTools`). No row where the PUT is not admitted or stores nothing new, so it writes nothing
  * and its revision and `updatedAt` stay as they were.
  */
-export const putAdvanced = gSchema
+export const putAdvanced = g
   .query("putAdvanced", qti)
   .params(decisionParams)
   .rule((r, p) => {
@@ -460,12 +460,12 @@ export const putAdvanced = gSchema
       testTools: p.testTools,
     });
     const { c, t, f, s } = r.vars({ c: admitted, f: RevisionFloor, s: VersionSent, t: greatest });
-    const newVersion = gSchema.ne(gSchema.sha256Of(gSchema.fromBase64(p.sentKey)), s.sent);
+    const newVersion = g.ne(g.sha256Of(g.fromBase64(p.sentKey)), s.sent);
     const setsMetadata = r.semijoin(metadataChange, {});
     const claimsOwner = r.semijoin(ownerClaim, {});
     const setsTools = r.semijoin(toolsChange, {});
-    const yes = gSchema.bool.of(true);
-    const no = gSchema.bool.of(false);
+    const yes = g.bool.of(true);
+    const no = g.bool.of(false);
     const next = successor(c.seq);
     const number = successor(t.number);
     return r
@@ -490,26 +490,26 @@ export const putAdvanced = gSchema
         number: c.version,
         sent: s.sent,
       })
-      .select(gSchema.or(newVersion, setsMetadata, claimsOwner, setsTools))
+      .select(g.or(newVersion, setsMetadata, claimsOwner, setsTools))
       .project({
-        claimsOwner: gSchema.cond(claimsOwner, yes, no),
+        claimsOwner: g.cond(claimsOwner, yes, no),
         createdAt: c.createdAt,
         floor: f.floor,
         followed: c.revision,
-        hasMetadata: gSchema.cond(setsMetadata, yes, c.hasMetadata),
-        hasOwner: gSchema.cond(claimsOwner, yes, c.hasOwner),
-        hasTools: gSchema.cond(setsTools, yes, c.hasTools),
-        metadataSeq: gSchema.cond(setsMetadata, next, c.metadataSeq),
-        newVersion: gSchema.cond(newVersion, yes, no),
+        hasMetadata: g.cond(setsMetadata, yes, c.hasMetadata),
+        hasOwner: g.cond(claimsOwner, yes, c.hasOwner),
+        hasTools: g.cond(setsTools, yes, c.hasTools),
+        metadataSeq: g.cond(setsMetadata, next, c.metadataSeq),
+        newVersion: g.cond(newVersion, yes, no),
         number,
-        ownerSeq: gSchema.cond(claimsOwner, next, c.ownerSeq),
+        ownerSeq: g.cond(claimsOwner, next, c.ownerSeq),
         revision: revisionAfter(c.revision, f.floor),
         seq: next,
-        setsMetadata: gSchema.cond(setsMetadata, yes, no),
-        setsTools: gSchema.cond(setsTools, yes, no),
-        toolsSeq: gSchema.cond(setsTools, next, c.toolsSeq),
-        updatedAt: gSchema.greatest(stampedNow, c.updatedAt, c.createdAt),
-        version: gSchema.cond(newVersion, number, c.version),
+        setsMetadata: g.cond(setsMetadata, yes, no),
+        setsTools: g.cond(setsTools, yes, no),
+        toolsSeq: g.cond(setsTools, next, c.toolsSeq),
+        updatedAt: g.greatest(stampedNow, c.updatedAt, c.createdAt),
+        version: g.cond(newVersion, number, c.version),
       });
   });
 
@@ -518,7 +518,7 @@ export const putAdvanced = gSchema
  * but the version's key.
  */
 const versionRows = {
-  choiceRenames: gSchema.relationParam({
+  choiceRenames: g.relationParam({
     forward: ChoiceRename.heading.forward,
     fresh: ChoiceRename.heading.fresh,
     old: ChoiceRename.heading.old,
@@ -528,23 +528,23 @@ const versionRows = {
     set: ChoiceRename.heading.set,
     shape: ChoiceRename.heading.shape,
   }),
-  gapRenames: gSchema.relationParam({
+  gapRenames: g.relationParam({
     copy: GapRename.heading.copy,
     gap: GapRename.heading.gap,
     place: GapRename.heading.place,
     response: GapRename.heading.response,
   }),
-  metadataFacets: gSchema.relationParam({
+  metadataFacets: g.relationParam({
     facet: MetadataFacetKind.one,
     value: MetadataFacet.heading.value,
   }),
-  metadataStrings: gSchema.relationParam({
-    depth: gSchema.natural,
+  metadataStrings: g.relationParam({
+    depth: g.natural,
     path: MetadataString.heading.path,
-    place: gSchema.natural,
+    place: g.natural,
     value: MetadataString.heading.value,
   }),
-  responseRenames: gSchema.relationParam({
+  responseRenames: g.relationParam({
     copy: ResponseRename.heading.copy,
     fresh: ResponseRename.heading.fresh,
     old: ResponseRename.heading.old,
@@ -552,29 +552,29 @@ const versionRows = {
     renameKind: ResponseRename.heading.renameKind,
     renamedResponses: ResponseRename.heading.renamedResponses,
   }),
-  responseShapes: gSchema.relationParam({
+  responseShapes: g.relationParam({
     response: ResponseShape.heading.response,
     shape: ResponseShape.heading.shape,
   }),
-  responseShifts: gSchema.relationParam({
+  responseShifts: g.relationParam({
     offset: ResponseValueShift.heading.offset,
     response: ResponseValueShift.heading.response,
   }),
-  versionInteractions: gSchema.relationParam({
+  versionInteractions: g.relationParam({
     kind: VersionInteraction.heading.kind,
     type: VersionInteraction.heading.type,
   }),
-  versionItemCount: gSchema.relationParam({ items: gSchema.natural }),
-  versionItemType: gSchema.relationParam({ itemType: VersionItemType.heading.itemType }),
-  versionJson: gSchema.relationParam({ bodyDigest: gSchema.sha256, contentDigest: gSchema.sha256 }),
-  versionPrompt: gSchema.relationParam({ promptFolded: VersionPrompt.heading.promptFolded }),
-  versionRawXml: gSchema.relationParam({ rawXmlDigest: gSchema.sha256 }),
-  versionRepairs: gSchema.relationParam({
+  versionItemCount: g.relationParam({ items: g.natural }),
+  versionItemType: g.relationParam({ itemType: VersionItemType.heading.itemType }),
+  versionJson: g.relationParam({ bodyDigest: g.sha256, contentDigest: g.sha256 }),
+  versionPrompt: g.relationParam({ promptFolded: VersionPrompt.heading.promptFolded }),
+  versionRawXml: g.relationParam({ rawXmlDigest: g.sha256 }),
+  versionRepairs: g.relationParam({
     place: VersionRepair.heading.place,
     repair: VersionRepair.heading.repair,
     repairs: VersionRepair.heading.repairs,
   }),
-  versionTestModes: gSchema.relationParam({
+  versionTestModes: g.relationParam({
     mode: TestModeKind.one,
     value: VersionTestMode.heading.value,
   }),
@@ -590,13 +590,13 @@ const versionRows = {
  * @returns The facts, unbound.
  */
 const putFactsOf = (reply: ReplyBody) =>
-  gSchema
+  g
     .transition(qti)
     .params({
       ...versionRows,
       ...decisionParams,
       digest: putVersion.digest,
-      expected: gSchema.relationParam({ revision: gSchema.natural }),
+      expected: g.relationParam({ revision: g.natural }),
       extractor: putVersion.extractor,
       name: putVersion.name,
       package: putVersion.package,
@@ -698,7 +698,7 @@ const putFactsOf = (reply: ReplyBody) =>
             source: ChangeSource.value.store,
             standing: Standing.value.live,
             toolsSeq: a.toolsSeq,
-            updatedAt: gSchema.cast(DocumentTime, a.updatedAt),
+            updatedAt: g.cast(DocumentTime, a.updatedAt),
             version: a.version,
           });
         }),
@@ -729,7 +729,7 @@ const putFactsOf = (reply: ReplyBody) =>
             identifier: p.identifier,
             kind: p.kind,
             number: a.number,
-            sent: gSchema.sha256Of(gSchema.fromBase64(p.sentKey)),
+            sent: g.sha256Of(g.fromBase64(p.sentKey)),
           });
         }),
         u.insert(VersionDocument, (r) => {
@@ -1071,7 +1071,7 @@ const putFactsOf = (reply: ReplyBody) =>
  * The texts a PUT publishes beside pantry's package (each stored by its digest), its media files,
  * the key each external reference names, and every outside media address's verdict.
  */
-const putPublishFacts = gSchema.parallel(putTextFacts, mediaFileFacts, referenceFacts, mediaVerdictFacts);
+const putPublishFacts = g.parallel(putTextFacts, mediaFileFacts, referenceFacts, mediaVerdictFacts);
 
 /**
  * An unconditional PUT's facts: a conditional one's at the revision of the key's live change
@@ -1092,11 +1092,11 @@ const conditionally = (reply: ReplyBody) => putFactsOf(reply);
  * once are taken one after the other by its unit lock; two of the same new content publish one
  * package, named by its content's digest, the second's facts the first's exact repeat.
  */
-export const putItemPublished = gSchema.updateProgram(
+export const putItemPublished = g.updateProgram(
   "putItemPublished",
   qti,
-  gSchema.call,
-  gSchema.parallel(insertItem, unconditionally(itemReplyRow), putPublishFacts, rubricFacts),
+  g.call,
+  g.parallel(insertItem, unconditionally(itemReplyRow), putPublishFacts, rubricFacts),
   [],
   [],
   () => [],
@@ -1107,11 +1107,11 @@ export const putItemPublished = gSchema.updateProgram(
  * {@link putItemPublished}, and refused under "No PUT at another revision" (412) where the document
  * is at none of them.
  */
-export const putIfMatchItemPublished = gSchema.updateProgram(
+export const putIfMatchItemPublished = g.updateProgram(
   "putIfMatchItemPublished",
   qti,
-  gSchema.call,
-  gSchema.parallel(insertItem, conditionally(itemReplyRow), putPublishFacts, rubricFacts),
+  g.call,
+  g.parallel(insertItem, conditionally(itemReplyRow), putPublishFacts, rubricFacts),
   [],
   [],
   () => [],
@@ -1120,11 +1120,11 @@ export const putIfMatchItemPublished = gSchema.updateProgram(
 /**
  * An unconditional PUT of a stimulus, as {@link putItemPublished}.
  */
-export const putStimulusPublished = gSchema.updateProgram(
+export const putStimulusPublished = g.updateProgram(
   "putStimulusPublished",
   qti,
-  gSchema.call,
-  gSchema.parallel(insertStimulus, unconditionally(stimulusReplyRow), putPublishFacts),
+  g.call,
+  g.parallel(insertStimulus, unconditionally(stimulusReplyRow), putPublishFacts),
   [],
   [],
   () => [],
@@ -1133,11 +1133,11 @@ export const putStimulusPublished = gSchema.updateProgram(
 /**
  * A conditional PUT of a stimulus, as {@link putIfMatchItemPublished}.
  */
-export const putIfMatchStimulusPublished = gSchema.updateProgram(
+export const putIfMatchStimulusPublished = g.updateProgram(
   "putIfMatchStimulusPublished",
   qti,
-  gSchema.call,
-  gSchema.parallel(insertStimulus, conditionally(stimulusReplyRow), putPublishFacts),
+  g.call,
+  g.parallel(insertStimulus, conditionally(stimulusReplyRow), putPublishFacts),
   [],
   [],
   () => [],
@@ -1146,11 +1146,11 @@ export const putIfMatchStimulusPublished = gSchema.updateProgram(
 /**
  * An unconditional PUT of a test, as {@link putItemPublished}.
  */
-export const putTestPublished = gSchema.updateProgram(
+export const putTestPublished = g.updateProgram(
   "putTestPublished",
   qti,
-  gSchema.call,
-  gSchema.parallel(insertTest, unconditionally(testReplyRow), putPublishFacts, structureFacts),
+  g.call,
+  g.parallel(insertTest, unconditionally(testReplyRow), putPublishFacts, structureFacts),
   [],
   [],
   () => [],
@@ -1159,11 +1159,11 @@ export const putTestPublished = gSchema.updateProgram(
 /**
  * A conditional PUT of a test, as {@link putIfMatchItemPublished}.
  */
-export const putIfMatchTestPublished = gSchema.updateProgram(
+export const putIfMatchTestPublished = g.updateProgram(
   "putIfMatchTestPublished",
   qti,
-  gSchema.call,
-  gSchema.parallel(insertTest, conditionally(testReplyRow), putPublishFacts, structureFacts),
+  g.call,
+  g.parallel(insertTest, conditionally(testReplyRow), putPublishFacts, structureFacts),
   [],
   [],
   () => [],

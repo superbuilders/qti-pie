@@ -9,7 +9,7 @@
  *
  * @module
  */
-import type * as gSchema from "@bjornpagen/grizzle/schema";
+import type * as g from "@bjornpagen/grizzle/schema"
 import type { SittingKey } from "#ledger/keys.schema.ts";
 
 /** The heading a query's bound source has: its projection's. */
@@ -33,7 +33,7 @@ type IsSittingHead<H> =
  * A served query whose head is exactly the sitting heading; any other is refused at the call by the property it is
  * missing, which names the rule.
  */
-export type SittingsQuery<Q extends gSchema.AnyQueryProgram> = Q &
+export type SittingsQuery<Q extends g.AnyQueryProgram> = Q &
   (IsSittingHead<HeadOf<Q>> extends true
     ? unknown
     : { readonly "a sittings query's head is exactly { stage: SittingKey }, no learner column": never });
@@ -42,7 +42,7 @@ export type SittingsQuery<Q extends gSchema.AnyQueryProgram> = Q &
 type IsPartHead<H> =
   Same<keyof H, "stage" | "part"> extends true
     ? H extends {
-        readonly part: { readonly ty: (typeof gSchema.natural)["ty"] };
+        readonly part: { readonly ty: (typeof g.natural)["ty"] };
         readonly stage: { readonly ty: (typeof SittingKey)["ty"] };
       }
       ? true
@@ -54,7 +54,7 @@ type IsPartHead<H> =
  * part by its key and the part's place (`TestPart.start`), the parts a read of a close reads the ends of. Any other
  * head is refused at the call by the property it is missing, which names the rule.
  */
-export type PartsQuery<Q extends gSchema.AnyQueryProgram> = Q &
+export type PartsQuery<Q extends g.AnyQueryProgram> = Q &
   (IsPartHead<HeadOf<Q>> extends true
     ? unknown
     : { readonly "a parts query's head is exactly { stage: SittingKey, part: natural }, no learner column": never });
@@ -65,8 +65,8 @@ export type PartsQuery<Q extends gSchema.AnyQueryProgram> = Q &
  * layer, or its top), which reaches delivery's relations, the learner's binding and the sittings query alike. A grizzle
  * query names no layer of its own, so the source states it.
  */
-export interface SittingsSource<N extends string, S extends gSchema.AnyQueryProgram> {
-  readonly layer: gSchema.Layer<N>;
+export interface SittingsSource<N extends string, S extends g.AnyQueryProgram> {
+  readonly layer: g.Layer<N>;
   readonly sittings: SittingsQuery<S>;
 }
 
@@ -74,7 +74,7 @@ export interface SittingsSource<N extends string, S extends gSchema.AnyQueryProg
  * A {@link SittingsSource} with the parts a read of a close reads ({@link PartsQuery}). The two queries' parameters
  * are the read's, the sittings query's first, so a name both declare is a tsc error here, never two parameters merged.
  */
-export interface SittingPartsSource<N extends string, S extends gSchema.AnyQueryProgram, P extends gSchema.AnyQueryProgram>
+export interface SittingPartsSource<N extends string, S extends g.AnyQueryProgram, P extends g.AnyQueryProgram>
   extends SittingsSource<N, S> {
   readonly parts: PartsQuery<P> &
     ([ParamNames<S> & ParamNames<P>] extends [never]
@@ -86,7 +86,7 @@ export interface SittingPartsSource<N extends string, S extends gSchema.AnyQuery
  * The rows of a query bound at a read's parameters, as a rule's atom reads them: a source of the query's head that
  * reads no variable of the rule, as a relation parameter's rows are.
  */
-export type RowsOf<Q> = Omit<gSchema.RelationParam<HeadOf<Q> extends gSchema.Heading ? HeadOf<Q> : never>, "param">;
+export type RowsOf<Q> = Omit<g.RelationParam<HeadOf<Q> extends g.Heading ? HeadOf<Q> : never>, "param">;
 
 /**
  * A served query's rows at a read's parameters: the query bound with each of its parameters to the read's parameter
@@ -96,7 +96,7 @@ export type RowsOf<Q> = Omit<gSchema.RelationParam<HeadOf<Q> extends gSchema.Hea
  * @param params - The reading rule's parameters, by name.
  * @returns The rows, for the rule's atoms.
  */
-export const rowsAt = <Q extends { readonly params: gSchema.ParamSpecs; readonly bind: (...args: never) => object }>(
+export const rowsAt = <Q extends { readonly params: g.ParamSpecs; readonly bind: (...args: never) => object }>(
   query: Q,
   params: Readonly<Record<string, unknown>>,
 ): RowsOf<Q> => {
@@ -106,13 +106,13 @@ export const rowsAt = <Q extends { readonly params: gSchema.ParamSpecs; readonly
 };
 
 /** The rows of the sittings a read is over, as its rules read them: a sitting by its key, of the session's learner. */
-export type SittingRows = Omit<gSchema.RelationParam<{ readonly stage: gSchema.FieldType<(typeof SittingKey)["ty"]> }>, "param">;
+export type SittingRows = Omit<g.RelationParam<{ readonly stage: g.FieldType<(typeof SittingKey)["ty"]> }>, "param">;
 
 /** The rows of the parts a read of a close is over: a sitting's part by its key and the part's place. */
 export type PartRows = Omit<
-  gSchema.RelationParam<{
-    readonly part: gSchema.FieldType<(typeof gSchema.natural)["ty"]>;
-    readonly stage: gSchema.FieldType<(typeof SittingKey)["ty"]>;
+  g.RelationParam<{
+    readonly part: g.FieldType<(typeof g.natural)["ty"]>;
+    readonly stage: g.FieldType<(typeof SittingKey)["ty"]>;
   }>,
   "param"
 >;
@@ -125,7 +125,7 @@ export type PartRows = Omit<
  * @param params - The reading rule's parameters, by name.
  * @returns The rows.
  */
-export const sittingRowsAt = <S extends gSchema.AnyQueryProgram>(
+export const sittingRowsAt = <S extends g.AnyQueryProgram>(
   sittings: SittingsQuery<S>,
   params: Readonly<Record<string, unknown>>,
 ): SittingRows => rowsAt(sittings as unknown as BindableQuery, params) as unknown as SittingRows;
@@ -138,10 +138,10 @@ export const sittingRowsAt = <S extends gSchema.AnyQueryProgram>(
  * @param params - The reading rule's parameters, by name.
  * @returns The rows.
  */
-export const partRowsAt = <P extends gSchema.AnyQueryProgram>(
+export const partRowsAt = <P extends g.AnyQueryProgram>(
   parts: PartsQuery<P>,
   params: Readonly<Record<string, unknown>>,
 ): PartRows => rowsAt(parts as unknown as BindableQuery, params) as unknown as PartRows;
 
 /** A served query as {@link rowsAt} binds it. */
-type BindableQuery = { readonly params: gSchema.ParamSpecs; readonly bind: (...args: never) => object };
+type BindableQuery = { readonly params: g.ParamSpecs; readonly bind: (...args: never) => object };

@@ -1,4 +1,4 @@
-import * as g from "@bjornpagen/grizzle";
+import * as gConfig from "@bjornpagen/grizzle"
 import { databaseCommand } from "@qti-pie/qti/db/lifecycle.ts";
 import { leaseNameBytes, grizzleConnection } from "@qti-pie/qti/db/connection.ts";
 import { checksSuffix } from "#checks/database.ts";
@@ -11,7 +11,7 @@ import { checksSuffix } from "#checks/database.ts";
  * `grizzleConnection`). pantry's `scripts/db.sh` installs it, with `QTI_PIE_GRIZZLE_CONFIG`
  * naming this file.
  */
-const config = g.defineConfig({
+const config = gConfig.defineConfig({
   connection: grizzleConnection,
   installations: { checks: () => import("#checks/installations.ts") },
   migrations: "migrations",

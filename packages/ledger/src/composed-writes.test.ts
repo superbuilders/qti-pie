@@ -26,7 +26,7 @@
  *
  * @module
  */
-import * as gSchema from "@bjornpagen/grizzle/schema";
+import * as g from "@bjornpagen/grizzle/schema"
 import { assert, describe, it } from "@effect/vitest";
 import { levelOver, rootLevel } from "@qti-pie/qti/level.schema.ts";
 import { qtiOf } from "@qti-pie/qti/qti/schema.schema.ts";
@@ -58,19 +58,19 @@ const grader = {
 /**
  * The probe application's learner type, metis's TimebackUser exactly.
  */
-const ProbeLearner = gSchema.refinement("ProbeLearner", gSchema.str.matchingWithin(gSchema.regex("^[\\x20-\\x7E]{1,255}$"), 255));
+const ProbeLearner = g.refinement("ProbeLearner", g.str.matchingWithin(g.regex("^[\\x20-\\x7E]{1,255}$"), 255));
 /**
  * A Clerk user's id, the stand-in's.
  */
-const ClerkUser = gSchema.str.matchingWithin(gSchema.regexDotAll("^.+$"), 255);
+const ClerkUser = g.str.matchingWithin(g.regexDotAll("^.+$"), 255);
 /**
  * The stand-in session: the verified Clerk user.
  */
-const Session = gSchema.claims("Session", { sub: ClerkUser }, gSchema.fromToken);
+const Session = g.claims("Session", { sub: ClerkUser }, g.fromToken);
 /**
  * The stand-in account: a Clerk user beside the learner they sign in as.
  */
-const ClerkAccount = gSchema.relation(
+const ClerkAccount = g.relation(
   "ClerkAccount",
   { clerk: ClerkUser, person: ProbeLearner },
   (r) => [r.clerk],
@@ -114,7 +114,7 @@ const pin = learnerPinOf<AnyLearnerBinding>(delivery.learner);
 /**
  * The application's own fact of a submission, metis's assignment event in small.
  */
-const Submitted = gSchema.relation(
+const Submitted = g.relation(
   "Submitted",
   { child: ProbeLearner, stage: sittingHeading.stage },
   (r) => [r.child, r.stage],
@@ -131,7 +131,7 @@ const app = {
  * The student's own unended sittings: what metis's claim-pinned `sessionOpenSitting` binds
  * `sittings` to.
  */
-const sessionOpenSitting = gSchema.query("sessionOpenSitting", app.layer).rule((r) => {
+const sessionOpenSitting = g.query("sessionOpenSitting", app.layer).rule((r) => {
   const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
   const { stage } = r.vars({ open: delivery.relations.UnendedSitting }).open;
 
@@ -145,9 +145,9 @@ const sessionOpenSitting = gSchema.query("sessionOpenSitting", app.layer).rule((
  * The application's half of a submission, metis's `submitActing` in small: its fact, no sign, no
  * read-back.
  */
-const submitActing = gSchema
+const submitActing = g
   .transition(app.layer)
-  .params({ acting: gSchema.relationParam(sittingHeading) })
+  .params({ acting: g.relationParam(sittingHeading) })
   .changes((u) => [
     u.insert(Submitted, (r, p) => {
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
@@ -161,29 +161,29 @@ const submitActing = gSchema
  * Each write as the application serves it, by name.
  */
 const served = {
-  show: gSchema.updateProgram(
+  show: g.updateProgram(
     "show",
     app.layer,
-    gSchema.call,
+    g.call,
     showGraded.bind({ sittings: sessionOpenSitting }),
     [],
     [],
     () => [],
   ),
-  start: gSchema.updateProgram(
+  start: g.updateProgram(
     "start",
     app.layer,
-    gSchema.call,
+    g.call,
     programs.enterTest.bind({ sittings: sessionOpenSitting }),
     [],
     [],
     () => [],
   ),
-  submit: gSchema.updateProgram(
+  submit: g.updateProgram(
     "submit",
     app.layer,
-    gSchema.call,
-    gSchema.parallel(
+    g.call,
+    g.parallel(
       endGraded.bind({ sittings: sessionOpenSitting }),
       submitActing.bind({ acting: sessionOpenSitting }),
     ),

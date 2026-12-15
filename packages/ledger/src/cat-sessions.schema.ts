@@ -73,7 +73,7 @@
  *
  * @module
  */
-import * as gSchema from "@bjornpagen/grizzle/schema";
+import * as g from "@bjornpagen/grizzle/schema"
 import { BaseType, Cardinality } from "@qti-pie/qti/qti/rosters.schema.ts"
 import { QtiIdentifier } from "@qti-pie/qti/qti/limits.schema.ts"
 import type { catRegistrationsOf } from "#ledger/cat/registrations.schema.ts"
@@ -100,7 +100,7 @@ import type { sittingTablesOf } from "#ledger/sittings.schema.ts"
  * The views an outcome variable may be shown in (IM §7.3.x `ViewEnum`, QTI's `View`, its terms as
  * QTI spells them): `CatOutcomeView`'s.
  */
-export const CatView = gSchema.enumeration("CatView", [
+export const CatView = g.enumeration("CatView", [
   "author",
   "candidate",
   "proctor",
@@ -112,7 +112,7 @@ export const CatView = gSchema.enumeration("CatView", [
 /**
  * The arms of {@link OutcomeBaseType}.
  */
-export const OutcomeBaseTypeKind = gSchema.unorderedEnumeration("OutcomeBaseTypeKind", [
+export const OutcomeBaseTypeKind = g.unorderedEnumeration("OutcomeBaseTypeKind", [
   "unstated",
   "stated",
 ]);
@@ -122,15 +122,15 @@ export const OutcomeBaseTypeKind = gSchema.unorderedEnumeration("OutcomeBaseType
  * engine gave it (`CatOutcomeBaseType`), or `unstated` where the engine's outcome declaration
  * states no `base-type` (the attribute is optional, QTI 3.0.1 outcome declaration).
  */
-export const OutcomeBaseType = gSchema.sum("OutcomeBaseType", OutcomeBaseTypeKind, {
+export const OutcomeBaseType = g.sum("OutcomeBaseType", OutcomeBaseTypeKind, {
   stated: { baseType: BaseType.one },
   unstated: {},
-}, { stated: gSchema.noCheck, unstated: gSchema.noCheck });
+}, { stated: g.noCheck, unstated: g.noCheck });
 
 /**
  * The arms of {@link OutcomeInterpretation}.
  */
-export const OutcomeInterpretationKind = gSchema.unorderedEnumeration("OutcomeInterpretationKind", [
+export const OutcomeInterpretationKind = g.unorderedEnumeration("OutcomeInterpretationKind", [
   "unstated",
   "stated",
 ]);
@@ -140,15 +140,15 @@ export const OutcomeInterpretationKind = gSchema.unorderedEnumeration("OutcomeIn
  * engine gave it (`CatOutcomeInterpretation`), or `unstated` where the engine's outcome declaration
  * states no `interpretation` (the attribute is optional, QTI 3.0.1 outcome declaration).
  */
-export const OutcomeInterpretation = gSchema.sum("OutcomeInterpretation", OutcomeInterpretationKind, {
+export const OutcomeInterpretation = g.sum("OutcomeInterpretation", OutcomeInterpretationKind, {
   stated: { text: anyText },
   unstated: {},
-}, { stated: gSchema.noCheck, unstated: gSchema.noCheck });
+}, { stated: g.noCheck, unstated: g.noCheck });
 
 /**
  * The arms of {@link OutcomeLongInterpretation}.
  */
-export const OutcomeLongInterpretationKind = gSchema.unorderedEnumeration("OutcomeLongInterpretationKind", [
+export const OutcomeLongInterpretationKind = g.unorderedEnumeration("OutcomeLongInterpretationKind", [
   "unstated",
   "stated",
 ]);
@@ -159,19 +159,19 @@ export const OutcomeLongInterpretationKind = gSchema.unorderedEnumeration("Outco
  * declaration states no `long-interpretation` (the attribute is optional, QTI 3.0.1 outcome
  * declaration).
  */
-export const OutcomeLongInterpretation = gSchema.sum(
+export const OutcomeLongInterpretation = g.sum(
   "OutcomeLongInterpretation",
   OutcomeLongInterpretationKind,
   {
     stated: { uri: anyText },
     unstated: {},
-  }, { stated: gSchema.noCheck, unstated: gSchema.noCheck },
+  }, { stated: g.noCheck, unstated: g.noCheck },
 );
 
 /**
  * The arms of {@link OutcomeNormalMaximum}.
  */
-export const OutcomeNormalMaximumKind = gSchema.unorderedEnumeration("OutcomeNormalMaximumKind", [
+export const OutcomeNormalMaximumKind = g.unorderedEnumeration("OutcomeNormalMaximumKind", [
   "unstated",
   "stated",
 ]);
@@ -181,15 +181,15 @@ export const OutcomeNormalMaximumKind = gSchema.unorderedEnumeration("OutcomeNor
  * engine gave it (`CatOutcomeNormalMaximum`), or `unstated` where the engine's outcome declaration
  * states no `normal-maximum` (the attribute is optional, QTI 3.0.1 outcome declaration).
  */
-export const OutcomeNormalMaximum = gSchema.sum("OutcomeNormalMaximum", OutcomeNormalMaximumKind, {
+export const OutcomeNormalMaximum = g.sum("OutcomeNormalMaximum", OutcomeNormalMaximumKind, {
   stated: { value: QtiFloat },
   unstated: {},
-}, { stated: gSchema.noCheck, unstated: gSchema.noCheck });
+}, { stated: g.noCheck, unstated: g.noCheck });
 
 /**
  * The arms of {@link OutcomeNormalMinimum}.
  */
-export const OutcomeNormalMinimumKind = gSchema.unorderedEnumeration("OutcomeNormalMinimumKind", [
+export const OutcomeNormalMinimumKind = g.unorderedEnumeration("OutcomeNormalMinimumKind", [
   "unstated",
   "stated",
 ]);
@@ -199,15 +199,15 @@ export const OutcomeNormalMinimumKind = gSchema.unorderedEnumeration("OutcomeNor
  * engine gave it (`CatOutcomeNormalMinimum`), or `unstated` where the engine's outcome declaration
  * states no `normal-minimum` (the attribute is optional, QTI 3.0.1 outcome declaration).
  */
-export const OutcomeNormalMinimum = gSchema.sum("OutcomeNormalMinimum", OutcomeNormalMinimumKind, {
+export const OutcomeNormalMinimum = g.sum("OutcomeNormalMinimum", OutcomeNormalMinimumKind, {
   stated: { value: QtiFloat },
   unstated: {},
-}, { stated: gSchema.noCheck, unstated: gSchema.noCheck });
+}, { stated: g.noCheck, unstated: g.noCheck });
 
 /**
  * The arms of {@link OutcomeMasteryValue}.
  */
-export const OutcomeMasteryValueKind = gSchema.unorderedEnumeration("OutcomeMasteryValueKind", [
+export const OutcomeMasteryValueKind = g.unorderedEnumeration("OutcomeMasteryValueKind", [
   "unstated",
   "stated",
 ]);
@@ -217,10 +217,10 @@ export const OutcomeMasteryValueKind = gSchema.unorderedEnumeration("OutcomeMast
  * engine gave it (`CatOutcomeMasteryValue`), or `unstated` where the engine's outcome declaration
  * states no `mastery-value` (the attribute is optional, QTI 3.0.1 outcome declaration).
  */
-export const OutcomeMasteryValue = gSchema.sum("OutcomeMasteryValue", OutcomeMasteryValueKind, {
+export const OutcomeMasteryValue = g.sum("OutcomeMasteryValue", OutcomeMasteryValueKind, {
   stated: { value: QtiFloat },
   unstated: {},
-}, { stated: gSchema.noCheck, unstated: gSchema.noCheck });
+}, { stated: g.noCheck, unstated: g.noCheck });
 
 /**
  * The candidate session relations and the laws their own rows state.
@@ -244,57 +244,57 @@ export const catSessionsOf = <const Root extends string>(
   qti: RegistryLevel<Root>,
   registrations: ReturnType<typeof catRegistrationsOf<Root>>,
   sittings: ReturnType<typeof sittingTablesOf>["tables"],
-  unit: gSchema.LockGroup,
+  unit: g.LockGroup,
   learner: LearnerType,
 ) => {
   const { Document, Package } = qti.relations;
   const { CatSection, CatSectionRequest } = registrations.tables;
   const { TestMoment } = sittings;
 
-  const session = { child: learner, section: gSchema.natural, stage: SittingKey } as const;
-  const staged = { ...session, s: gSchema.natural } as const;
-  const reported = { ...staged, o: gSchema.natural } as const;
-  const valued = { ...reported, v: gSchema.natural } as const;
-  const incident = { ...session, i: gSchema.natural } as const;
+  const session = { child: learner, section: g.natural, stage: SittingKey } as const;
+  const staged = { ...session, s: g.natural } as const;
+  const reported = { ...staged, o: g.natural } as const;
+  const valued = { ...reported, v: g.natural } as const;
+  const incident = { ...session, i: g.natural } as const;
   const engine = CatSection.heading.engine;
   const LuidText = CatSection.heading.identifier;
 
   /** A term of {@link QtiValue}, the sum a cell's `value` holds. */
-  type QtiValueTerm = gSchema.Expr<typeof QtiValue extends gSchema.FieldType<infer T> ? T : never, never>;
+  type QtiValueTerm = g.Expr<typeof QtiValue extends g.FieldType<infer T> ? T : never, never>;
 
   /**
    * A cell's base type, generated by PostgreSQL from its value's tag (`g.sumTag`), as the ledger's
    * own value relations carry it (`#ledger.ts`).
    */
   const tagged = (row: { readonly value: QtiValueTerm }) => ({
-    baseType: gSchema.computed(BaseType.one, gSchema.sumTag(row.value)),
+    baseType: g.computed(BaseType.one, g.sumTag(row.value)),
   });
 
   const CatSessionRequest = named(
     "One candidate session a section",
-    gSchema.relationUnder(
+    g.relationUnder(
       unit,
       "CatSessionRequest",
-      { ...session, at: gSchema.transactionTime, n: CatSectionRequest.heading.n },
+      { ...session, at: g.transactionTime, n: CatSectionRequest.heading.n },
       (r) => [r.child, r.stage, r.section],
     ),
   );
   const CatSessionPnp = named(
     "One candidate data digest",
-    gSchema.relationUnder(unit, "CatSessionPnp", { ...session, digest: gSchema.sha256 }, (r) => [r.child, r.stage, r.section]),
+    g.relationUnder(unit, "CatSessionPnp", { ...session, digest: g.sha256 }, (r) => [r.child, r.stage, r.section]),
   );
   const CatPriorData = named(
     "Prior data in turn",
-    gSchema.relationUnder(
+    g.relationUnder(
       unit,
       "CatPriorData",
-      { ...session, k: gSchema.natural, key: anyText, value: anyText },
+      { ...session, k: g.natural, key: anyText, value: anyText },
       (r) => [r.child, r.stage, r.section, r.k],
     ),
   );
   const CatSession = named(
     "One candidate session a section",
-    gSchema.relationUnder(
+    g.relationUnder(
       unit,
       "CatSession",
       { ...session, engine, identifier: LuidText },
@@ -303,29 +303,29 @@ export const catSessionsOf = <const Root extends string>(
   );
   const CatStage = named(
     "One stage a place",
-    gSchema.relationUnder(unit, "CatStage", staged, (r) => [r.child, r.stage, r.section, r.s]),
+    g.relationUnder(unit, "CatStage", staged, (r) => [r.child, r.stage, r.section, r.s]),
   );
   const CatStageItem = named(
     "Stage holds items",
-    gSchema.relationUnder(
+    g.relationUnder(
       unit,
       "CatStageItem",
-      { ...staged, i: gSchema.natural, item: QtiIdentifier },
+      { ...staged, i: g.natural, item: QtiIdentifier },
       (r) => [r.child, r.stage, r.section, r.s, r.i],
     ),
   );
   const CatStageLength = named(
     "One stage a place",
-    gSchema.relationUnder(
+    g.relationUnder(
       unit,
       "CatStageLength",
-      { ...staged, length: gSchema.natural },
+      { ...staged, length: g.natural },
       (r) => [r.child, r.stage, r.section, r.s],
     ),
   );
   const CatSessionState = named(
     "One stage a place",
-    gSchema.relationUnder(
+    g.relationUnder(
       unit,
       "CatSessionState",
       { ...staged, state: anyText },
@@ -334,20 +334,20 @@ export const catSessionsOf = <const Root extends string>(
   );
   const CatSubmission = named(
     "Submissions in turn",
-    gSchema.relationUnder(
+    g.relationUnder(
       unit,
       "CatSubmission",
-      { ...staged, at: gSchema.transactionTime, takenAt: gSchema.natural },
+      { ...staged, at: g.transactionTime, takenAt: g.natural },
       (r) => [r.child, r.stage, r.section, r.s],
     ),
   );
   const CatSubmissionClosing = named(
     "Submissions in turn",
-    gSchema.relationUnder(unit, "CatSubmissionClosing", staged, (r) => [r.child, r.stage, r.section, r.s]),
+    g.relationUnder(unit, "CatSubmissionClosing", staged, (r) => [r.child, r.stage, r.section, r.s]),
   );
   const CatSubmissionAnswer = named(
     "Submissions in turn",
-    gSchema.relationUnder(unit, "CatSubmissionAnswer", staged, (r) => [r.child, r.stage, r.section, r.s]),
+    g.relationUnder(unit, "CatSubmissionAnswer", staged, (r) => [r.child, r.stage, r.section, r.s]),
   );
   /**
    * Each reported item's processed attempt: `at` is that attempt's own instant, a stored reference
@@ -357,16 +357,16 @@ export const catSessionsOf = <const Root extends string>(
    */
   const CatSubmissionAttempt = named(
     "Reported once",
-    gSchema.relationUnder(
+    g.relationUnder(
       unit,
       "CatSubmissionAttempt",
       {
-        at: gSchema.timestamp,
+        at: g.timestamp,
         child: learner,
         package: Package.heading.package,
         path: Document.heading.path,
-        s: gSchema.natural,
-        section: gSchema.natural,
+        s: g.natural,
+        section: g.natural,
         stage: SittingKey,
       },
       (r) => [r.child, r.stage, r.package, r.path],
@@ -374,7 +374,7 @@ export const catSessionsOf = <const Root extends string>(
   );
   const CatOutcome = named(
     "Outcome of an answer",
-    gSchema.relationUnder(
+    g.relationUnder(
       unit,
       "CatOutcome",
       { ...reported, cardinality: Cardinality.one, identifier: QtiIdentifier },
@@ -383,7 +383,7 @@ export const catSessionsOf = <const Root extends string>(
   );
   const CatOutcomeItem = named(
     "Outcome of an answer",
-    gSchema.relationUnder(
+    g.relationUnder(
       unit,
       "CatOutcomeItem",
       { ...reported, package: Package.heading.package, path: Document.heading.path },
@@ -392,7 +392,7 @@ export const catSessionsOf = <const Root extends string>(
   );
   const CatOutcomeBaseType = named(
     "Outcome of an answer",
-    gSchema.relationUnder(
+    g.relationUnder(
       unit,
       "CatOutcomeBaseType",
       { ...reported, baseType: BaseType.one },
@@ -401,7 +401,7 @@ export const catSessionsOf = <const Root extends string>(
   );
   const CatOutcomeView = named(
     "Outcome of an answer",
-    gSchema.relationUnder(
+    g.relationUnder(
       unit,
       "CatOutcomeView",
       { ...reported, view: CatView.one },
@@ -410,7 +410,7 @@ export const catSessionsOf = <const Root extends string>(
   );
   const CatOutcomeInterpretation = named(
     "Outcome of an answer",
-    gSchema.relationUnder(
+    g.relationUnder(
       unit,
       "CatOutcomeInterpretation",
       { ...reported, text: anyText },
@@ -419,7 +419,7 @@ export const catSessionsOf = <const Root extends string>(
   );
   const CatOutcomeLongInterpretation = named(
     "Outcome of an answer",
-    gSchema.relationUnder(
+    g.relationUnder(
       unit,
       "CatOutcomeLongInterpretation",
       { ...reported, uri: anyText },
@@ -428,7 +428,7 @@ export const catSessionsOf = <const Root extends string>(
   );
   const CatOutcomeNormalMaximum = named(
     "Outcome of an answer",
-    gSchema.relationUnder(
+    g.relationUnder(
       unit,
       "CatOutcomeNormalMaximum",
       { ...reported, value: QtiFloat },
@@ -437,7 +437,7 @@ export const catSessionsOf = <const Root extends string>(
   );
   const CatOutcomeNormalMinimum = named(
     "Outcome of an answer",
-    gSchema.relationUnder(
+    g.relationUnder(
       unit,
       "CatOutcomeNormalMinimum",
       { ...reported, value: QtiFloat },
@@ -446,7 +446,7 @@ export const catSessionsOf = <const Root extends string>(
   );
   const CatOutcomeMasteryValue = named(
     "Outcome of an answer",
-    gSchema.relationUnder(
+    g.relationUnder(
       unit,
       "CatOutcomeMasteryValue",
       { ...reported, value: QtiFloat },
@@ -455,16 +455,16 @@ export const catSessionsOf = <const Root extends string>(
   );
   const CatOutcomeValue = named(
     "Values of an outcome",
-    gSchema.relationUnder(
+    g.relationUnder(
       unit,
       "CatOutcomeValue",
-      gSchema.withComputed({ ...valued, value: QtiValue }, tagged),
+      g.withComputed({ ...valued, value: QtiValue }, tagged),
       (r) => [r.child, r.stage, r.section, r.s, r.o, r.v],
     ),
   );
   const CatOutcomeValueField = named(
     "Values of an outcome",
-    gSchema.relationUnder(
+    g.relationUnder(
       unit,
       "CatOutcomeValueField",
       { ...valued, field: QtiIdentifier },
@@ -473,16 +473,16 @@ export const catSessionsOf = <const Root extends string>(
   );
   const CatEngineContext = named(
     "Outcome of an answer",
-    gSchema.relationUnder(
+    g.relationUnder(
       unit,
       "CatEngineContext",
-      { ...staged, identifier: anyText, j: gSchema.natural, sourceId: anyText },
+      { ...staged, identifier: anyText, j: g.natural, sourceId: anyText },
       (r) => [r.child, r.stage, r.section, r.s, r.j],
     ),
   );
   const CatOutcomeFeeds = named(
     "Feeds its scope",
-    gSchema.relationUnder(
+    g.relationUnder(
       unit,
       "CatOutcomeFeeds",
       { ...reported, target: QtiIdentifier },
@@ -491,7 +491,7 @@ export const catSessionsOf = <const Root extends string>(
   );
   const CatOutcomeIgnored = named(
     "Feeds its scope",
-    gSchema.relationUnder(
+    g.relationUnder(
       unit,
       "CatOutcomeIgnored",
       { ...reported, cause: CatOutcomeIgnoreCause.one },
@@ -500,14 +500,14 @@ export const catSessionsOf = <const Root extends string>(
   );
   const CatTestOutcomeLatest = named(
     "One latest engine value",
-    gSchema.mutable(
+    g.mutable(
       unit,
       "CatTestOutcomeLatest",
       {
         child: learner,
-        o: gSchema.natural,
-        s: gSchema.natural,
-        section: gSchema.natural,
+        o: g.natural,
+        s: g.natural,
+        section: g.natural,
         stage: SittingKey,
         target: QtiIdentifier,
       },
@@ -516,16 +516,16 @@ export const catSessionsOf = <const Root extends string>(
   );
   const CatItemOutcomeLatest = named(
     "One latest engine value",
-    gSchema.mutable(
+    g.mutable(
       unit,
       "CatItemOutcomeLatest",
       {
         child: learner,
-        o: gSchema.natural,
+        o: g.natural,
         package: Package.heading.package,
         path: Document.heading.path,
-        s: gSchema.natural,
-        section: gSchema.natural,
+        s: g.natural,
+        section: g.natural,
         stage: SittingKey,
         target: QtiIdentifier,
       },
@@ -534,34 +534,34 @@ export const catSessionsOf = <const Root extends string>(
   );
   const CatSessionEnd = named(
     "Session ended once",
-    gSchema.relationUnder(
+    g.relationUnder(
       unit,
       "CatSessionEnd",
-      { ...session, at: gSchema.transactionTime, by: CatSessionEndBy.one, s: gSchema.natural },
+      { ...session, at: g.transactionTime, by: CatSessionEndBy.one, s: g.natural },
       (r) => [r.child, r.stage, r.section],
     ),
   );
   const CatSessionAbort = named(
     "Abort only what qti-pie ended",
-    gSchema.relationUnder(unit, "CatSessionAbort", session, (r) => [r.child, r.stage, r.section]),
+    g.relationUnder(unit, "CatSessionAbort", session, (r) => [r.child, r.stage, r.section]),
   );
   const CatSessionCall = named(
     "Nothing after a registration's end",
-    gSchema.relationUnder(
+    g.relationUnder(
       unit,
       "CatSessionCall",
-      { ...session, at: gSchema.transactionTime, n: CatSectionRequest.heading.n },
+      { ...session, at: g.transactionTime, n: CatSectionRequest.heading.n },
       (r) => [r.child, r.stage, r.section, r.at],
     ),
   );
   const CatSessionIncident = named(
     "Incident of a session",
-    gSchema.relationUnder(
+    g.relationUnder(
       unit,
       "CatSessionIncident",
       {
         ...incident,
-        at: gSchema.transactionTime,
+        at: g.transactionTime,
         kind: CatIncidentKind.one,
         operation: CatOperation.one,
       },
@@ -570,7 +570,7 @@ export const catSessionsOf = <const Root extends string>(
   );
   const CatSessionIncidentStatus = named(
     "Incident of a session",
-    gSchema.relationUnder(
+    g.relationUnder(
       unit,
       "CatSessionIncidentStatus",
       { ...incident, codeMajor: CodeMajor.one, severity: Severity.one },
@@ -579,16 +579,16 @@ export const catSessionsOf = <const Root extends string>(
   );
   const CatSessionIncidentMinor = named(
     "Incident of a session",
-    gSchema.relationUnder(
+    g.relationUnder(
       unit,
       "CatSessionIncidentMinor",
-      { ...incident, field: anyText, m: gSchema.natural, value: CodeMinor.one },
+      { ...incident, field: anyText, m: g.natural, value: CodeMinor.one },
       (r) => [r.child, r.stage, r.section, r.i, r.m],
     ),
   );
   const CatSessionIncidentDescription = named(
     "Incident of a session",
-    gSchema.relationUnder(
+    g.relationUnder(
       unit,
       "CatSessionIncidentDescription",
       { ...incident, text: anyText },
@@ -597,7 +597,7 @@ export const catSessionsOf = <const Root extends string>(
   );
   const CatSessionIncidentInvalid = named(
     "Incident of a session",
-    gSchema.relationUnder(
+    g.relationUnder(
       unit,
       "CatSessionIncidentInvalid",
       { ...incident, rule: CatInvalidRule.one },
@@ -651,8 +651,8 @@ export const catSessionsOf = <const Root extends string>(
    * @returns The incidents' keys.
    */
   const incidentOf = (kind: CatIncidentKindTerm) =>
-    gSchema.on(
-      gSchema.select(CatSessionIncident, (p) => gSchema.eq(p.kind, CatIncidentKind.value[kind])), (x) => [x.child, x.stage, x.section, x.i]);
+    g.on(
+      g.select(CatSessionIncident, (p) => g.eq(p.kind, CatIncidentKind.value[kind])), (x) => [x.child, x.stage, x.section, x.i]);
 
   /**
    * Each detail of a session's request, stage, outcome or incident is of its owner, the
@@ -671,543 +671,545 @@ export const catSessionsOf = <const Root extends string>(
   const laws = [
     named(
       "Candidate data of its request",
-      gSchema.inclusion(
-        "CatSessionPnp_child_stage_section_in_CatSessionRequest", gSchema.hidden, gSchema.on(CatSessionPnp, (x) => [x.child, x.stage, x.section]),
-        gSchema.on(CatSessionRequest, (x) => [x.child, x.stage, x.section]),
+      g.inclusion(
+        "CatSessionPnp_child_stage_section_in_CatSessionRequest", g.hidden, g.on(CatSessionPnp, (x) => [x.child, x.stage, x.section]),
+        g.on(CatSessionRequest, (x) => [x.child, x.stage, x.section]),
       ),
     ),
     named(
       "Candidate data of its request",
-      gSchema.inclusion(
-        "CatPriorData_child_stage_section_in_CatSessionRequest", gSchema.hidden, gSchema.on(CatPriorData, (x) => [x.child, x.stage, x.section]),
-        gSchema.on(CatSessionRequest, (x) => [x.child, x.stage, x.section]),
+      g.inclusion(
+        "CatPriorData_child_stage_section_in_CatSessionRequest", g.hidden, g.on(CatPriorData, (x) => [x.child, x.stage, x.section]),
+        g.on(CatSessionRequest, (x) => [x.child, x.stage, x.section]),
       ),
     ),
     named(
       "Prior data in turn",
-      gSchema.tupleConstraint("Prior_data_from_one", gSchema.hidden, CatPriorData, (p) => gSchema.ge(p.k, 1n)),
+      g.tupleConstraint("Prior_data_from_one", g.hidden, CatPriorData, (p) => g.ge(p.k, 1n)),
     ),
     named(
       "Prior data in turn",
-      gSchema.inclusion(
-        "CatPriorData_where_child_stage_section_pred_k_in_CatPriorData", gSchema.hidden, gSchema.on(
-          gSchema.select(CatPriorData, (p) => gSchema.gt(p.k, 1n)), (x) => [x.child, x.stage, x.section, gSchema.pred(x.k)]),
-        gSchema.on(CatPriorData, (x) => [x.child, x.stage, x.section, x.k]),
+      g.inclusion(
+        "CatPriorData_where_child_stage_section_pred_k_in_CatPriorData", g.hidden, g.on(
+          g.select(CatPriorData, (p) => g.gt(p.k, 1n)), (x) => [x.child, x.stage, x.section, g.pred(x.k)]),
+        g.on(CatPriorData, (x) => [x.child, x.stage, x.section, x.k]),
       ),
     ),
     named(
       "Session answers its request",
-      gSchema.inclusion(
-        "CatSession_child_stage_section_in_CatSessionRequest", gSchema.hidden, gSchema.on(CatSession, (x) => [x.child, x.stage, x.section]),
-        gSchema.on(CatSessionRequest, (x) => [x.child, x.stage, x.section]),
+      g.inclusion(
+        "CatSession_child_stage_section_in_CatSessionRequest", g.hidden, g.on(CatSession, (x) => [x.child, x.stage, x.section]),
+        g.on(CatSessionRequest, (x) => [x.child, x.stage, x.section]),
       ),
     ),
-    named("Session LUID unique", gSchema.key("CatSession_engine_identifier_key", gSchema.hidden, gSchema.on(CatSession, (x) => [x.engine, x.identifier]))),
+    named("Session LUID unique", g.key("CatSession_engine_identifier_key", g.hidden, g.on(CatSession, (x) => [x.engine, x.identifier]))),
     named(
       "First stage at creation",
-      gSchema.inclusion(
-        "CatStage_where_child_stage_section_in_CatSession", gSchema.hidden, gSchema.on(
-          gSchema.select(CatStage, (p) => gSchema.eq(p.s, 0n)), (x) => [x.child, x.stage, x.section]),
-        gSchema.on(CatSession, (x) => [x.child, x.stage, x.section]),
+      g.inclusion(
+        "CatStage_where_child_stage_section_in_CatSession", g.hidden, g.on(
+          g.select(CatStage, (p) => g.eq(p.s, 0n)), (x) => [x.child, x.stage, x.section]),
+        g.on(CatSession, (x) => [x.child, x.stage, x.section]),
       ),
     ),
     named(
       "First stage at creation",
-      gSchema.inclusion(
-        "CatSession_child_stage_section_in_CatStage_where", gSchema.hidden, gSchema.on(CatSession, (x) => [x.child, x.stage, x.section]),
-        gSchema.on(
-          gSchema.select(CatStage, (p) => gSchema.eq(p.s, 0n)), (x) => [x.child, x.stage, x.section]),
+      g.inclusion(
+        "CatSession_child_stage_section_in_CatStage_where", g.hidden, g.on(CatSession, (x) => [x.child, x.stage, x.section]),
+        g.on(
+          g.select(CatStage, (p) => g.eq(p.s, 0n)), (x) => [x.child, x.stage, x.section]),
       ),
     ),
     named(
       "Stage of an answer",
-      gSchema.inclusion(
-        "CatStage_where_child_stage_section_s_in_CatSubmissionAnswer", gSchema.hidden, gSchema.on(
-          gSchema.select(CatStage, (p) => gSchema.ge(p.s, 1n)), (x) => [x.child, x.stage, x.section, x.s]),
-        gSchema.on(CatSubmissionAnswer, (x) => [x.child, x.stage, x.section, x.s]),
+      g.inclusion(
+        "CatStage_where_child_stage_section_s_in_CatSubmissionAnswer", g.hidden, g.on(
+          g.select(CatStage, (p) => g.ge(p.s, 1n)), (x) => [x.child, x.stage, x.section, x.s]),
+        g.on(CatSubmissionAnswer, (x) => [x.child, x.stage, x.section, x.s]),
       ),
     ),
     named(
       "Stage holds items",
-      gSchema.inclusion(
-        "CatStageItem_child_stage_section_s_in_CatStage", gSchema.hidden, gSchema.on(CatStageItem, (x) => [x.child, x.stage, x.section, x.s]),
-        gSchema.on(CatStage, (x) => [x.child, x.stage, x.section, x.s]),
+      g.inclusion(
+        "CatStageItem_child_stage_section_s_in_CatStage", g.hidden, g.on(CatStageItem, (x) => [x.child, x.stage, x.section, x.s]),
+        g.on(CatStage, (x) => [x.child, x.stage, x.section, x.s]),
       ),
     ),
     named(
       "Stage holds items",
-      gSchema.inclusion(
-        "CatStageLength_child_stage_section_s_in_CatStage", gSchema.hidden, gSchema.on(CatStageLength, (x) => [x.child, x.stage, x.section, x.s]),
-        gSchema.on(CatStage, (x) => [x.child, x.stage, x.section, x.s]),
+      g.inclusion(
+        "CatStageLength_child_stage_section_s_in_CatStage", g.hidden, g.on(CatStageLength, (x) => [x.child, x.stage, x.section, x.s]),
+        g.on(CatStage, (x) => [x.child, x.stage, x.section, x.s]),
       ),
     ),
     named(
       "Stage holds items",
-      gSchema.inclusion(
-        "CatSessionState_child_stage_section_s_in_CatStage", gSchema.hidden, gSchema.on(CatSessionState, (x) => [x.child, x.stage, x.section, x.s]),
-        gSchema.on(CatStage, (x) => [x.child, x.stage, x.section, x.s]),
+      g.inclusion(
+        "CatSessionState_child_stage_section_s_in_CatStage", g.hidden, g.on(CatSessionState, (x) => [x.child, x.stage, x.section, x.s]),
+        g.on(CatStage, (x) => [x.child, x.stage, x.section, x.s]),
       ),
     ),
     named(
       "Stage holds items",
-      gSchema.tupleConstraint("Stage_item_from_one", gSchema.hidden, CatStageItem, (p) => gSchema.ge(p.i, 1n)),
+      g.tupleConstraint("Stage_item_from_one", g.hidden, CatStageItem, (p) => g.ge(p.i, 1n)),
     ),
     named(
       "Stage holds items",
-      gSchema.inclusion(
-        "CatStageItem_where_child_stage_section_s_pred_i_in_CatStageItem", gSchema.hidden, gSchema.on(
-          gSchema.select(CatStageItem, (p) => gSchema.gt(p.i, 1n)), (x) => [x.child, x.stage, x.section, x.s, gSchema.pred(x.i)]),
-        gSchema.on(CatStageItem, (x) => [x.child, x.stage, x.section, x.s, x.i]),
+      g.inclusion(
+        "CatStageItem_where_child_stage_section_s_pred_i_in_CatStageItem", g.hidden, g.on(
+          g.select(CatStageItem, (p) => g.gt(p.i, 1n)), (x) => [x.child, x.stage, x.section, x.s, g.pred(x.i)]),
+        g.on(CatStageItem, (x) => [x.child, x.stage, x.section, x.s, x.i]),
       ),
     ),
     named(
       "Stage holds items",
-      gSchema.inclusion(
-        "CatStage_child_stage_section_s_in_CatStageItem_where", gSchema.hidden, gSchema.on(CatStage, (x) => [x.child, x.stage, x.section, x.s]),
-        gSchema.on(
-          gSchema.select(CatStageItem, (p) => gSchema.eq(p.i, 1n)), (x) => [x.child, x.stage, x.section, x.s]),
+      g.inclusion(
+        "CatStage_child_stage_section_s_in_CatStageItem_where", g.hidden, g.on(CatStage, (x) => [x.child, x.stage, x.section, x.s]),
+        g.on(
+          g.select(CatStageItem, (p) => g.eq(p.i, 1n)), (x) => [x.child, x.stage, x.section, x.s]),
       ),
     ),
     named(
       "Stage length bound",
-      gSchema.inclusion(
-        "CatStageLength_where_in_CatStageItem", gSchema.hidden, gSchema.on(
-          gSchema.select(CatStageLength, (p) => gSchema.ge(p.length, 1n)), (x) => [x.child, x.stage, x.section, x.s, x.length]),
-        gSchema.on(CatStageItem, (x) => [x.child, x.stage, x.section, x.s, x.i]),
+      g.inclusion(
+        "CatStageLength_where_in_CatStageItem", g.hidden, g.on(
+          g.select(CatStageLength, (p) => g.ge(p.length, 1n)), (x) => [x.child, x.stage, x.section, x.s, x.length]),
+        g.on(CatStageItem, (x) => [x.child, x.stage, x.section, x.s, x.i]),
       ),
     ),
     named(
       "Submissions in turn",
-      gSchema.tupleConstraint("Submission_from_one", gSchema.hidden, CatSubmission, (p) => gSchema.ge(p.s, 1n)),
+      g.tupleConstraint("Submission_from_one", g.hidden, CatSubmission, (p) => g.ge(p.s, 1n)),
     ),
     named(
       "Submissions in turn",
-      gSchema.inclusion(
-        "CatSubmission_where_child_stage_section_in_CatSession", gSchema.hidden, gSchema.on(
-          gSchema.select(CatSubmission, (p) => gSchema.eq(p.s, 1n)), (x) => [x.child, x.stage, x.section]),
-        gSchema.on(CatSession, (x) => [x.child, x.stage, x.section]),
+      g.inclusion(
+        "CatSubmission_where_child_stage_section_in_CatSession", g.hidden, g.on(
+          g.select(CatSubmission, (p) => g.eq(p.s, 1n)), (x) => [x.child, x.stage, x.section]),
+        g.on(CatSession, (x) => [x.child, x.stage, x.section]),
       ),
     ),
     named(
       "Submissions in turn",
-      gSchema.inclusion(
-        "CatSubmission_where_in_CatSubmissionAnswer", gSchema.hidden, gSchema.on(
-          gSchema.select(CatSubmission, (p) => gSchema.gt(p.s, 1n)), (x) => [x.child, x.stage, x.section, gSchema.pred(x.s)]),
-        gSchema.on(CatSubmissionAnswer, (x) => [x.child, x.stage, x.section, x.s]),
+      g.inclusion(
+        "CatSubmission_where_in_CatSubmissionAnswer", g.hidden, g.on(
+          g.select(CatSubmission, (p) => g.gt(p.s, 1n)), (x) => [x.child, x.stage, x.section, g.pred(x.s)]),
+        g.on(CatSubmissionAnswer, (x) => [x.child, x.stage, x.section, x.s]),
       ),
     ),
     named(
       "Submissions in turn",
-      gSchema.inclusion(
-        "CatSubmissionClosing_child_stage_section_s_in_CatSubmission", gSchema.hidden, gSchema.on(CatSubmissionClosing, (x) => [x.child, x.stage, x.section, x.s]),
-        gSchema.on(CatSubmission, (x) => [x.child, x.stage, x.section, x.s]),
+      g.inclusion(
+        "CatSubmissionClosing_child_stage_section_s_in_CatSubmission", g.hidden, g.on(CatSubmissionClosing, (x) => [x.child, x.stage, x.section, x.s]),
+        g.on(CatSubmission, (x) => [x.child, x.stage, x.section, x.s]),
       ),
     ),
     named(
       "Submission answers its claim",
-      gSchema.inclusion(
-        "CatSubmissionAnswer_child_stage_section_s_in_CatSubmission", gSchema.hidden, gSchema.on(CatSubmissionAnswer, (x) => [x.child, x.stage, x.section, x.s]),
-        gSchema.on(CatSubmission, (x) => [x.child, x.stage, x.section, x.s]),
+      g.inclusion(
+        "CatSubmissionAnswer_child_stage_section_s_in_CatSubmission", g.hidden, g.on(CatSubmissionAnswer, (x) => [x.child, x.stage, x.section, x.s]),
+        g.on(CatSubmission, (x) => [x.child, x.stage, x.section, x.s]),
       ),
     ),
     named(
       "Reported attempt processed",
-      gSchema.inclusion(
-        "CatSubmissionAttempt_child_stage_section_s_in_CatSubmission", gSchema.hidden, gSchema.on(CatSubmissionAttempt, (x) => [x.child, x.stage, x.section, x.s]),
-        gSchema.on(CatSubmission, (x) => [x.child, x.stage, x.section, x.s]),
+      g.inclusion(
+        "CatSubmissionAttempt_child_stage_section_s_in_CatSubmission", g.hidden, g.on(CatSubmissionAttempt, (x) => [x.child, x.stage, x.section, x.s]),
+        g.on(CatSubmission, (x) => [x.child, x.stage, x.section, x.s]),
       ),
     ),
     named(
       "Outcome of an answer",
-      gSchema.inclusion(
-        "CatOutcome_child_stage_section_s_in_CatSubmissionAnswer", gSchema.hidden, gSchema.on(CatOutcome, (x) => [x.child, x.stage, x.section, x.s]),
-        gSchema.on(CatSubmissionAnswer, (x) => [x.child, x.stage, x.section, x.s]),
+      g.inclusion(
+        "CatOutcome_child_stage_section_s_in_CatSubmissionAnswer", g.hidden, g.on(CatOutcome, (x) => [x.child, x.stage, x.section, x.s]),
+        g.on(CatSubmissionAnswer, (x) => [x.child, x.stage, x.section, x.s]),
       ),
     ),
     named(
       "Outcome of an answer",
-      gSchema.tupleConstraint("Outcome_from_one", gSchema.hidden, CatOutcome, (p) => gSchema.ge(p.o, 1n)),
+      g.tupleConstraint("Outcome_from_one", g.hidden, CatOutcome, (p) => g.ge(p.o, 1n)),
     ),
     named(
       "Outcome of an answer",
-      gSchema.inclusion(
-        "CatOutcome_where_child_stage_section_s_pred_o_in_CatOutcome", gSchema.hidden, gSchema.on(
-          gSchema.select(CatOutcome, (p) => gSchema.gt(p.o, 1n)), (x) => [x.child, x.stage, x.section, x.s, gSchema.pred(x.o)]),
-        gSchema.on(CatOutcome, (x) => [x.child, x.stage, x.section, x.s, x.o]),
+      g.inclusion(
+        "CatOutcome_where_child_stage_section_s_pred_o_in_CatOutcome", g.hidden, g.on(
+          g.select(CatOutcome, (p) => g.gt(p.o, 1n)), (x) => [x.child, x.stage, x.section, x.s, g.pred(x.o)]),
+        g.on(CatOutcome, (x) => [x.child, x.stage, x.section, x.s, x.o]),
       ),
     ),
     named(
       "Outcome of an answer",
-      gSchema.inclusion(
-        "CatOutcomeItem_child_stage_section_s_o_in_CatOutcome", gSchema.hidden, gSchema.on(CatOutcomeItem, (x) => [x.child, x.stage, x.section, x.s, x.o]),
-        gSchema.on(CatOutcome, (x) => [x.child, x.stage, x.section, x.s, x.o]),
+      g.inclusion(
+        "CatOutcomeItem_child_stage_section_s_o_in_CatOutcome", g.hidden, g.on(CatOutcomeItem, (x) => [x.child, x.stage, x.section, x.s, x.o]),
+        g.on(CatOutcome, (x) => [x.child, x.stage, x.section, x.s, x.o]),
       ),
     ),
     named(
       "Outcome of an answer",
-      gSchema.inclusion(
-        "CatOutcomeBaseType_child_stage_section_s_o_in_CatOutcome", gSchema.hidden, gSchema.on(CatOutcomeBaseType, (x) => [x.child, x.stage, x.section, x.s, x.o]),
-        gSchema.on(CatOutcome, (x) => [x.child, x.stage, x.section, x.s, x.o]),
+      g.inclusion(
+        "CatOutcomeBaseType_child_stage_section_s_o_in_CatOutcome", g.hidden, g.on(CatOutcomeBaseType, (x) => [x.child, x.stage, x.section, x.s, x.o]),
+        g.on(CatOutcome, (x) => [x.child, x.stage, x.section, x.s, x.o]),
       ),
     ),
     named(
       "Outcome of an answer",
-      gSchema.inclusion(
-        "CatOutcomeView_child_stage_section_s_o_in_CatOutcome", gSchema.hidden, gSchema.on(CatOutcomeView, (x) => [x.child, x.stage, x.section, x.s, x.o]),
-        gSchema.on(CatOutcome, (x) => [x.child, x.stage, x.section, x.s, x.o]),
+      g.inclusion(
+        "CatOutcomeView_child_stage_section_s_o_in_CatOutcome", g.hidden, g.on(CatOutcomeView, (x) => [x.child, x.stage, x.section, x.s, x.o]),
+        g.on(CatOutcome, (x) => [x.child, x.stage, x.section, x.s, x.o]),
       ),
     ),
     named(
       "Outcome of an answer",
-      gSchema.inclusion(
-        "CatOutcomeInterpretation_child_stage_section_s_o_in_CatOutcome", gSchema.hidden, gSchema.on(CatOutcomeInterpretation, (x) => [x.child, x.stage, x.section, x.s, x.o]),
-        gSchema.on(CatOutcome, (x) => [x.child, x.stage, x.section, x.s, x.o]),
+      g.inclusion(
+        "CatOutcomeInterpretation_child_stage_section_s_o_in_CatOutcome", g.hidden, g.on(CatOutcomeInterpretation, (x) => [x.child, x.stage, x.section, x.s, x.o]),
+        g.on(CatOutcome, (x) => [x.child, x.stage, x.section, x.s, x.o]),
       ),
     ),
     named(
       "Outcome of an answer",
-      gSchema.inclusion(
-        "CatOutcomeLongInterpretation_in_CatOutcome", gSchema.hidden, gSchema.on(CatOutcomeLongInterpretation, (x) => [x.child, x.stage, x.section, x.s, x.o]),
-        gSchema.on(CatOutcome, (x) => [x.child, x.stage, x.section, x.s, x.o]),
+      g.inclusion(
+        "CatOutcomeLongInterpretation_in_CatOutcome", g.hidden, g.on(CatOutcomeLongInterpretation, (x) => [x.child, x.stage, x.section, x.s, x.o]),
+        g.on(CatOutcome, (x) => [x.child, x.stage, x.section, x.s, x.o]),
       ),
     ),
     named(
       "Outcome of an answer",
-      gSchema.inclusion(
-        "CatOutcomeNormalMaximum_child_stage_section_s_o_in_CatOutcome", gSchema.hidden, gSchema.on(CatOutcomeNormalMaximum, (x) => [x.child, x.stage, x.section, x.s, x.o]),
-        gSchema.on(CatOutcome, (x) => [x.child, x.stage, x.section, x.s, x.o]),
+      g.inclusion(
+        "CatOutcomeNormalMaximum_child_stage_section_s_o_in_CatOutcome", g.hidden, g.on(CatOutcomeNormalMaximum, (x) => [x.child, x.stage, x.section, x.s, x.o]),
+        g.on(CatOutcome, (x) => [x.child, x.stage, x.section, x.s, x.o]),
       ),
     ),
     named(
       "Outcome of an answer",
-      gSchema.inclusion(
-        "CatOutcomeNormalMinimum_child_stage_section_s_o_in_CatOutcome", gSchema.hidden, gSchema.on(CatOutcomeNormalMinimum, (x) => [x.child, x.stage, x.section, x.s, x.o]),
-        gSchema.on(CatOutcome, (x) => [x.child, x.stage, x.section, x.s, x.o]),
+      g.inclusion(
+        "CatOutcomeNormalMinimum_child_stage_section_s_o_in_CatOutcome", g.hidden, g.on(CatOutcomeNormalMinimum, (x) => [x.child, x.stage, x.section, x.s, x.o]),
+        g.on(CatOutcome, (x) => [x.child, x.stage, x.section, x.s, x.o]),
       ),
     ),
     named(
       "Outcome of an answer",
-      gSchema.inclusion(
-        "CatOutcomeMasteryValue_child_stage_section_s_o_in_CatOutcome", gSchema.hidden, gSchema.on(CatOutcomeMasteryValue, (x) => [x.child, x.stage, x.section, x.s, x.o]),
-        gSchema.on(CatOutcome, (x) => [x.child, x.stage, x.section, x.s, x.o]),
+      g.inclusion(
+        "CatOutcomeMasteryValue_child_stage_section_s_o_in_CatOutcome", g.hidden, g.on(CatOutcomeMasteryValue, (x) => [x.child, x.stage, x.section, x.s, x.o]),
+        g.on(CatOutcome, (x) => [x.child, x.stage, x.section, x.s, x.o]),
       ),
     ),
     named(
       "Outcome of an answer",
-      gSchema.inclusion(
-        "CatOutcomeValue_child_stage_section_s_o_in_CatOutcome", gSchema.hidden, gSchema.on(CatOutcomeValue, (x) => [x.child, x.stage, x.section, x.s, x.o]),
-        gSchema.on(CatOutcome, (x) => [x.child, x.stage, x.section, x.s, x.o]),
+      g.inclusion(
+        "CatOutcomeValue_child_stage_section_s_o_in_CatOutcome", g.hidden, g.on(CatOutcomeValue, (x) => [x.child, x.stage, x.section, x.s, x.o]),
+        g.on(CatOutcome, (x) => [x.child, x.stage, x.section, x.s, x.o]),
       ),
     ),
     named(
       "Outcome of an answer",
-      gSchema.inclusion(
-        "CatEngineContext_child_stage_section_s_in_CatSubmissionAnswer", gSchema.hidden, gSchema.on(CatEngineContext, (x) => [x.child, x.stage, x.section, x.s]),
-        gSchema.on(CatSubmissionAnswer, (x) => [x.child, x.stage, x.section, x.s]),
+      g.inclusion(
+        "CatEngineContext_child_stage_section_s_in_CatSubmissionAnswer", g.hidden, g.on(CatEngineContext, (x) => [x.child, x.stage, x.section, x.s]),
+        g.on(CatSubmissionAnswer, (x) => [x.child, x.stage, x.section, x.s]),
       ),
     ),
     named(
       "Outcome of an answer",
-      gSchema.tupleConstraint("Context_from_one", gSchema.hidden, CatEngineContext, (p) => gSchema.ge(p.j, 1n)),
+      g.tupleConstraint("Context_from_one", g.hidden, CatEngineContext, (p) => g.ge(p.j, 1n)),
     ),
     named(
       "Outcome of an answer",
-      gSchema.inclusion(
-        "CatEngineContext_where_in_CatEngineContext", gSchema.hidden, gSchema.on(
-          gSchema.select(CatEngineContext, (p) => gSchema.gt(p.j, 1n)), (x) => [x.child, x.stage, x.section, x.s, gSchema.pred(x.j)]),
-        gSchema.on(CatEngineContext, (x) => [x.child, x.stage, x.section, x.s, x.j]),
+      g.inclusion(
+        "CatEngineContext_where_in_CatEngineContext", g.hidden, g.on(
+          g.select(CatEngineContext, (p) => g.gt(p.j, 1n)), (x) => [x.child, x.stage, x.section, x.s, g.pred(x.j)]),
+        g.on(CatEngineContext, (x) => [x.child, x.stage, x.section, x.s, x.j]),
       ),
     ),
     named(
       "Values of an outcome",
-      gSchema.inclusion(
-        "CatOutcomeValue_in_CatOutcomeValue", gSchema.hidden, gSchema.on(CatOutcomeValue, (x) => [x.child, x.stage, x.section, x.s, x.o, gSchema.pred(x.v)]),
-        gSchema.on(CatOutcomeValue, (x) => [x.child, x.stage, x.section, x.s, x.o, x.v]),
+      g.inclusion(
+        "CatOutcomeValue_in_CatOutcomeValue", g.hidden, g.on(CatOutcomeValue, (x) => [x.child, x.stage, x.section, x.s, x.o, g.pred(x.v)]),
+        g.on(CatOutcomeValue, (x) => [x.child, x.stage, x.section, x.s, x.o, x.v]),
       ),
     ),
     named(
       "Values of an outcome",
-      gSchema.inclusion(
-        "CatOutcomeValue_where_in_CatOutcome_where", gSchema.hidden, gSchema.on(
-          gSchema.select(CatOutcomeValue, (p) => gSchema.ge(p.v, 1n)), (x) => [x.child, x.stage, x.section, x.s, x.o]),
-        gSchema.on(
-          gSchema.select(CatOutcome, (p) => gSchema.isIn(p.cardinality, Cardinality.value.multiple, Cardinality.value.ordered, Cardinality.value.record)), (x) => [x.child, x.stage, x.section, x.s, x.o]),
+      g.inclusion(
+        "CatOutcomeValue_where_in_CatOutcome_where", g.hidden, g.on(
+          g.select(CatOutcomeValue, (p) => g.ge(p.v, 1n)), (x) => [x.child, x.stage, x.section, x.s, x.o]),
+        g.on(
+          g.select(CatOutcome, (p) => g.isIn(p.cardinality, [Cardinality.value.multiple, Cardinality.value.ordered, Cardinality.value.record])), (x) => [x.child, x.stage, x.section, x.s, x.o]),
       ),
     ),
     named(
       "Values of an outcome",
-      gSchema.inclusion(
-        "CatOutcomeValueField_in_CatOutcomeValue", gSchema.hidden, gSchema.on(CatOutcomeValueField, (x) => [x.child, x.stage, x.section, x.s, x.o, x.v]),
-        gSchema.on(CatOutcomeValue, (x) => [x.child, x.stage, x.section, x.s, x.o, x.v]),
+      g.inclusion(
+        "CatOutcomeValueField_in_CatOutcomeValue", g.hidden, g.on(CatOutcomeValueField, (x) => [x.child, x.stage, x.section, x.s, x.o, x.v]),
+        g.on(CatOutcomeValue, (x) => [x.child, x.stage, x.section, x.s, x.o, x.v]),
       ),
     ),
     named(
       "Values of an outcome",
-      gSchema.inclusion(
-        "CatOutcomeValueField_in_CatOutcome_where", gSchema.hidden, gSchema.on(CatOutcomeValueField, (x) => [x.child, x.stage, x.section, x.s, x.o]),
-        gSchema.on(
-          gSchema.select(CatOutcome, (p) => gSchema.eq(p.cardinality, Cardinality.value.record)), (x) => [x.child, x.stage, x.section, x.s, x.o]),
+      g.inclusion(
+        "CatOutcomeValueField_in_CatOutcome_where", g.hidden, g.on(CatOutcomeValueField, (x) => [x.child, x.stage, x.section, x.s, x.o]),
+        g.on(
+          g.select(CatOutcome, (p) => g.eq(p.cardinality, Cardinality.value.record)), (x) => [x.child, x.stage, x.section, x.s, x.o]),
       ),
     ),
     named(
       "Values of an outcome",
-      gSchema.inclusion(
-        "CatOutcomeBaseType_child_stage_section_s_o_in_CatOutcome_where", gSchema.hidden, gSchema.on(CatOutcomeBaseType, (x) => [x.child, x.stage, x.section, x.s, x.o]),
-        gSchema.on(
-          gSchema.select(CatOutcome, (p) => gSchema.isIn(p.cardinality, Cardinality.value.single, Cardinality.value.multiple, Cardinality.value.ordered)), (x) => [x.child, x.stage, x.section, x.s, x.o]),
+      g.inclusion(
+        "CatOutcomeBaseType_child_stage_section_s_o_in_CatOutcome_where", g.hidden, g.on(CatOutcomeBaseType, (x) => [x.child, x.stage, x.section, x.s, x.o]),
+        g.on(
+          g.select(CatOutcome, (p) => g.isIn(p.cardinality, [Cardinality.value.single, Cardinality.value.multiple, Cardinality.value.ordered])), (x) => [x.child, x.stage, x.section, x.s, x.o]),
       ),
     ),
     named(
       "Values of an outcome",
-      gSchema.inclusion(
-        "CatOutcome_where_child_stage_section_s_o_in_CatOutcomeBaseType", gSchema.hidden, gSchema.on(
-          gSchema.select(CatOutcome, (p) => gSchema.isIn(p.cardinality, Cardinality.value.single, Cardinality.value.multiple, Cardinality.value.ordered)), (x) => [x.child, x.stage, x.section, x.s, x.o]),
-        gSchema.on(CatOutcomeBaseType, (x) => [x.child, x.stage, x.section, x.s, x.o]),
+      g.inclusion(
+        "CatOutcome_where_child_stage_section_s_o_in_CatOutcomeBaseType", g.hidden, g.on(
+          g.select(CatOutcome, (p) => g.isIn(p.cardinality, [Cardinality.value.single, Cardinality.value.multiple, Cardinality.value.ordered])), (x) => [x.child, x.stage, x.section, x.s, x.o]),
+        g.on(CatOutcomeBaseType, (x) => [x.child, x.stage, x.section, x.s, x.o]),
       ),
     ),
     named(
       "Feeds its scope",
-      gSchema.inclusion(
-        "CatOutcomeFeeds_child_stage_section_s_o_in_CatOutcome", gSchema.hidden, gSchema.on(CatOutcomeFeeds, (x) => [x.child, x.stage, x.section, x.s, x.o]),
-        gSchema.on(CatOutcome, (x) => [x.child, x.stage, x.section, x.s, x.o]),
+      g.inclusion(
+        "CatOutcomeFeeds_child_stage_section_s_o_in_CatOutcome", g.hidden, g.on(CatOutcomeFeeds, (x) => [x.child, x.stage, x.section, x.s, x.o]),
+        g.on(CatOutcome, (x) => [x.child, x.stage, x.section, x.s, x.o]),
       ),
     ),
     named(
       "Feeds its scope",
-      gSchema.inclusion(
-        "CatOutcomeIgnored_child_stage_section_s_o_in_CatOutcome", gSchema.hidden, gSchema.on(CatOutcomeIgnored, (x) => [x.child, x.stage, x.section, x.s, x.o]),
-        gSchema.on(CatOutcome, (x) => [x.child, x.stage, x.section, x.s, x.o]),
+      g.inclusion(
+        "CatOutcomeIgnored_child_stage_section_s_o_in_CatOutcome", g.hidden, g.on(CatOutcomeIgnored, (x) => [x.child, x.stage, x.section, x.s, x.o]),
+        g.on(CatOutcome, (x) => [x.child, x.stage, x.section, x.s, x.o]),
       ),
     ),
     named(
       "Session ended once",
-      gSchema.inclusion(
-        "CatSessionEnd_where_child_stage_section_in_CatSessionRequest", gSchema.hidden, gSchema.on(
-          gSchema.select(CatSessionEnd, (p) => gSchema.ne(p.by, CatSessionEndBy.value.unavailable)), (x) => [x.child, x.stage, x.section]),
-        gSchema.on(CatSessionRequest, (x) => [x.child, x.stage, x.section]),
+      g.inclusion(
+        "CatSessionEnd_where_child_stage_section_in_CatSessionRequest", g.hidden, g.on(
+          g.select(CatSessionEnd, (p) => g.ne(p.by, CatSessionEndBy.value.unavailable)), (x) => [x.child, x.stage, x.section]),
+        g.on(CatSessionRequest, (x) => [x.child, x.stage, x.section]),
       ),
     ),
     named(
       "Session ended once",
-      gSchema.inclusion(
-        "CatSessionEnd_where_child_stage_section_s_in_CatSubmission", gSchema.hidden, gSchema.on(
-          gSchema.select(CatSessionEnd, (p) => gSchema.ge(p.s, 1n)), (x) => [x.child, x.stage, x.section, x.s]),
-        gSchema.on(CatSubmission, (x) => [x.child, x.stage, x.section, x.s]),
+      g.inclusion(
+        "CatSessionEnd_where_child_stage_section_s_in_CatSubmission", g.hidden, g.on(
+          g.select(CatSessionEnd, (p) => g.ge(p.s, 1n)), (x) => [x.child, x.stage, x.section, x.s]),
+        g.on(CatSubmission, (x) => [x.child, x.stage, x.section, x.s]),
       ),
     ),
     named(
       "End by engine at an answer",
-      gSchema.inclusion(
-        "CatSessionEnd_where_in_CatSubmissionAnswer", gSchema.hidden, gSchema.on(
-          gSchema.select(CatSessionEnd, (p) => gSchema.eq(p.by, CatSessionEndBy.value.engine)), (x) => [x.child, x.stage, x.section, x.s]),
-        gSchema.on(CatSubmissionAnswer, (x) => [x.child, x.stage, x.section, x.s]),
+      g.inclusion(
+        "CatSessionEnd_where_in_CatSubmissionAnswer", g.hidden, g.on(
+          g.select(CatSessionEnd, (p) => g.eq(p.by, CatSessionEndBy.value.engine)), (x) => [x.child, x.stage, x.section, x.s]),
+        g.on(CatSubmissionAnswer, (x) => [x.child, x.stage, x.section, x.s]),
       ),
     ),
     named(
       "Abort only what qti-pie ended",
-      gSchema.inclusion(
-        "CatSessionAbort_child_stage_section_in_CatSession", gSchema.hidden, gSchema.on(CatSessionAbort, (x) => [x.child, x.stage, x.section]),
-        gSchema.on(CatSession, (x) => [x.child, x.stage, x.section]),
+      g.inclusion(
+        "CatSessionAbort_child_stage_section_in_CatSession", g.hidden, g.on(CatSessionAbort, (x) => [x.child, x.stage, x.section]),
+        g.on(CatSession, (x) => [x.child, x.stage, x.section]),
       ),
     ),
     named(
       "Abort only what qti-pie ended",
-      gSchema.inclusion(
-        "CatSessionAbort_child_stage_section_in_CatSessionEnd_where", gSchema.hidden, gSchema.on(CatSessionAbort, (x) => [x.child, x.stage, x.section]),
-        gSchema.on(
-          gSchema.select(CatSessionEnd, (p) => gSchema.isIn(p.by, CatSessionEndBy.value.platform, CatSessionEndBy.value.abandoned, CatSessionEndBy.value.withdrawn)), (x) => [x.child, x.stage, x.section]),
+      g.inclusion(
+        "CatSessionAbort_child_stage_section_in_CatSessionEnd_where", g.hidden, g.on(CatSessionAbort, (x) => [x.child, x.stage, x.section]),
+        g.on(
+          g.select(CatSessionEnd, (p) => g.isIn(p.by, [CatSessionEndBy.value.platform, CatSessionEndBy.value.abandoned, CatSessionEndBy.value.withdrawn])), (x) => [x.child, x.stage, x.section]),
       ),
     ),
     named(
       "Nothing after a registration's end",
-      gSchema.inclusion(
-        "CatSessionRequest_child_stage_section_at_in_CatSessionCall", gSchema.hidden, gSchema.on(CatSessionRequest, (x) => [x.child, x.stage, x.section, x.at]),
-        gSchema.on(CatSessionCall, (x) => [x.child, x.stage, x.section, x.at]),
+      g.inclusion(
+        "CatSessionRequest_child_stage_section_at_in_CatSessionCall", g.hidden, g.on(CatSessionRequest, (x) => [x.child, x.stage, x.section, x.at]),
+        g.on(CatSessionCall, (x) => [x.child, x.stage, x.section, x.at]),
       ),
     ),
     named(
       "Nothing after a registration's end",
-      gSchema.inclusion(
-        "CatSubmission_child_stage_section_at_in_CatSessionCall", gSchema.hidden, gSchema.on(CatSubmission, (x) => [x.child, x.stage, x.section, x.at]),
-        gSchema.on(CatSessionCall, (x) => [x.child, x.stage, x.section, x.at]),
+      g.inclusion(
+        "CatSubmission_child_stage_section_at_in_CatSessionCall", g.hidden, g.on(CatSubmission, (x) => [x.child, x.stage, x.section, x.at]),
+        g.on(CatSessionCall, (x) => [x.child, x.stage, x.section, x.at]),
       ),
     ),
     named(
       "Nothing after a registration's end",
-      gSchema.inclusion(
-        "CatSessionEnd_where_child_stage_section_at_in_CatSessionCall", gSchema.hidden, gSchema.on(
-          gSchema.select(CatSessionEnd, (p) => gSchema.isIn(p.by, CatSessionEndBy.value.platform, CatSessionEndBy.value.abandoned, CatSessionEndBy.value.withdrawn)), (x) => [x.child, x.stage, x.section, x.at]),
-        gSchema.on(CatSessionCall, (x) => [x.child, x.stage, x.section, x.at]),
+      g.inclusion(
+        "CatSessionEnd_where_child_stage_section_at_in_CatSessionCall", g.hidden, g.on(
+          g.select(CatSessionEnd, (p) => g.isIn(p.by, [CatSessionEndBy.value.platform, CatSessionEndBy.value.abandoned, CatSessionEndBy.value.withdrawn])), (x) => [x.child, x.stage, x.section, x.at]),
+        g.on(CatSessionCall, (x) => [x.child, x.stage, x.section, x.at]),
       ),
     ),
     named(
       "Session on a usable registration",
-      gSchema.inclusion(
-        "CatSessionCall_in_CatSessionRequest", gSchema.hidden, gSchema.on(CatSessionCall, (x) => [x.child, x.stage, x.section, x.n]),
-        gSchema.on(CatSessionRequest, (x) => [x.child, x.stage, x.section, x.n]),
+      g.inclusion(
+        "CatSessionCall_in_CatSessionRequest", g.hidden, g.on(CatSessionCall, (x) => [x.child, x.stage, x.section, x.n]),
+        g.on(CatSessionRequest, (x) => [x.child, x.stage, x.section, x.n]),
       ),
     ),
     named(
       "Incident of a session",
-      gSchema.inclusion(
-        "CatSessionIncident_child_stage_section_in_CatSessionRequest", gSchema.hidden, gSchema.on(CatSessionIncident, (x) => [x.child, x.stage, x.section]),
-        gSchema.on(CatSessionRequest, (x) => [x.child, x.stage, x.section]),
+      g.inclusion(
+        "CatSessionIncident_child_stage_section_in_CatSessionRequest", g.hidden, g.on(CatSessionIncident, (x) => [x.child, x.stage, x.section]),
+        g.on(CatSessionRequest, (x) => [x.child, x.stage, x.section]),
       ),
     ),
     named(
       "Incident of a session",
-      gSchema.tupleConstraint("Incident_of_a_session_operation", gSchema.hidden, CatSessionIncident, (p) =>
-        gSchema.isIn(
+      g.tupleConstraint("Incident_of_a_session_operation", g.hidden, CatSessionIncident, (p) =>
+        g.isIn(
           p.operation,
-          CatOperation.value[firstSessionOperation],
-          ...otherSessionOperations.map((t) => CatOperation.value[t]),
+          [
+            CatOperation.value[firstSessionOperation],
+            ...otherSessionOperations.map((t) => CatOperation.value[t]),
+          ],
         ),
       ),
     ),
     named(
       "Incident of a session",
-      gSchema.tupleConstraint("Incident_from_one_2", gSchema.hidden, CatSessionIncident, (p) => gSchema.ge(p.i, 1n)),
+      g.tupleConstraint("Incident_from_one_2", g.hidden, CatSessionIncident, (p) => g.ge(p.i, 1n)),
     ),
     named(
       "Incident of a session",
-      gSchema.inclusion(
-        "CatSessionIncident_where_in_CatSessionIncident", gSchema.hidden, gSchema.on(
-          gSchema.select(CatSessionIncident, (p) => gSchema.gt(p.i, 1n)), (x) => [x.child, x.stage, x.section, gSchema.pred(x.i)]),
-        gSchema.on(CatSessionIncident, (x) => [x.child, x.stage, x.section, x.i]),
+      g.inclusion(
+        "CatSessionIncident_where_in_CatSessionIncident", g.hidden, g.on(
+          g.select(CatSessionIncident, (p) => g.gt(p.i, 1n)), (x) => [x.child, x.stage, x.section, g.pred(x.i)]),
+        g.on(CatSessionIncident, (x) => [x.child, x.stage, x.section, x.i]),
       ),
     ),
     named(
       "Incident of a session",
-      gSchema.inclusion(
-        "CatSessionIncidentStatus_in_CatSessionIncident", gSchema.hidden, gSchema.on(CatSessionIncidentStatus, (x) => [x.child, x.stage, x.section, x.i]),
-        gSchema.on(CatSessionIncident, (x) => [x.child, x.stage, x.section, x.i]),
+      g.inclusion(
+        "CatSessionIncidentStatus_in_CatSessionIncident", g.hidden, g.on(CatSessionIncidentStatus, (x) => [x.child, x.stage, x.section, x.i]),
+        g.on(CatSessionIncident, (x) => [x.child, x.stage, x.section, x.i]),
       ),
     ),
     named(
       "Incident of a session",
-      gSchema.inclusion(
-        "CatSessionIncidentMinor_in_CatSessionIncident", gSchema.hidden, gSchema.on(CatSessionIncidentMinor, (x) => [x.child, x.stage, x.section, x.i]),
-        gSchema.on(CatSessionIncident, (x) => [x.child, x.stage, x.section, x.i]),
+      g.inclusion(
+        "CatSessionIncidentMinor_in_CatSessionIncident", g.hidden, g.on(CatSessionIncidentMinor, (x) => [x.child, x.stage, x.section, x.i]),
+        g.on(CatSessionIncident, (x) => [x.child, x.stage, x.section, x.i]),
       ),
     ),
     named(
       "Incident of a session",
-      gSchema.inclusion(
-        "CatSessionIncidentDescription_in_CatSessionIncident", gSchema.hidden, gSchema.on(CatSessionIncidentDescription, (x) => [x.child, x.stage, x.section, x.i]),
-        gSchema.on(CatSessionIncident, (x) => [x.child, x.stage, x.section, x.i]),
+      g.inclusion(
+        "CatSessionIncidentDescription_in_CatSessionIncident", g.hidden, g.on(CatSessionIncidentDescription, (x) => [x.child, x.stage, x.section, x.i]),
+        g.on(CatSessionIncident, (x) => [x.child, x.stage, x.section, x.i]),
       ),
     ),
     named(
       "Incident of a session",
-      gSchema.inclusion(
-        "CatSessionIncidentInvalid_in_CatSessionIncident", gSchema.hidden, gSchema.on(CatSessionIncidentInvalid, (x) => [x.child, x.stage, x.section, x.i]),
-        gSchema.on(CatSessionIncident, (x) => [x.child, x.stage, x.section, x.i]),
+      g.inclusion(
+        "CatSessionIncidentInvalid_in_CatSessionIncident", g.hidden, g.on(CatSessionIncidentInvalid, (x) => [x.child, x.stage, x.section, x.i]),
+        g.on(CatSessionIncident, (x) => [x.child, x.stage, x.section, x.i]),
       ),
     ),
     named(
       "Incident of a session",
-      gSchema.tupleConstraint("Minor_from_one_2", gSchema.hidden, CatSessionIncidentMinor, (p) => gSchema.ge(p.m, 1n)),
+      g.tupleConstraint("Minor_from_one_2", g.hidden, CatSessionIncidentMinor, (p) => g.ge(p.m, 1n)),
     ),
     named(
       "Incident of a session",
-      gSchema.inclusion(
-        "CatSessionIncidentMinor_where_in_CatSessionIncidentMinor", gSchema.hidden, gSchema.on(
-          gSchema.select(CatSessionIncidentMinor, (p) => gSchema.gt(p.m, 1n)), (x) => [x.child, x.stage, x.section, x.i, gSchema.pred(x.m)]),
-        gSchema.on(CatSessionIncidentMinor, (x) => [x.child, x.stage, x.section, x.i, x.m]),
+      g.inclusion(
+        "CatSessionIncidentMinor_where_in_CatSessionIncidentMinor", g.hidden, g.on(
+          g.select(CatSessionIncidentMinor, (p) => g.gt(p.m, 1n)), (x) => [x.child, x.stage, x.section, x.i, g.pred(x.m)]),
+        g.on(CatSessionIncidentMinor, (x) => [x.child, x.stage, x.section, x.i, x.m]),
       ),
     ),
     named(
       "Status of its kind",
-      gSchema.inclusion(
-        "CatSessionIncidentMinor_in_CatSessionIncidentStatus", gSchema.hidden, gSchema.on(CatSessionIncidentMinor, (x) => [x.child, x.stage, x.section, x.i]),
-        gSchema.on(CatSessionIncidentStatus, (x) => [x.child, x.stage, x.section, x.i]),
+      g.inclusion(
+        "CatSessionIncidentMinor_in_CatSessionIncidentStatus", g.hidden, g.on(CatSessionIncidentMinor, (x) => [x.child, x.stage, x.section, x.i]),
+        g.on(CatSessionIncidentStatus, (x) => [x.child, x.stage, x.section, x.i]),
       ),
     ),
     named(
       "Status of its kind",
-      gSchema.inclusion(
-        "CatSessionIncidentDescription_in_CatSessionIncidentStatus", gSchema.hidden, gSchema.on(CatSessionIncidentDescription, (x) => [x.child, x.stage, x.section, x.i]),
-        gSchema.on(CatSessionIncidentStatus, (x) => [x.child, x.stage, x.section, x.i]),
+      g.inclusion(
+        "CatSessionIncidentDescription_in_CatSessionIncidentStatus", g.hidden, g.on(CatSessionIncidentDescription, (x) => [x.child, x.stage, x.section, x.i]),
+        g.on(CatSessionIncidentStatus, (x) => [x.child, x.stage, x.section, x.i]),
       ),
     ),
     named(
       "Status of its kind",
-      gSchema.inclusion(
-        "CatSessionIncidentInvalid_where_in_CatSessionIncidentStatus", gSchema.hidden, gSchema.on(
-          gSchema.select(CatSessionIncidentInvalid, (p) => gSchema.ne(p.rule, CatInvalidRule.value.statusTerm)), (x) => [x.child, x.stage, x.section, x.i]),
-        gSchema.on(CatSessionIncidentStatus, (x) => [x.child, x.stage, x.section, x.i]),
+      g.inclusion(
+        "CatSessionIncidentInvalid_where_in_CatSessionIncidentStatus", g.hidden, g.on(
+          g.select(CatSessionIncidentInvalid, (p) => g.ne(p.rule, CatInvalidRule.value.statusTerm)), (x) => [x.child, x.stage, x.section, x.i]),
+        g.on(CatSessionIncidentStatus, (x) => [x.child, x.stage, x.section, x.i]),
       ),
     ),
     named(
       "Status of its kind",
-      gSchema.inclusion(
-        "warning_in_CatSessionIncidentStatus_where_child_stage_section_i", gSchema.hidden, incidentOf("warning"),
-        gSchema.on(
-          gSchema.select(CatSessionIncidentStatus, (p) =>
-            gSchema.and(gSchema.eq(p.codeMajor, CodeMajor.value.success), gSchema.eq(p.severity, Severity.value.warning)),
+      g.inclusion(
+        "warning_in_CatSessionIncidentStatus_where_child_stage_section_i", g.hidden, incidentOf("warning"),
+        g.on(
+          g.select(CatSessionIncidentStatus, (p) =>
+            g.and(g.eq(p.codeMajor, CodeMajor.value.success), g.eq(p.severity, Severity.value.warning)),
           ), (x) => [x.child, x.stage, x.section, x.i]),
       ),
     ),
     named(
       "Status of its kind",
-      gSchema.inclusion(
-        "failure_in_CatSessionIncidentStatus_where_child_stage_section_i", gSchema.hidden, incidentOf("failure"),
-        gSchema.on(
-          gSchema.select(CatSessionIncidentStatus, (p) =>
-            gSchema.and(
-              gSchema.isIn(p.codeMajor, CodeMajor.value.failure, CodeMajor.value.unsupported),
-              gSchema.isIn(p.severity, Severity.value.status, Severity.value.error),
+      g.inclusion(
+        "failure_in_CatSessionIncidentStatus_where_child_stage_section_i", g.hidden, incidentOf("failure"),
+        g.on(
+          g.select(CatSessionIncidentStatus, (p) =>
+            g.and(
+              g.isIn(p.codeMajor, [CodeMajor.value.failure, CodeMajor.value.unsupported]),
+              g.isIn(p.severity, [Severity.value.status, Severity.value.error]),
             ),
           ), (x) => [x.child, x.stage, x.section, x.i]),
       ),
     ),
     named(
       "Status of its kind",
-      gSchema.inclusion(
-        "invalid_in_CatSessionIncidentInvalid_child_stage_section_i", gSchema.hidden, incidentOf("invalid"),
-        gSchema.on(CatSessionIncidentInvalid, (x) => [x.child, x.stage, x.section, x.i]),
+      g.inclusion(
+        "invalid_in_CatSessionIncidentInvalid_child_stage_section_i", g.hidden, incidentOf("invalid"),
+        g.on(CatSessionIncidentInvalid, (x) => [x.child, x.stage, x.section, x.i]),
       ),
     ),
     named(
       "Status of its kind",
-      gSchema.inclusion(
-        "CatSessionIncidentInvalid_child_stage_section_i_in_invalid", gSchema.hidden, gSchema.on(CatSessionIncidentInvalid, (x) => [x.child, x.stage, x.section, x.i]),
+      g.inclusion(
+        "CatSessionIncidentInvalid_child_stage_section_i_in_invalid", g.hidden, g.on(CatSessionIncidentInvalid, (x) => [x.child, x.stage, x.section, x.i]),
         incidentOf("invalid"),
       ),
     ),
     named(
       "Every moment the sitting's",
-      gSchema.inclusion(
-        "CatSessionRequest_child_stage_at_in_TestMoment_child_stage_at", gSchema.hidden, gSchema.on(CatSessionRequest, (x) => [x.child, x.stage, x.at]),
-        gSchema.on(TestMoment, (x) => [x.child, x.stage, x.at]),
+      g.inclusion(
+        "CatSessionRequest_child_stage_at_in_TestMoment_child_stage_at", g.hidden, g.on(CatSessionRequest, (x) => [x.child, x.stage, x.at]),
+        g.on(TestMoment, (x) => [x.child, x.stage, x.at]),
       ),
     ),
     named(
       "Every moment the sitting's",
-      gSchema.inclusion(
-        "CatSubmission_child_stage_at_in_TestMoment_child_stage_at", gSchema.hidden, gSchema.on(CatSubmission, (x) => [x.child, x.stage, x.at]),
-        gSchema.on(TestMoment, (x) => [x.child, x.stage, x.at]),
+      g.inclusion(
+        "CatSubmission_child_stage_at_in_TestMoment_child_stage_at", g.hidden, g.on(CatSubmission, (x) => [x.child, x.stage, x.at]),
+        g.on(TestMoment, (x) => [x.child, x.stage, x.at]),
       ),
     ),
     named(
       "Every moment the sitting's",
-      gSchema.inclusion(
-        "CatSessionEnd_child_stage_at_in_TestMoment_child_stage_at", gSchema.hidden, gSchema.on(CatSessionEnd, (x) => [x.child, x.stage, x.at]),
-        gSchema.on(TestMoment, (x) => [x.child, x.stage, x.at]),
+      g.inclusion(
+        "CatSessionEnd_child_stage_at_in_TestMoment_child_stage_at", g.hidden, g.on(CatSessionEnd, (x) => [x.child, x.stage, x.at]),
+        g.on(TestMoment, (x) => [x.child, x.stage, x.at]),
       ),
     ),
     named(
       "Every moment the sitting's",
-      gSchema.inclusion(
-        "CatSessionIncident_child_stage_at_in_TestMoment_child_stage_at", gSchema.hidden, gSchema.on(CatSessionIncident, (x) => [x.child, x.stage, x.at]),
-        gSchema.on(TestMoment, (x) => [x.child, x.stage, x.at]),
+      g.inclusion(
+        "CatSessionIncident_child_stage_at_in_TestMoment_child_stage_at", g.hidden, g.on(CatSessionIncident, (x) => [x.child, x.stage, x.at]),
+        g.on(TestMoment, (x) => [x.child, x.stage, x.at]),
       ),
     ),
     named(
       "Every moment the sitting's",
-      gSchema.inclusion(
-        "CatSessionCall_child_stage_at_in_TestMoment_child_stage_at", gSchema.hidden, gSchema.on(CatSessionCall, (x) => [x.child, x.stage, x.at]),
-        gSchema.on(TestMoment, (x) => [x.child, x.stage, x.at]),
+      g.inclusion(
+        "CatSessionCall_child_stage_at_in_TestMoment_child_stage_at", g.hidden, g.on(CatSessionCall, (x) => [x.child, x.stage, x.at]),
+        g.on(TestMoment, (x) => [x.child, x.stage, x.at]),
       ),
     ),
   ];

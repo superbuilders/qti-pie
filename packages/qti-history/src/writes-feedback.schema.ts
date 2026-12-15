@@ -7,7 +7,7 @@
  * @module
  */
 
-import * as gSchema from "@bjornpagen/grizzle/schema";
+import * as g from "@bjornpagen/grizzle/schema"
 import { DocumentRoot } from "@qti-pie/qti/qti/rosters.schema.ts";
 import {
   ChangeRevision,
@@ -60,16 +60,16 @@ const FeedbackOrdinal = Feedback.heading.ordinal;
  * and after every row created before it. Where the sum passes the greatest bigint it is the floor
  * itself, which the law refuses (v1 ordinal.ts createdOrdinalOf("feedbackOrdinal")).
  */
-export const createdFeedbackOrdinal = gSchema.query("createdFeedbackOrdinal", qti).rule((r) => {
+export const createdFeedbackOrdinal = g.query("createdFeedbackOrdinal", qti).rule((r) => {
   const { f } = r.vars({ f: RevisionFloor });
-  const past = gSchema.add(
-    gSchema.cast(gSchema.int8, gSchema.add(f.feedbackOrdinal, 1n)),
-    gSchema.epochMicros(gSchema.transactionTimestamp),
+  const past = g.add(
+    g.cast(g.int8, g.add(f.feedbackOrdinal, 1n)),
+    g.epochMicros(g.transactionTimestamp),
   );
   return r
     .atom(RevisionFloor, { feedbackOrdinal: f.feedbackOrdinal, source: ChangeSource.value.store })
     .project({
-      ordinal: gSchema.cond(gSchema.between(past, 0n, naturalTop), gSchema.cast(gSchema.natural, past), f.feedbackOrdinal),
+      ordinal: g.cond(g.between(past, 0n, naturalTop), g.cast(g.natural, past), f.feedbackOrdinal),
       ordinalFloor: f.feedbackOrdinal,
     });
 });
@@ -78,7 +78,7 @@ export const createdFeedbackOrdinal = gSchema.query("createdFeedbackOrdinal", qt
  * The live QUESTION feedback of a question (`questionId`) other than one feedback row
  * (`identifier`, `ordinal`).
  */
-export const otherLive = gSchema
+export const otherLive = g
   .query("otherLive", qti)
   .params({ identifier: FeedbackRef, ordinal: FeedbackOrdinal, questionId: FeedbackRef })
   .rule((r, p) => {
@@ -89,8 +89,8 @@ export const otherLive = gSchema
         ordinal: l.ordinal,
         questionId: l.questionId,
       })
-      .select(gSchema.eq(l.questionId, p.questionId))
-      .select(gSchema.or(gSchema.ne(l.identifier, p.identifier), gSchema.ne(l.ordinal, p.ordinal)))
+      .select(g.eq(l.questionId, p.questionId))
+      .select(g.or(g.ne(l.identifier, p.identifier), g.ne(l.ordinal, p.ordinal)))
       .project({ identifier: l.identifier });
   });
 
@@ -113,19 +113,19 @@ const rowParams = {
  * row of the identifier already stored refuses it ("Feedback live once"); before the freeze no
  * floor stands, so it inserts no feedback row. Reads back the ordinal, times and `__v` it stored.
  */
-export const feedbackCreate = gSchema.updateProgram(
+export const feedbackCreate = g.updateProgram(
   "feedbackCreate",
   qti,
-  gSchema.call,
-  gSchema
+  g.call,
+  g
     .transition(qti)
     .params({
-      FeedbackText: gSchema.tuplesOf(FeedbackText),
-      hasQuestion: gSchema.bool,
+      FeedbackText: g.tuplesOf(FeedbackText),
+      hasQuestion: g.bool,
       identifier: FeedbackRef,
       lessonId: Feedback.heading.lessonId,
-      questions: gSchema.relationParam({ questionId: FeedbackRef }),
-      textDigest: gSchema.sha256,
+      questions: g.relationParam({ questionId: FeedbackRef }),
+      textDigest: g.sha256,
       type: FeedbackType.one,
       userId: Feedback.heading.userId,
     })
@@ -145,7 +145,7 @@ export const feedbackCreate = gSchema.updateProgram(
           type: p.type,
           updatedAt: stampedNow,
           userId: p.userId,
-          version: gSchema.natural.of(0n),
+          version: g.natural.of(0n),
         });
       }),
       u.insert(FeedbackQuestion, (r) => {
@@ -163,7 +163,7 @@ export const feedbackCreate = gSchema.updateProgram(
       }),
       u.readBack("created", (q) =>
         q.rule((r) => {
-          const added = gSchema.added(Feedback);
+          const added = g.added(Feedback);
           const { f } = r.vars({ f: added });
           return r
             .atom(added, {
@@ -191,11 +191,11 @@ export const feedbackCreate = gSchema.updateProgram(
  * names a question is refused ("Feedback withdrawn": its question's record is missing); one
  * withdrawn already is no live row, and inserts nothing.
  */
-export const feedbackWithdraw = gSchema.updateProgram(
+export const feedbackWithdraw = g.updateProgram(
   "feedbackWithdraw",
   qti,
-  gSchema.call,
-  gSchema
+  g.call,
+  g
     .transition(qti)
     .params({ identifier: FeedbackRef, ordinal: FeedbackOrdinal })
     .changes((u, p) => [
@@ -219,9 +219,9 @@ export const feedbackWithdraw = gSchema.updateProgram(
  * and the item's units; D rests on the caller's patch of the value it read at `read`, as
  * `itemsMetadataWrite`'s value does.
  */
-export const keptWithdrawal = gSchema
+export const keptWithdrawal = g
   .query("keptWithdrawal", qti)
-  .params({ ...rowParams, read: gSchema.natural, settled: gSchema.bool })
+  .params({ ...rowParams, read: g.natural, settled: g.bool })
   .rule((r, p) => {
     const others = otherLive.bind({
       identifier: p.identifier,
@@ -235,7 +235,7 @@ export const keptWithdrawal = gSchema
         ordinal: p.ordinal,
         questionId: q.questionId,
       })
-      .select(gSchema.and(gSchema.eq(q.identifier, p.identifier), gSchema.eq(q.questionId, p.questionId)))
+      .select(g.and(g.eq(q.identifier, p.identifier), g.eq(q.questionId, p.questionId)))
       .atom(others, { identifier: o.identifier })
       .select(
         r.antijoin(FeedbackQuestionWithdrawn, {
@@ -254,7 +254,7 @@ export const keptWithdrawal = gSchema
         ordinal: p.ordinal,
         questionId: q.questionId,
       })
-      .select(gSchema.and(gSchema.eq(q.identifier, p.identifier), gSchema.eq(q.questionId, p.questionId)))
+      .select(g.and(g.eq(q.identifier, p.identifier), g.eq(q.questionId, p.questionId)))
       .select(r.antijoin(DocumentKey, { identifier: p.questionId, kind: DocumentRoot.value.item }))
       .select(
         r.antijoin(FeedbackQuestionWithdrawn, {
@@ -273,7 +273,7 @@ export const keptWithdrawal = gSchema
         ordinal: p.ordinal,
         questionId: q.questionId,
       })
-      .select(gSchema.and(gSchema.eq(q.identifier, p.identifier), gSchema.eq(q.questionId, p.questionId)))
+      .select(g.and(g.eq(q.identifier, p.identifier), g.eq(q.questionId, p.questionId)))
       .atom(CurrentChange, {
         identifier: p.questionId,
         kind: DocumentRoot.value.item,
@@ -296,7 +296,7 @@ export const keptWithdrawal = gSchema
         ordinal: p.ordinal,
         questionId: q.questionId,
       })
-      .select(gSchema.and(gSchema.eq(q.identifier, p.identifier), gSchema.eq(q.questionId, p.questionId)))
+      .select(g.and(g.eq(q.identifier, p.identifier), g.eq(q.questionId, p.questionId)))
       .atom(CurrentChange, {
         identifier: p.questionId,
         kind: DocumentRoot.value.item,
@@ -320,9 +320,9 @@ export const keptWithdrawal = gSchema
  * call's own first stratum inserted exactly where its guard held (another call's change there meets
  * the call's at its key and refuses it whole).
  */
-export const clearingWithdrawal = gSchema
+export const clearingWithdrawal = g
   .query("clearingWithdrawal", qti)
-  .params({ ...rowParams, seq: gSchema.natural })
+  .params({ ...rowParams, seq: g.natural })
   .rule((r, p) => {
     const { q } = r.vars({ q: FeedbackQuestion });
     return r
@@ -331,7 +331,7 @@ export const clearingWithdrawal = gSchema
         ordinal: p.ordinal,
         questionId: q.questionId,
       })
-      .select(gSchema.and(gSchema.eq(q.identifier, p.identifier), gSchema.eq(q.questionId, p.questionId)))
+      .select(g.and(g.eq(q.identifier, p.identifier), g.eq(q.questionId, p.questionId)))
       .atom(DocumentChange, {
         identifier: p.questionId,
         kind: DocumentRoot.value.item,
@@ -361,9 +361,9 @@ const withdrawnRow = {
  * The withdrawal of each row `held` names and its question's record, at the database's clock,
  * reading back how many live QUESTION feedback still name the question.
  */
-const withdrawalOf = gSchema
+const withdrawalOf = g
   .transition(qti)
-  .params({ held: gSchema.relationParam(withdrawnRow), questionId: FeedbackRef })
+  .params({ held: g.relationParam(withdrawnRow), questionId: FeedbackRef })
   .changes((u, p) => [
     u.insert(FeedbackWithdrawn, (r) => {
       const { h } = r.vars({ h: p.held });
@@ -397,10 +397,10 @@ const withdrawalOf = gSchema
  * nothing where none holds, which answers `unchanged`. Reads back how many live QUESTION feedback
  * still name the question.
  */
-export const feedbackWithdrawQuestion = gSchema.updateProgram(
+export const feedbackWithdrawQuestion = g.updateProgram(
   "feedbackWithdrawQuestion",
   qti,
-  gSchema.call,
+  g.call,
   withdrawalOf.bind({ held: keptWithdrawal }),
   [],
   [],
@@ -420,15 +420,15 @@ export const feedbackWithdrawQuestion = gSchema.updateProgram(
  * one at `read`, no change is inserted, so neither is the withdrawal, and the facts name no change:
  * "Fact of a change" refuses the call whole, and the caller reads again.
  */
-export const feedbackWithdrawClearing = gSchema.updateProgram(
+export const feedbackWithdrawClearing = g.updateProgram(
   "feedbackWithdrawClearing",
   qti,
-  gSchema.call,
-  gSchema.sequential(
-    gSchema.parallel(
-      gSchema
+  g.call,
+  g.sequential(
+    g.parallel(
+      g
         .transition(qti)
-        .params({ ...rowParams, read: gSchema.natural, seq: gSchema.natural })
+        .params({ ...rowParams, read: g.natural, seq: g.natural })
         .changes((u, p) => [
           u.insert(DocumentChange, (r) => {
             const { b, f } = r.vars({ b: DocumentChange, f: RevisionFloor });
@@ -458,7 +458,7 @@ export const feedbackWithdrawClearing = gSchema.updateProgram(
                 standing: Standing.value.live,
               })
               .atom(RevisionFloor, { floor: f.floor, source: ChangeSource.value.store })
-              .select(gSchema.eq(b.identifier, p.questionId))
+              .select(g.eq(b.identifier, p.questionId))
               .select(
                 r.antijoin(
                   otherLive.bind({
@@ -476,11 +476,11 @@ export const feedbackWithdrawClearing = gSchema.updateProgram(
                   questionId: p.questionId,
                 }),
               )
-              .select(gSchema.eq(gSchema.sub(p.seq, 1n), gSchema.cast(gSchema.int8, p.read)))
+              .select(g.eq(g.sub(p.seq, 1n), g.cast(g.int8, p.read)))
               .project({
                 createdAt: b.createdAt,
                 floor: f.floor,
-                hasMetadata: gSchema.bool.of(true),
+                hasMetadata: g.bool.of(true),
                 hasOwner: b.hasOwner,
                 hasTools: b.hasTools,
                 identifier: b.identifier,
@@ -498,10 +498,10 @@ export const feedbackWithdrawClearing = gSchema.updateProgram(
         ]),
       metadataFacts,
     ),
-    gSchema.parallel(
-      gSchema
+    g.parallel(
+      g
         .transition(qti)
-        .params({ ...rowParams, read: gSchema.natural, seq: gSchema.natural })
+        .params({ ...rowParams, read: g.natural, seq: g.natural })
         .changes((u, p) => [
           u.insert(ChangeRevision, (r) => {
             const { c, f } = r.vars({ c: ChangeRevision, f: RevisionFloor });
@@ -531,7 +531,7 @@ export const feedbackWithdrawClearing = gSchema.updateProgram(
                   questionId: p.questionId,
                 }),
               )
-              .select(gSchema.eq(gSchema.sub(p.seq, 1n), gSchema.cast(gSchema.int8, p.read)))
+              .select(g.eq(g.sub(p.seq, 1n), g.cast(g.int8, p.read)))
               .project({
                 floor: f.floor,
                 identifier: p.questionId,
@@ -555,10 +555,10 @@ export const feedbackWithdrawClearing = gSchema.updateProgram(
  * and its question's record of it, every field stated (TimeBack's row ids, times, `__v` and soft
  * deletes).
  */
-export const feedbackLoad = gSchema.updateProgram(
+export const feedbackLoad = g.updateProgram(
   "feedbackLoad",
   qti,
-  gSchema.call,
+  g.call,
   feedbackFacts,
   [],
   [],
@@ -569,9 +569,9 @@ export const feedbackLoad = gSchema.updateProgram(
  * The named identifiers' feedback rows as stored, every field of them, their text's bytes whole:
  * what a load wrote, read back by the loader.
  */
-export const feedbackRowsOf = gSchema
+export const feedbackRowsOf = g
   .query("feedbackRowsOf", qti)
-  .params({ keys: gSchema.relationParam({ identifier: FeedbackRef }) })
+  .params({ keys: g.relationParam({ identifier: FeedbackRef }) })
   .rule((r, p) => {
     const { s, t } = r.vars({ s: Feedback, t: FeedbackText });
     return r
@@ -609,7 +609,7 @@ export const feedbackRowsOf = gSchema
  * An identifier's live feedback row, its ordinal and type: no row where none is live (DELETE's
  * 404).
  */
-export const liveFeedbackOf = gSchema
+export const liveFeedbackOf = g
   .query("liveFeedbackOf", qti)
   .params({ identifier: FeedbackRef })
   .rule((r, p) => {
@@ -623,7 +623,7 @@ export const liveFeedbackOf = gSchema
  * The question a feedback row names, and how many live QUESTION feedback name it, that row among
  * them where it is one: no row where it names none.
  */
-export const feedbackQuestionOf = gSchema
+export const feedbackQuestionOf = g
   .query("feedbackQuestionOf", qti)
   .params({ identifier: FeedbackRef, ordinal: FeedbackOrdinal })
   .rule((r, p) => {
@@ -650,5 +650,5 @@ export const feedbackQuestionOf = gSchema
         questionId: q.questionId,
       })
       .select(r.antijoin(LiveQuestionFeedback, { questionId: q.questionId }))
-      .project({ live: gSchema.int8.of(0n), questionId: q.questionId });
+      .project({ live: g.int8.of(0n), questionId: q.questionId });
   });

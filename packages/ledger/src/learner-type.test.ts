@@ -11,7 +11,7 @@
  *
  * @module
  */
-import * as gSchema from "@bjornpagen/grizzle/schema";
+import * as g from "@bjornpagen/grizzle/schema"
 import { assert, describe, it } from "@effect/vitest";
 import { regex } from "arkregex";
 import { rootLevel } from "@qti-pie/qti/level.schema.ts";
@@ -35,11 +35,11 @@ const grader = {
   version: "rubric-score-1",
 } as const;
 /** Printable ASCII of 1 to 255 characters, a OneRoster sourcedId: metis's TimebackUser's pattern. */
-const sourcedId = gSchema.regex("^[\\x20-\\x7E]{1,255}$");
+const sourcedId = g.regex("^[\\x20-\\x7E]{1,255}$");
 /** A Clerk user's id, the stand-in's. */
-const ClerkUser = gSchema.str.matchingWithin(gSchema.regexDotAll("^.+$"), 255);
+const ClerkUser = g.str.matchingWithin(g.regexDotAll("^.+$"), 255);
 /** The stand-in session: the verified Clerk user. */
-const Session = gSchema.claims("Session", { sub: ClerkUser }, gSchema.fromToken);
+const Session = g.claims("Session", { sub: ClerkUser }, g.fromToken);
 
 /**
  * The chain up to the ledger under `root`, its learner of type `type` through a Clerk account of its own; `type` is
@@ -49,8 +49,8 @@ const Session = gSchema.claims("Session", { sub: ClerkUser }, gSchema.fromToken)
  * @param type - The learner type.
  * @returns The ledger level, and every declaration the chain's installation needs.
  */
-const chainOf = <const Root extends string, const T extends gSchema.Refinement<string, gSchema.Text, string>>(root: Root, type: T) => {
-  const Account = gSchema.relation(`${root}Account`, { clerk: ClerkUser, person: type }, (r) => [r.clerk]);
+const chainOf = <const Root extends string, const T extends g.Refinement<string, g.Text, string>>(root: Root, type: T) => {
+  const Account = g.relation(`${root}Account`, { clerk: ClerkUser, person: type }, (r) => [r.clerk]);
   const access = rootLevel(`${root}_access`, [Account], [Session]);
   const registry = registryOf(root, rubricsOf(root, qtiOf(root, qtiStoredOf(root))), {
     catEngines: [{ engine: "probe-engine", hrefs: ["https://engine.invalid/cat"] }],
@@ -69,13 +69,13 @@ const chainOf = <const Root extends string, const T extends gSchema.Refinement<s
 };
 
 /** metis's TimebackUser: 255 bytes, admitted. */
-const TimebackUser = gSchema.refinement("TimebackUser", gSchema.str.matchingWithin(sourcedId, 255));
+const TimebackUser = g.refinement("TimebackUser", g.str.matchingWithin(sourcedId, 255));
 /** The widest learner the ledger's keys hold: exactly {@link learnerKeyBytes} bytes, admitted. */
-const Widest = gSchema.refinement("Widest", gSchema.str.matchingWithin(sourcedId, learnerKeyBytes));
+const Widest = g.refinement("Widest", g.str.matchingWithin(sourcedId, learnerKeyBytes));
 /** One byte past the room: refused at ledgerOf. */
-const Past = gSchema.refinement("Past", gSchema.str.matchingWithin(sourcedId, 804));
+const Past = g.refinement("Past", g.str.matchingWithin(sourcedId, 804));
 /** A refinement of a text of no stated bound: refused at ledgerOf. */
-const Unbounded = gSchema.refinement("Unbounded", gSchema.str.matching(sourcedId));
+const Unbounded = g.refinement("Unbounded", g.str.matching(sourcedId));
 
 const timeback = chainOf("timeback", TimebackUser);
 export const timebackLedger = ledgerOf("timeback", timeback.registry, { ...timeback.binding, type: TimebackUser });

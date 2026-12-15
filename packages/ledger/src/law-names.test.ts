@@ -26,7 +26,7 @@
  *
  * @module
  */
-import * as gSchema from "@bjornpagen/grizzle/schema";
+import * as g from "@bjornpagen/grizzle/schema"
 import { assert, describe, it } from "@effect/vitest";
 import { regex } from "arkregex";
 import { rootLevel } from "@qti-pie/qti/level.schema.ts";
@@ -55,13 +55,13 @@ const grader = {
  * The probe application's learner type, declared as an application's is, metis's TimebackUser exactly: printable
  * ASCII of 1 to 255 characters (a OneRoster sourcedId), within the ledger's key bound.
  */
-const ProbeLearner = gSchema.refinement("ProbeLearner", gSchema.str.matchingWithin(gSchema.regex("^[\\x20-\\x7E]{1,255}$"), 255));
+const ProbeLearner = g.refinement("ProbeLearner", g.str.matchingWithin(g.regex("^[\\x20-\\x7E]{1,255}$"), 255));
 /** A Clerk user's id, the stand-in's. */
-const ClerkUser = gSchema.str.matchingWithin(gSchema.regexDotAll("^.+$"), 255);
+const ClerkUser = g.str.matchingWithin(g.regexDotAll("^.+$"), 255);
 /** The stand-in session: the verified Clerk user. */
-const Session = gSchema.claims("Session", { sub: ClerkUser }, gSchema.fromToken);
+const Session = g.claims("Session", { sub: ClerkUser }, g.fromToken);
 /** The stand-in account: a Clerk user beside the learner they sign in as. */
-const ClerkAccount = gSchema.relation("ClerkAccount", { clerk: ClerkUser, person: ProbeLearner }, (r) => [r.clerk]);
+const ClerkAccount = g.relation("ClerkAccount", { clerk: ClerkUser, person: ProbeLearner }, (r) => [r.clerk]);
 /** The stand-in's access level, a root below the ledger as metis's Access and Auth layers are. */
 const access = rootLevel("probe_access", [ClerkAccount], [Session]);
 /** The stand-in's learner: its type, and the session's `sub` through the account to its `person`. */
@@ -90,9 +90,9 @@ const delivery = deliveryOf("probe", ledger);
 const nameBytes = 63;
 
 /** A layer's own description: its name, its bases, and the members it lists. */
-type SchemaInfo = gSchema.Layer<string>["info"];
+type SchemaInfo = g.Layer<string>["info"];
 /** How a member lowers into its description. */
-type Lowering = gSchema.Member["decl"]["lowering"];
+type Lowering = g.Member["decl"]["lowering"];
 /** What descOf hands a lowering: the references it resolves. */
 type Lower = Parameters<Extract<Lowering, { readonly kind: "lowers" }>["lower"]>[0];
 /** A constraint's rule, as its lowered description states it. */
@@ -105,6 +105,7 @@ type Rule = Extract<ReturnType<Extract<Lowering, { readonly kind: "lowers" }>["l
 const lower: Lower = {
   foreign: () => ({ layer: "", root: "" }),
   fresh: (base) => base,
+  recipients: () => [{ installation: "", principal: "" }],
   ref: (decl) => decl.decl.name,
   rows: (name) => ({ kind: "param", name }),
   spanned: (node) => node,
@@ -135,7 +136,7 @@ interface Installation {
  * @param member - A layer's member.
  * @returns Its mode and key, or undefined.
  */
-const relationOf = (member: gSchema.Member): RelationView | undefined =>
+const relationOf = (member: g.Member): RelationView | undefined =>
   "mode" in member && typeof member.mode === "string" && "key" in member && Array.isArray(member.key)
     ? { key: member.key.map(String), mode: member.mode }
     : undefined;

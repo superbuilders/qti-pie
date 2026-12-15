@@ -1,4 +1,4 @@
-import * as gSchema from "@bjornpagen/grizzle/schema";
+import * as g from "@bjornpagen/grizzle/schema"
 import { maxFloat8 } from "#qti/qti/limits.schema.ts"
 import { declared } from "#qti/qti/law-entries.schema.ts"
 import { EntryPath, PackageName, QtiIdentifier, boundedText } from "#qti/qti/limits.schema.ts"
@@ -13,7 +13,7 @@ import { AdaptiveRefRole, Chars, CharsPattern, DocumentRoot, ItemTraitKind, Navi
  * (QTI 3.0.1 §5.98), so its last part is the one of ordinal `parts - 1`. Every test document has
  * one, and only a test's.
  */
-export const TestRoot = gSchema.relation(
+export const TestRoot = g.relation(
     "TestRoot",
     {
       package: PackageName,
@@ -31,7 +31,7 @@ export const TestRoot = gSchema.relation(
  * test, a part, a section or a member. Time limits, session controls and rubric blocks name a
  * scope here, each by one plain containment.
  */
-export const Scope = gSchema.relation(
+export const Scope = g.relation(
     "Scope",
     { package: PackageName, path: EntryPath, scopeKind: ScopeKind.one, start: natural },
     (r) => [r.package, r.path, r.start],
@@ -44,7 +44,7 @@ export const Scope = gSchema.relation(
  * identifier of any testPart"). Each part, section and member is contained here by its
  * identifier, role and position.
  */
-export const TestIdentifier = gSchema.relation(
+export const TestIdentifier = g.relation(
     "TestIdentifier",
     {
       identifier: QtiIdentifier,
@@ -61,7 +61,7 @@ export const TestIdentifier = gSchema.relation(
  * the test's parts from 0 in document order with no gap, below `parts`, its test's count of parts
  * restated from its `TestRoot`, and its two modes, both required.
  */
-export const TestPart = gSchema.relation(
+export const TestPart = g.relation(
     "TestPart",
     {
       navigation: NavigationMode.one,
@@ -80,13 +80,13 @@ export const TestPart = gSchema.relation(
 /**
  * Each titled test part's `title`. An untitled part has no row.
  */
-export const TestPartTitle = gSchema.relation(
+export const TestPartTitle = g.relation(
     "TestPartTitle",
     {
       package: PackageName,
       path: EntryPath,
       start: natural,
-      title: boundedText(512, (bytes) => gSchema.str.matchingWithin(CharsPattern, bytes)),
+      title: boundedText(512, (bytes) => g.str.matchingWithin(CharsPattern, bytes)),
     },
     (r) => [r.package, r.path, r.start],
   );
@@ -95,7 +95,7 @@ export const TestPartTitle = gSchema.relation(
  * Each section of a test, by its position: the position of the part that holds it, its
  * `identifier`, unique in the test, and its ordinal among its parent's sections.
  */
-export const Section = gSchema.relation(
+export const Section = g.relation(
     "Section",
     {
       identifier: QtiIdentifier,
@@ -113,7 +113,7 @@ export const Section = gSchema.relation(
  * Each section nested in another, by the nested section's position: its parent section's
  * position, before its own, so nesting is acyclic by construction.
  */
-export const Subsection = gSchema.relation(
+export const Subsection = g.relation(
     "Subsection",
     { package: PackageName, parent: natural, path: EntryPath, section: natural },
     (r) => [r.package, r.path, r.section],
@@ -122,7 +122,7 @@ export const Subsection = gSchema.relation(
 /**
  * Each section whose ordering shuffles (QTI 3.0.1 §5.98.1).
  */
-export const SectionShuffle = gSchema.relation("SectionShuffle", { package: PackageName, path: EntryPath, section: natural }, (r) => [r.package, r.path, r.section]);
+export const SectionShuffle = g.relation("SectionShuffle", { package: PackageName, path: EntryPath, section: natural }, (r) => [r.package, r.path, r.section]);
 
 /**
  * Each member of a test, an item reference that names an item document, by the reference's
@@ -132,7 +132,7 @@ export const SectionShuffle = gSchema.relation("SectionShuffle", { package: Pack
  * `k`, its place in delivery order from 0 in document order with no gap. A TimeBack test's external
  * references have no rows: QTI-service delivers those tests.
  */
-export const TestMember = gSchema.relation(
+export const TestMember = g.relation(
     "TestMember",
     {
       document: EntryPath,
@@ -162,7 +162,7 @@ export const TestMember = gSchema.relation(
  * variables"). Admission judges a read through a member of the test's own package, an item's
  * built-in and a name a variable mapping of the member gives (§7.47, §7.48), and writes no row.
  */
-export const ForeignPrefixedRead = gSchema.relation(
+export const ForeignPrefixedRead = g.relation(
     "ForeignPrefixedRead",
     {
       document: EntryPath,
@@ -181,7 +181,7 @@ export const ForeignPrefixedRead = gSchema.relation(
  * with the section's `identifier`: what a `section-identifier` filter matches ("Items in
  * sub-sections are included in this definition", QTI 3.0.1 §7.27.1).
  */
-export const ItemRefSection = gSchema.relation(
+export const ItemRefSection = g.relation(
     "ItemRefSection",
     {
       identifier: QtiIdentifier,
@@ -198,7 +198,7 @@ export const ItemRefSection = gSchema.relation(
  * publish from the item's own facts, so delivery's cross-document rules read the test's package
  * alone.
  */
-export const ItemRefTrait = gSchema.relation(
+export const ItemRefTrait = g.relation(
     "ItemRefTrait",
     { package: PackageName, path: EntryPath, start: natural, trait: ItemTraitKind.one },
     (r) => [r.package, r.path, r.start, r.trait],
@@ -220,7 +220,7 @@ export const adaptiveHrefBytes = 2048;
  * Each adaptive section of a test (CAT 1.0), by the section's position: its `identifier`, the
  * position of its part, and its engine's reference as written, `engine`.
  */
-export const AdaptiveSection = gSchema.relation(
+export const AdaptiveSection = g.relation(
     "AdaptiveSection",
     {
       engine: Chars,
@@ -237,10 +237,10 @@ export const AdaptiveSection = gSchema.relation(
  * Each reference of an adaptive section by its role (its settings, usage data or metadata), with
  * its href as written.
  */
-export const AdaptiveRef = gSchema.relation(
+export const AdaptiveRef = g.relation(
     "AdaptiveRef",
     {
-      href: boundedText(adaptiveHrefBytes, (bytes) => gSchema.str.matchingWithin(CharsPattern, bytes)),
+      href: boundedText(adaptiveHrefBytes, (bytes) => g.str.matchingWithin(CharsPattern, bytes)),
       package: PackageName,
       path: EntryPath,
       role: AdaptiveRefRole.one,
@@ -252,7 +252,7 @@ export const AdaptiveRef = gSchema.relation(
 /**
  * Each reference of an adaptive section that resolves to an entry of its package, the entry's path.
  */
-export const AdaptiveRefTarget = gSchema.relation(
+export const AdaptiveRefTarget = g.relation(
     "AdaptiveRefTarget",
     {
       package: PackageName,
@@ -268,7 +268,7 @@ export const AdaptiveRefTarget = gSchema.relation(
  * Each member of an adaptive section's pool, by the member's position, restating its member's
  * item, the item's package and document.
  */
-export const AdaptivePoolItem = gSchema.relation(
+export const AdaptivePoolItem = g.relation(
     "AdaptivePoolItem",
     {
       document: EntryPath,
@@ -285,18 +285,18 @@ export const AdaptivePoolItem = gSchema.relation(
 /**
  * A scope's `max-time` in seconds (QTI 3.0.1 §5.141), finite and not negative.
  */
-export const MaxTime = gSchema.relation(
+export const MaxTime = g.relation(
     "MaxTime",
-    { package: PackageName, path: EntryPath, scope: natural, seconds: gSchema.float8 },
+    { package: PackageName, path: EntryPath, scope: natural, seconds: g.float8 },
     (r) => [r.package, r.path, r.scope],
   );
 
 /**
  * A scope's `min-time` in seconds (QTI 3.0.1 §5.141), finite and not negative.
  */
-export const MinTime = gSchema.relation(
+export const MinTime = g.relation(
     "MinTime",
-    { package: PackageName, path: EntryPath, scope: natural, seconds: gSchema.float8 },
+    { package: PackageName, path: EntryPath, scope: natural, seconds: g.float8 },
     (r) => [r.package, r.path, r.scope],
   );
 
@@ -305,9 +305,9 @@ export const MinTime = gSchema.relation(
  * least 1. A scope that writes `0`, unlimited, is an {@link UnlimitedAttempts} row instead; one that
  * writes none has neither, and its members take the nearest enclosing scope's, or QTI's default of 1.
  */
-export const MaxAttempts = gSchema.relation(
+export const MaxAttempts = g.relation(
     "MaxAttempts",
-    { attempts: gSchema.int4, package: PackageName, path: EntryPath, scope: natural },
+    { attempts: g.int4, package: PackageName, path: EntryPath, scope: natural },
     (r) => [r.package, r.path, r.scope],
   );
 
@@ -316,24 +316,24 @@ export const MaxAttempts = gSchema.relation(
  * (QTI 3.0.1 §5.80). Disjoint from {@link MaxAttempts}, which the extractor holds: a control writes
  * one value.
  */
-export const UnlimitedAttempts = gSchema.relation("UnlimitedAttempts", { package: PackageName, path: EntryPath, scope: natural }, (r) => [r.package, r.path, r.scope]);
+export const UnlimitedAttempts = g.relation("UnlimitedAttempts", { package: PackageName, path: EntryPath, scope: natural }, (r) => [r.package, r.path, r.scope]);
 
 /**
  * Each scope whose time limits allow a late submission (QTI 3.0.1 §5.141).
  */
-export const LateSubmission = gSchema.relation("LateSubmission", { package: PackageName, path: EntryPath, scope: natural }, (r) => [r.package, r.path, r.scope]);
+export const LateSubmission = g.relation("LateSubmission", { package: PackageName, path: EntryPath, scope: natural }, (r) => [r.package, r.path, r.scope]);
 
 /**
  * Each boolean setting a scope's item session control writes, with its value (QTI 3.0.1 §5.80).
  */
-export const SessionControl = gSchema.relation(
+export const SessionControl = g.relation(
     "SessionControl",
     {
       package: PackageName,
       path: EntryPath,
       scope: natural,
       setting: SessionSetting.one,
-      value: gSchema.bool,
+      value: g.bool,
     },
     (r) => [r.package, r.path, r.scope, r.setting],
   );
@@ -342,7 +342,7 @@ export const SessionControl = gSchema.relation(
  * Each test-local rule a test breaks, where the runtime does not deliver it: a sparse row, so a
  * delivered test is one negation probe.
  */
-export const UndeliverableTest = gSchema.relation(
+export const UndeliverableTest = g.relation(
     "UndeliverableTest",
     { package: PackageName, path: EntryPath, rule: UndeliveredRule.one },
     (r) => [r.package, r.path, r.rule],
@@ -382,169 +382,169 @@ export const testRelations = {
  */
 export const testLawsByName = {
   "Test facts": declared("Test facts", [
-    gSchema.inclusion(
-      "TestRoot_package_path_test_root_in_Document", gSchema.hidden, gSchema.on(TestRoot, (x) => [x.package, x.path, x.test, x.root]),
-      gSchema.on(Document, (x) => [x.package, x.path, x.identifier, x.root]),
+    g.inclusion(
+      "TestRoot_package_path_test_root_in_Document", g.hidden, g.on(TestRoot, (x) => [x.package, x.path, x.test, x.root]),
+      g.on(Document, (x) => [x.package, x.path, x.identifier, x.root]),
     ),
-    gSchema.inclusion(
-      "Document_where_package_path_in_TestRoot_package_path", gSchema.hidden, gSchema.on(
-        gSchema.select(Document, (d) => gSchema.eq(d.root, DocumentRoot.value.test)), (x) => [x.package, x.path]),
-      gSchema.on(TestRoot, (x) => [x.package, x.path]),
+    g.inclusion(
+      "Document_where_package_path_in_TestRoot_package_path", g.hidden, g.on(
+        g.select(Document, (d) => g.eq(d.root, DocumentRoot.value.test)), (x) => [x.package, x.path]),
+      g.on(TestRoot, (x) => [x.package, x.path]),
     ),
-    gSchema.inclusion("Scope_package_path_in_Document_package_path", gSchema.hidden, gSchema.on(Scope, (x) => [x.package, x.path]), gSchema.on(Document, (x) => [x.package, x.path])),
-    gSchema.inclusion(
-      "TestPart_package_path_start_scopeKind_in_Scope", gSchema.hidden, gSchema.on(TestPart, (x) => [x.package, x.path, x.start, x.scopeKind]),
-      gSchema.on(Scope, (x) => [x.package, x.path, x.start, x.scopeKind]),
+    g.inclusion("Scope_package_path_in_Document_package_path", g.hidden, g.on(Scope, (x) => [x.package, x.path]), g.on(Document, (x) => [x.package, x.path])),
+    g.inclusion(
+      "TestPart_package_path_start_scopeKind_in_Scope", g.hidden, g.on(TestPart, (x) => [x.package, x.path, x.start, x.scopeKind]),
+      g.on(Scope, (x) => [x.package, x.path, x.start, x.scopeKind]),
     ),
-    gSchema.key("TestPart_package_path_ordinal_key", gSchema.hidden, gSchema.on(TestPart, (x) => [x.package, x.path, x.ordinal])),
-    gSchema.key("TestPart_package_path_part_key", gSchema.hidden, gSchema.on(TestPart, (x) => [x.package, x.path, x.part])),
-    gSchema.inclusion(
-      "TestPart_where_package_path_pred_ordinal_in_TestPart", gSchema.hidden, gSchema.on(
-        gSchema.select(TestPart, (p) => gSchema.gt(p.ordinal, 0n)), (x) => [x.package, x.path, gSchema.pred(x.ordinal)]),
-      gSchema.on(TestPart, (x) => [x.package, x.path, x.ordinal]),
+    g.key("TestPart_package_path_ordinal_key", g.hidden, g.on(TestPart, (x) => [x.package, x.path, x.ordinal])),
+    g.key("TestPart_package_path_part_key", g.hidden, g.on(TestPart, (x) => [x.package, x.path, x.part])),
+    g.inclusion(
+      "TestPart_where_package_path_pred_ordinal_in_TestPart", g.hidden, g.on(
+        g.select(TestPart, (p) => g.gt(p.ordinal, 0n)), (x) => [x.package, x.path, g.pred(x.ordinal)]),
+      g.on(TestPart, (x) => [x.package, x.path, x.ordinal]),
     ),
-    gSchema.inclusion(
-      "TestPartTitle_package_path_start_in_TestPart_package_path_start", gSchema.hidden, gSchema.on(TestPartTitle, (x) => [x.package, x.path, x.start]),
-      gSchema.on(TestPart, (x) => [x.package, x.path, x.start]),
+    g.inclusion(
+      "TestPartTitle_package_path_start_in_TestPart_package_path_start", g.hidden, g.on(TestPartTitle, (x) => [x.package, x.path, x.start]),
+      g.on(TestPart, (x) => [x.package, x.path, x.start]),
     ),
-    gSchema.inclusion(
-      "TestRoot_package_path_pred_parts_in_TestPart", gSchema.hidden, gSchema.on(TestRoot, (x) => [x.package, x.path, gSchema.pred(x.parts)]),
-      gSchema.on(TestPart, (x) => [x.package, x.path, x.ordinal]),
+    g.inclusion(
+      "TestRoot_package_path_pred_parts_in_TestPart", g.hidden, g.on(TestRoot, (x) => [x.package, x.path, g.pred(x.parts)]),
+      g.on(TestPart, (x) => [x.package, x.path, x.ordinal]),
     ),
-    gSchema.tupleConstraint("Test_parts_counted", gSchema.hidden, TestRoot, (t) => gSchema.ge(t.parts, 1n)),
-    gSchema.inclusion("TestIdentifier_package_path_in_TestRoot_package_path", gSchema.hidden, gSchema.on(TestIdentifier, (x) => [x.package, x.path]), gSchema.on(TestRoot, (x) => [x.package, x.path])),
-    gSchema.inclusion(
-      "TestPart_in_TestIdentifier", gSchema.hidden, gSchema.on(TestPart, (x) => [x.package, x.path, x.part, x.scopeKind, x.start]),
-      gSchema.on(TestIdentifier, (x) => [x.package, x.path, x.identifier, x.scopeKind, x.start]),
+    g.tupleConstraint("Test_parts_counted", g.hidden, TestRoot, (t) => g.ge(t.parts, 1n)),
+    g.inclusion("TestIdentifier_package_path_in_TestRoot_package_path", g.hidden, g.on(TestIdentifier, (x) => [x.package, x.path]), g.on(TestRoot, (x) => [x.package, x.path])),
+    g.inclusion(
+      "TestPart_in_TestIdentifier", g.hidden, g.on(TestPart, (x) => [x.package, x.path, x.part, x.scopeKind, x.start]),
+      g.on(TestIdentifier, (x) => [x.package, x.path, x.identifier, x.scopeKind, x.start]),
     ),
-    gSchema.inclusion(
-      "Section_in_TestIdentifier", gSchema.hidden, gSchema.on(Section, (x) => [x.package, x.path, x.identifier, x.scopeKind, x.start]),
-      gSchema.on(TestIdentifier, (x) => [x.package, x.path, x.identifier, x.scopeKind, x.start]),
+    g.inclusion(
+      "Section_in_TestIdentifier", g.hidden, g.on(Section, (x) => [x.package, x.path, x.identifier, x.scopeKind, x.start]),
+      g.on(TestIdentifier, (x) => [x.package, x.path, x.identifier, x.scopeKind, x.start]),
     ),
-    gSchema.inclusion(
-      "TestMember_in_TestIdentifier", gSchema.hidden, gSchema.on(TestMember, (x) => [x.package, x.path, x.item, x.scopeKind, x.start]),
-      gSchema.on(TestIdentifier, (x) => [x.package, x.path, x.identifier, x.scopeKind, x.start]),
+    g.inclusion(
+      "TestMember_in_TestIdentifier", g.hidden, g.on(TestMember, (x) => [x.package, x.path, x.item, x.scopeKind, x.start]),
+      g.on(TestIdentifier, (x) => [x.package, x.path, x.identifier, x.scopeKind, x.start]),
     ),
-    gSchema.inclusion(
-      "TestPart_package_path_parts_in_TestRoot", gSchema.hidden, gSchema.on(TestPart, (x) => [x.package, x.path, x.parts]),
-      gSchema.on(TestRoot, (x) => [x.package, x.path, x.parts]),
+    g.inclusion(
+      "TestPart_package_path_parts_in_TestRoot", g.hidden, g.on(TestPart, (x) => [x.package, x.path, x.parts]),
+      g.on(TestRoot, (x) => [x.package, x.path, x.parts]),
     ),
-    gSchema.tupleConstraint("Part_ordinal_below_parts", gSchema.hidden, TestPart, (p) => gSchema.lt(p.ordinal, p.parts)),
-    gSchema.inclusion(
-      "Section_package_path_start_scopeKind_in_Scope", gSchema.hidden, gSchema.on(Section, (x) => [x.package, x.path, x.start, x.scopeKind]),
-      gSchema.on(Scope, (x) => [x.package, x.path, x.start, x.scopeKind]),
+    g.tupleConstraint("Part_ordinal_below_parts", g.hidden, TestPart, (p) => g.lt(p.ordinal, p.parts)),
+    g.inclusion(
+      "Section_package_path_start_scopeKind_in_Scope", g.hidden, g.on(Section, (x) => [x.package, x.path, x.start, x.scopeKind]),
+      g.on(Scope, (x) => [x.package, x.path, x.start, x.scopeKind]),
     ),
-    gSchema.inclusion(
-      "Section_package_path_part_in_TestPart_package_path_start", gSchema.hidden, gSchema.on(Section, (x) => [x.package, x.path, x.part]),
-      gSchema.on(TestPart, (x) => [x.package, x.path, x.start]),
+    g.inclusion(
+      "Section_package_path_part_in_TestPart_package_path_start", g.hidden, g.on(Section, (x) => [x.package, x.path, x.part]),
+      g.on(TestPart, (x) => [x.package, x.path, x.start]),
     ),
-    gSchema.key("Section_package_path_identifier_key", gSchema.hidden, gSchema.on(Section, (x) => [x.package, x.path, x.identifier])),
-    gSchema.inclusion(
-      "Subsection_package_path_section_in_Section_package_path_start", gSchema.hidden, gSchema.on(Subsection, (x) => [x.package, x.path, x.section]),
-      gSchema.on(Section, (x) => [x.package, x.path, x.start]),
+    g.key("Section_package_path_identifier_key", g.hidden, g.on(Section, (x) => [x.package, x.path, x.identifier])),
+    g.inclusion(
+      "Subsection_package_path_section_in_Section_package_path_start", g.hidden, g.on(Subsection, (x) => [x.package, x.path, x.section]),
+      g.on(Section, (x) => [x.package, x.path, x.start]),
     ),
-    gSchema.inclusion(
-      "Subsection_package_path_parent_in_Section_package_path_start", gSchema.hidden, gSchema.on(Subsection, (x) => [x.package, x.path, x.parent]),
-      gSchema.on(Section, (x) => [x.package, x.path, x.start]),
+    g.inclusion(
+      "Subsection_package_path_parent_in_Section_package_path_start", g.hidden, g.on(Subsection, (x) => [x.package, x.path, x.parent]),
+      g.on(Section, (x) => [x.package, x.path, x.start]),
     ),
-    gSchema.tupleConstraint("Subsection_after_parent", gSchema.hidden, Subsection, (s) => gSchema.lt(s.parent, s.section)),
-    gSchema.inclusion(
-      "SectionShuffle_package_path_section_in_Section", gSchema.hidden, gSchema.on(SectionShuffle, (x) => [x.package, x.path, x.section]),
-      gSchema.on(Section, (x) => [x.package, x.path, x.start]),
+    g.tupleConstraint("Subsection_after_parent", g.hidden, Subsection, (s) => g.lt(s.parent, s.section)),
+    g.inclusion(
+      "SectionShuffle_package_path_section_in_Section", g.hidden, g.on(SectionShuffle, (x) => [x.package, x.path, x.section]),
+      g.on(Section, (x) => [x.package, x.path, x.start]),
     ),
-    gSchema.inclusion(
-      "TestMember_in_DocumentReference", gSchema.hidden, gSchema.on(TestMember, (x) => [x.package, x.path, x.start, x.name, x.kind]),
-      gSchema.on(DocumentReference, (x) => [x.package, x.path, x.start, x.name, x.kind]),
+    g.inclusion(
+      "TestMember_in_DocumentReference", g.hidden, g.on(TestMember, (x) => [x.package, x.path, x.start, x.name, x.kind]),
+      g.on(DocumentReference, (x) => [x.package, x.path, x.start, x.name, x.kind]),
     ),
-    gSchema.inclusion(
-      "TestMember_itemPackage_document_root_in_Document", gSchema.hidden, gSchema.on(TestMember, (x) => [x.itemPackage, x.document, x.root]),
-      gSchema.on(Document, (x) => [x.package, x.path, x.root]),
+    g.inclusion(
+      "TestMember_itemPackage_document_root_in_Document", g.hidden, g.on(TestMember, (x) => [x.itemPackage, x.document, x.root]),
+      g.on(Document, (x) => [x.package, x.path, x.root]),
     ),
-    gSchema.inclusion(
-      "TestMember_package_path_start_scopeKind_in_Scope", gSchema.hidden, gSchema.on(TestMember, (x) => [x.package, x.path, x.start, x.scopeKind]),
-      gSchema.on(Scope, (x) => [x.package, x.path, x.start, x.scopeKind]),
+    g.inclusion(
+      "TestMember_package_path_start_scopeKind_in_Scope", g.hidden, g.on(TestMember, (x) => [x.package, x.path, x.start, x.scopeKind]),
+      g.on(Scope, (x) => [x.package, x.path, x.start, x.scopeKind]),
     ),
-    gSchema.inclusion(
-      "TestMember_package_path_section_part_in_Section", gSchema.hidden, gSchema.on(TestMember, (x) => [x.package, x.path, x.section, x.part]),
-      gSchema.on(Section, (x) => [x.package, x.path, x.start, x.part]),
+    g.inclusion(
+      "TestMember_package_path_section_part_in_Section", g.hidden, g.on(TestMember, (x) => [x.package, x.path, x.section, x.part]),
+      g.on(Section, (x) => [x.package, x.path, x.start, x.part]),
     ),
-    gSchema.key("TestMember_package_path_k_key", gSchema.hidden, gSchema.on(TestMember, (x) => [x.package, x.path, x.k])),
-    gSchema.key("TestMember_package_path_item_key", gSchema.hidden, gSchema.on(TestMember, (x) => [x.package, x.path, x.item])),
-    gSchema.inclusion(
-      "TestMember_where_package_path_pred_k_in_TestMember", gSchema.hidden, gSchema.on(
-        gSchema.select(TestMember, (m) => gSchema.gt(m.k, 0n)), (x) => [x.package, x.path, gSchema.pred(x.k)]),
-      gSchema.on(TestMember, (x) => [x.package, x.path, x.k]),
+    g.key("TestMember_package_path_k_key", g.hidden, g.on(TestMember, (x) => [x.package, x.path, x.k])),
+    g.key("TestMember_package_path_item_key", g.hidden, g.on(TestMember, (x) => [x.package, x.path, x.item])),
+    g.inclusion(
+      "TestMember_where_package_path_pred_k_in_TestMember", g.hidden, g.on(
+        g.select(TestMember, (m) => g.gt(m.k, 0n)), (x) => [x.package, x.path, g.pred(x.k)]),
+      g.on(TestMember, (x) => [x.package, x.path, x.k]),
     ),
-    gSchema.inclusion(
-      "ItemRefSection_package_path_start_in_TestMember", gSchema.hidden, gSchema.on(ItemRefSection, (x) => [x.package, x.path, x.start]),
-      gSchema.on(TestMember, (x) => [x.package, x.path, x.start]),
+    g.inclusion(
+      "ItemRefSection_package_path_start_in_TestMember", g.hidden, g.on(ItemRefSection, (x) => [x.package, x.path, x.start]),
+      g.on(TestMember, (x) => [x.package, x.path, x.start]),
     ),
-    gSchema.inclusion(
-      "ItemRefSection_in_Section", gSchema.hidden, gSchema.on(ItemRefSection, (x) => [x.package, x.path, x.section, x.identifier]),
-      gSchema.on(Section, (x) => [x.package, x.path, x.start, x.identifier]),
+    g.inclusion(
+      "ItemRefSection_in_Section", g.hidden, g.on(ItemRefSection, (x) => [x.package, x.path, x.section, x.identifier]),
+      g.on(Section, (x) => [x.package, x.path, x.start, x.identifier]),
     ),
-    gSchema.inclusion(
-      "ItemRefTrait_package_path_start_in_TestMember", gSchema.hidden, gSchema.on(ItemRefTrait, (x) => [x.package, x.path, x.start]),
-      gSchema.on(TestMember, (x) => [x.package, x.path, x.start]),
+    g.inclusion(
+      "ItemRefTrait_package_path_start_in_TestMember", g.hidden, g.on(ItemRefTrait, (x) => [x.package, x.path, x.start]),
+      g.on(TestMember, (x) => [x.package, x.path, x.start]),
     ),
-    gSchema.inclusion(
-      "AdaptiveSection_in_Section", gSchema.hidden, gSchema.on(AdaptiveSection, (x) => [x.package, x.path, x.section, x.identifier, x.part]),
-      gSchema.on(Section, (x) => [x.package, x.path, x.start, x.identifier, x.part]),
+    g.inclusion(
+      "AdaptiveSection_in_Section", g.hidden, g.on(AdaptiveSection, (x) => [x.package, x.path, x.section, x.identifier, x.part]),
+      g.on(Section, (x) => [x.package, x.path, x.start, x.identifier, x.part]),
     ),
-    gSchema.inclusion(
-      "AdaptiveRef_package_path_section_in_AdaptiveSection", gSchema.hidden, gSchema.on(AdaptiveRef, (x) => [x.package, x.path, x.section]),
-      gSchema.on(AdaptiveSection, (x) => [x.package, x.path, x.section]),
+    g.inclusion(
+      "AdaptiveRef_package_path_section_in_AdaptiveSection", g.hidden, g.on(AdaptiveRef, (x) => [x.package, x.path, x.section]),
+      g.on(AdaptiveSection, (x) => [x.package, x.path, x.section]),
     ),
-    gSchema.inclusion(
-      "AdaptiveRefTarget_package_path_section_role_in_AdaptiveRef", gSchema.hidden, gSchema.on(AdaptiveRefTarget, (x) => [x.package, x.path, x.section, x.role]),
-      gSchema.on(AdaptiveRef, (x) => [x.package, x.path, x.section, x.role]),
+    g.inclusion(
+      "AdaptiveRefTarget_package_path_section_role_in_AdaptiveRef", g.hidden, g.on(AdaptiveRefTarget, (x) => [x.package, x.path, x.section, x.role]),
+      g.on(AdaptiveRef, (x) => [x.package, x.path, x.section, x.role]),
     ),
-    gSchema.inclusion(
-      "AdaptivePoolItem_package_path_section_in_AdaptiveSection", gSchema.hidden, gSchema.on(AdaptivePoolItem, (x) => [x.package, x.path, x.section]),
-      gSchema.on(AdaptiveSection, (x) => [x.package, x.path, x.section]),
+    g.inclusion(
+      "AdaptivePoolItem_package_path_section_in_AdaptiveSection", g.hidden, g.on(AdaptivePoolItem, (x) => [x.package, x.path, x.section]),
+      g.on(AdaptiveSection, (x) => [x.package, x.path, x.section]),
     ),
-    gSchema.inclusion(
-      "AdaptivePoolItem_in_TestMember", gSchema.hidden, gSchema.on(
+    g.inclusion(
+      "AdaptivePoolItem_in_TestMember", g.hidden, g.on(
         AdaptivePoolItem, (x) => [x.package, x.path, x.start, x.section, x.item, x.itemPackage, x.document]),
-      gSchema.on(TestMember, (x) => [x.package, x.path, x.start, x.section, x.item, x.itemPackage, x.document]),
+      g.on(TestMember, (x) => [x.package, x.path, x.start, x.section, x.item, x.itemPackage, x.document]),
     ),
-    gSchema.inclusion("MaxTime_package_path_scope_in_Scope_package_path_start", gSchema.hidden, gSchema.on(MaxTime, (x) => [x.package, x.path, x.scope]), gSchema.on(Scope, (x) => [x.package, x.path, x.start])),
-    gSchema.tupleConstraint("Max_time_finite", gSchema.hidden, MaxTime, (t) =>
-      gSchema.and(gSchema.ge(t.seconds, gSchema.float8.of("0.0")), gSchema.le(t.seconds, gSchema.float8.of(maxFloat8))),
+    g.inclusion("MaxTime_package_path_scope_in_Scope_package_path_start", g.hidden, g.on(MaxTime, (x) => [x.package, x.path, x.scope]), g.on(Scope, (x) => [x.package, x.path, x.start])),
+    g.tupleConstraint("Max_time_finite", g.hidden, MaxTime, (t) =>
+      g.and(g.ge(t.seconds, g.float8.of("0.0")), g.le(t.seconds, g.float8.of(maxFloat8))),
     ),
-    gSchema.inclusion("MinTime_package_path_scope_in_Scope_package_path_start", gSchema.hidden, gSchema.on(MinTime, (x) => [x.package, x.path, x.scope]), gSchema.on(Scope, (x) => [x.package, x.path, x.start])),
-    gSchema.tupleConstraint("Min_time_finite", gSchema.hidden, MinTime, (t) =>
-      gSchema.and(gSchema.ge(t.seconds, gSchema.float8.of("0.0")), gSchema.le(t.seconds, gSchema.float8.of(maxFloat8))),
+    g.inclusion("MinTime_package_path_scope_in_Scope_package_path_start", g.hidden, g.on(MinTime, (x) => [x.package, x.path, x.scope]), g.on(Scope, (x) => [x.package, x.path, x.start])),
+    g.tupleConstraint("Min_time_finite", g.hidden, MinTime, (t) =>
+      g.and(g.ge(t.seconds, g.float8.of("0.0")), g.le(t.seconds, g.float8.of(maxFloat8))),
     ),
-    gSchema.inclusion(
-      "MaxAttempts_package_path_scope_in_Scope_package_path_start", gSchema.hidden, gSchema.on(MaxAttempts, (x) => [x.package, x.path, x.scope]),
-      gSchema.on(Scope, (x) => [x.package, x.path, x.start]),
+    g.inclusion(
+      "MaxAttempts_package_path_scope_in_Scope_package_path_start", g.hidden, g.on(MaxAttempts, (x) => [x.package, x.path, x.scope]),
+      g.on(Scope, (x) => [x.package, x.path, x.start]),
     ),
-    gSchema.tupleConstraint("Max_attempts_counted", gSchema.hidden, MaxAttempts, (a) => gSchema.ge(a.attempts, 1n)),
-    gSchema.inclusion(
-      "UnlimitedAttempts_package_path_scope_in_Scope", gSchema.hidden, gSchema.on(UnlimitedAttempts, (x) => [x.package, x.path, x.scope]),
-      gSchema.on(Scope, (x) => [x.package, x.path, x.start]),
+    g.tupleConstraint("Max_attempts_counted", g.hidden, MaxAttempts, (a) => g.ge(a.attempts, 1n)),
+    g.inclusion(
+      "UnlimitedAttempts_package_path_scope_in_Scope", g.hidden, g.on(UnlimitedAttempts, (x) => [x.package, x.path, x.scope]),
+      g.on(Scope, (x) => [x.package, x.path, x.start]),
     ),
-    gSchema.inclusion(
-      "LateSubmission_package_path_scope_in_Scope_package_path_start", gSchema.hidden, gSchema.on(LateSubmission, (x) => [x.package, x.path, x.scope]),
-      gSchema.on(Scope, (x) => [x.package, x.path, x.start]),
+    g.inclusion(
+      "LateSubmission_package_path_scope_in_Scope_package_path_start", g.hidden, g.on(LateSubmission, (x) => [x.package, x.path, x.scope]),
+      g.on(Scope, (x) => [x.package, x.path, x.start]),
     ),
-    gSchema.inclusion(
-      "SessionControl_package_path_scope_in_Scope_package_path_start", gSchema.hidden, gSchema.on(SessionControl, (x) => [x.package, x.path, x.scope]),
-      gSchema.on(Scope, (x) => [x.package, x.path, x.start]),
+    g.inclusion(
+      "SessionControl_package_path_scope_in_Scope_package_path_start", g.hidden, g.on(SessionControl, (x) => [x.package, x.path, x.scope]),
+      g.on(Scope, (x) => [x.package, x.path, x.start]),
     ),
   ]),
   "Undelivered test": declared("Undelivered test", [
-    gSchema.inclusion("UndeliverableTest_package_path_in_TestRoot_package_path", gSchema.hidden, gSchema.on(UndeliverableTest, (x) => [x.package, x.path]), gSchema.on(TestRoot, (x) => [x.package, x.path])),
+    g.inclusion("UndeliverableTest_package_path_in_TestRoot_package_path", g.hidden, g.on(UndeliverableTest, (x) => [x.package, x.path]), g.on(TestRoot, (x) => [x.package, x.path])),
   ]),
   "Variable declared": declared("Variable declared", [
-    gSchema.inclusion(
-      "ForeignPrefixedRead_in_TestMember", gSchema.hidden, gSchema.on(ForeignPrefixedRead, (x) => [x.package, x.path, x.member, x.itemPackage, x.document]),
-      gSchema.on(TestMember, (x) => [x.package, x.path, x.start, x.itemPackage, x.document]),
+    g.inclusion(
+      "ForeignPrefixedRead_in_TestMember", g.hidden, g.on(ForeignPrefixedRead, (x) => [x.package, x.path, x.member, x.itemPackage, x.document]),
+      g.on(TestMember, (x) => [x.package, x.path, x.start, x.itemPackage, x.document]),
     ),
-    gSchema.inclusion(
-      "ForeignPrefixedRead_in_DeclarationName", gSchema.hidden, gSchema.on(ForeignPrefixedRead, (x) => [x.itemPackage, x.document, x.identifier]),
-      gSchema.on(DeclarationName, (x) => [x.package, x.path, x.identifier]),
+    g.inclusion(
+      "ForeignPrefixedRead_in_DeclarationName", g.hidden, g.on(ForeignPrefixedRead, (x) => [x.itemPackage, x.document, x.identifier]),
+      g.on(DeclarationName, (x) => [x.package, x.path, x.identifier]),
     ),
   ]),
 } as const;

@@ -18,7 +18,7 @@
  *
  * @module
  */
-import type * as gSchema from "@bjornpagen/grizzle/schema";
+import type * as g from "@bjornpagen/grizzle/schema"
 import { gradePart, gradeSitting, proofOf } from "@qti-pie/processing";
 import type {
   CarriedMember,
@@ -64,7 +64,7 @@ export interface EndParams extends GradeParams {
     readonly part: bigint;
   })[];
   readonly endReads: readonly {
-    readonly inputDigest: gSchema.Sha256;
+    readonly inputDigest: g.Sha256;
     readonly part: bigint;
     readonly readAt: bigint;
   }[];
@@ -86,7 +86,7 @@ export interface EndClosed {
   readonly duration: bigint;
   readonly identifier: string;
   readonly item: CompiledItem;
-  readonly package: gSchema.Sha256;
+  readonly package: g.Sha256;
   readonly path: string;
   readonly readAt: bigint;
   readonly responses: ReadonlyMap<string, Value>;
@@ -344,7 +344,7 @@ export const endGradesWith = Effect.fnUntraced(function* endGradesWith<E, R>(
     });
   const gradedOf = Effect.fnUntraced(function* gradedOf(
     members: readonly MemberGrade[],
-    inputDigest: gSchema.Sha256,
+    inputDigest: g.Sha256,
     at: bigint,
   ) {
     for (const member of members) {

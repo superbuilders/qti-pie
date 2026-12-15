@@ -1,7 +1,7 @@
 import { availableParallelism } from "node:os";
 import { Data, Effect, FileSystem, Option, Result, Schema } from "effect";
 import type { PlatformError } from "effect";
-import type * as gSchema from "@bjornpagen/grizzle/schema";
+import type * as g from "@bjornpagen/grizzle/schema"
 import { checkBudget, checkCount, packageBudget, readZip } from "#qti/package/zip.ts";
 import type { PackageTooLarge, ZipRefusal } from "#qti/package/zip.ts";
 import { parsePackagePath } from "#qti/qti/limits.ts";
@@ -99,7 +99,7 @@ export interface HeldFile {
  * its root), none for any other file.
  */
 export interface MediaFile {
-  readonly digest: gSchema.Sha256;
+  readonly digest: g.Sha256;
   readonly kind: "media";
   readonly path: PackagePath;
   readonly root: Option.Option<string>;

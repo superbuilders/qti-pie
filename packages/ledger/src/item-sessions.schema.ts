@@ -25,7 +25,7 @@
  *
  * @module
  */
-import * as gSchema from "@bjornpagen/grizzle/schema";
+import * as g from "@bjornpagen/grizzle/schema"
 import { catRegistrationViewsOf } from "#ledger/cat/registrations.schema.ts"
 import { named } from "#ledger/laws.schema.ts"
 import { type Declaration, layerName, levelOver } from "@qti-pie/qti/level.schema.ts"
@@ -60,7 +60,7 @@ export const itemSessionsOf = <const Root extends string, const Learner extends 
    * its item ref names, spec reading `package-item-ref`); one per pool item its sitting placed; and
    * an item stage's its one item.
    */
-  const stagedItems = gSchema
+  const stagedItems = g
     .query("stagedItems", ledger.layer)
     .rule((r) => {
       const {
@@ -103,17 +103,17 @@ export const itemSessionsOf = <const Root extends string, const Learner extends 
     });
 
   /** The rules of SittingStage, one per arm of its union. */
-const SittingStageRules = gSchema
+const SittingStageRules = g
       .query("SittingStageRules", ledger.layer)
       .rule((r) => {
         const { child, stage } = r.vars({ testStage: TestSession }).testStage;
 
-        return r.atom(TestSession, { child, stage }).project({ child, stage, test: gSchema.bool.of(true) });
+        return r.atom(TestSession, { child, stage }).project({ child, stage, test: g.bool.of(true) });
       })
       .rule((r) => {
         const { child, stage } = r.vars({ itemStage: ItemStage }).itemStage;
 
-        return r.atom(ItemStage, { child, stage }).project({ child, stage, test: gSchema.bool.of(false) });
+        return r.atom(ItemStage, { child, stage }).project({ child, stage, test: g.bool.of(false) });
       })
 
 /**
@@ -121,9 +121,9 @@ const SittingStageRules = gSchema
    * A stage is one of them, never both ("One sitting a stage"), so its item sessions are one
    * sitting's.
    */
-  const SittingStage = gSchema.derivedRelation("SittingStage", (r) => { const source = SittingStageRules.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { child: row.child, stage: row.stage, test: row.test }).project({ child: row.child, stage: row.stage, test: row.test }) });
+  const SittingStage = g.derivedRelation("SittingStage", (r) => { const source = SittingStageRules.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { child: row.child, stage: row.stage, test: row.test }).project({ child: row.child, stage: row.stage, test: row.test }) });
 
-  const ItemSession = gSchema.derivedRelation(
+  const ItemSession = g.derivedRelation(
     "ItemSession",
     (r) => {
       const { child, stage, package: pkg, path } = r.vars({ session: stagedItems.bind({}) }).session;
@@ -143,19 +143,19 @@ const SittingStageRules = gSchema
    * The sessions level's own: its layer over the ledger's, and the record of its relations and its bases'.
    */
   const level = levelOver(layerName(root, "sessions"), [ledger], [SittingStage, ItemSession, ...catRegistrations.relations], [
-      named("One sitting a stage", gSchema.key("SittingStage_child_stage_key", gSchema.hidden, gSchema.on(SittingStage, (x) => [x.child, x.stage]))),
+      named("One sitting a stage", g.key("SittingStage_child_stage_key", g.hidden, g.on(SittingStage, (x) => [x.child, x.stage]))),
       named(
         "Snapshot of its session",
-        gSchema.inclusion(
-          "ResponseSnapshot_child_stage_package_path_in_ItemSession", gSchema.hidden, gSchema.on(ResponseSnapshot, (x) => [x.child, x.stage, x.package, x.path]),
-          gSchema.on(ItemSession, (x) => [x.child, x.stage, x.package, x.path]),
+        g.inclusion(
+          "ResponseSnapshot_child_stage_package_path_in_ItemSession", g.hidden, g.on(ResponseSnapshot, (x) => [x.child, x.stage, x.package, x.path]),
+          g.on(ItemSession, (x) => [x.child, x.stage, x.package, x.path]),
         ),
       ),
       named(
         "Presented item session",
-        gSchema.inclusion(
-          "TestPresented_child_stage_package_path_in_ItemSession", gSchema.hidden, gSchema.on(TestPresented, (x) => [x.child, x.stage, x.package, x.path]),
-          gSchema.on(ItemSession, (x) => [x.child, x.stage, x.package, x.path]),
+        g.inclusion(
+          "TestPresented_child_stage_package_path_in_ItemSession", g.hidden, g.on(TestPresented, (x) => [x.child, x.stage, x.package, x.path]),
+          g.on(ItemSession, (x) => [x.child, x.stage, x.package, x.path]),
         ),
       ),
       ...catRegistrations.laws,

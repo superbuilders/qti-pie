@@ -7,7 +7,7 @@
  *
  * @module
  */
-import type * as gSchema from "@bjornpagen/grizzle/schema";
+import type * as g from "@bjornpagen/grizzle/schema"
 import { Effect, Result } from "effect";
 import { admitHeldEntries } from "@qti-pie/qti/import/admit.ts";
 import { packageNameOf, sha256Of } from "@qti-pie/qti/import/extract.ts";
@@ -24,7 +24,7 @@ import { parsePackagePath } from "@qti-pie/qti/qti/limits.ts";
  */
 export const nameOfFiles = (
   files: Readonly<Record<string, string | Uint8Array>>,
-): Promise<gSchema.Sha256> => {
+): Promise<g.Sha256> => {
   const encoder = new TextEncoder();
   const entries = Object.entries(files).map(([path, data]): HeldFile => ({
     bytes: typeof data === "string" ? encoder.encode(data) : data,
@@ -46,4 +46,4 @@ export const nameOfFiles = (
  * @param label - The case's label for the package.
  * @returns The name.
  */
-export const standInName = (label: string): gSchema.Sha256 => sha256Of(new TextEncoder().encode(label));
+export const standInName = (label: string): g.Sha256 => sha256Of(new TextEncoder().encode(label));

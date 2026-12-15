@@ -7,7 +7,7 @@
  * @module
  */
 
-import * as gSchema from "@bjornpagen/grizzle/schema";
+import * as g from "@bjornpagen/grizzle/schema"
 import { storedContentOf } from "@qti-pie/qti/qti/logins.schema.ts";
 import { DocumentRoot } from "@qti-pie/qti/qti/rosters.schema.ts";
 import {
@@ -106,11 +106,11 @@ const DocumentIdentifier = DocumentKey.heading.identifier;
  * every row created before it. Where the sum passes the greatest bigint it is the floor itself,
  * which the law refuses (v1 ordinal.ts createdOrdinalOf("ordinal")).
  */
-export const createdKeyOrdinal = gSchema.query("createdKeyOrdinal", qti).rule((r) => {
+export const createdKeyOrdinal = g.query("createdKeyOrdinal", qti).rule((r) => {
   const { f } = r.vars({ f: RevisionFloor });
-  const past = gSchema.add(gSchema.cast(gSchema.int8, gSchema.add(f.ordinal, 1n)), gSchema.epochMicros(gSchema.transactionTimestamp));
+  const past = g.add(g.cast(g.int8, g.add(f.ordinal, 1n)), g.epochMicros(g.transactionTimestamp));
   return r.atom(RevisionFloor, { ordinal: f.ordinal, source: ChangeSource.value.store }).project({
-    ordinal: gSchema.cond(gSchema.between(past, 0n, naturalTop), gSchema.cast(gSchema.natural, past), f.ordinal),
+    ordinal: g.cond(g.between(past, 0n, naturalTop), g.cast(g.natural, past), f.ordinal),
     ordinalFloor: f.ordinal,
   });
 });
@@ -119,12 +119,12 @@ export const createdKeyOrdinal = gSchema.query("createdKeyOrdinal", qti).rule((r
  * A key's ordinal, change seq and owner as a create, a continued change and a revival state them.
  */
 const changeParams = {
-  hasMetadata: gSchema.bool,
-  hasOwner: gSchema.bool,
-  hasTools: gSchema.bool,
+  hasMetadata: g.bool,
+  hasOwner: g.bool,
+  hasTools: g.bool,
   identifier: DocumentIdentifier,
   kind: DocumentRoot.one,
-  version: gSchema.natural,
+  version: g.natural,
 } as const;
 
 /**
@@ -133,7 +133,7 @@ const changeParams = {
  * no floor stands, so it inserts no change, and its key, which no change names, is refused
  * ("Current change").
  */
-const createChanges = gSchema
+const createChanges = g
   .transition(qti)
   .params({
     ...changeParams,
@@ -189,17 +189,17 @@ const createChanges = gSchema
 /**
  * Every fact a change states: {@link versionFacts} and its media files.
  */
-const changeFacts = gSchema.parallel(versionFacts, mediaFileFacts);
+const changeFacts = g.parallel(versionFacts, mediaFileFacts);
 
 /**
  * A create (v1 createWrite): {@link createChanges} and every fact the change states.
  */
-const createWriteChanges = gSchema.parallel(createChanges, versionFacts, mediaFileFacts);
+const createWriteChanges = g.parallel(createChanges, versionFacts, mediaFileFacts);
 
-export const createWrite = gSchema.updateProgram(
+export const createWrite = g.updateProgram(
   "createWrite",
   qti,
-  gSchema.call,
+  g.call,
   createWriteChanges,
   [],
   [],
@@ -210,7 +210,7 @@ export const createWrite = gSchema.updateProgram(
  * What a continued change and a revival read and state beside the key: the change they follow and
  * the one they insert.
  */
-const stepParams = { ...changeParams, read: gSchema.natural, seq: gSchema.natural } as const;
+const stepParams = { ...changeParams, read: g.natural, seq: g.natural } as const;
 
 /**
  * A change of a live key: inserted only where the change it read (`read`, with `seq` the one after)
@@ -220,13 +220,13 @@ const stepParams = { ...changeParams, read: gSchema.natural, seq: gSchema.natura
  * (`setsOwner`, its presence `hasOwner`, its row among the facts) or keeps with the presence the
  * change it follows names, so no pointer names another change.
  */
-const continueChanges = gSchema
+const continueChanges = g
   .transition(qti)
   .params({
     ...stepParams,
-    setsMetadata: gSchema.bool,
-    setsOwner: gSchema.bool,
-    setsTools: gSchema.bool,
+    setsMetadata: g.bool,
+    setsOwner: g.bool,
+    setsTools: g.bool,
     standing: Standing.one,
   })
   .changes((u, p) => [
@@ -248,21 +248,21 @@ const continueChanges = gSchema
           updatedAt: b.updatedAt,
         })
         .atom(RevisionFloor, { floor: f.floor, source: ChangeSource.value.store })
-        .select(gSchema.eq(gSchema.sub(p.seq, 1n), gSchema.cast(gSchema.int8, p.read)))
+        .select(g.eq(g.sub(p.seq, 1n), g.cast(g.int8, p.read)))
         .project({
           createdAt: b.createdAt,
           floor: f.floor,
-          hasMetadata: gSchema.cond(p.setsMetadata, p.hasMetadata, b.hasMetadata),
-          hasOwner: gSchema.cond(p.setsOwner, p.hasOwner, b.hasOwner),
-          hasTools: gSchema.cond(p.setsTools, p.hasTools, b.hasTools),
+          hasMetadata: g.cond(p.setsMetadata, p.hasMetadata, b.hasMetadata),
+          hasOwner: g.cond(p.setsOwner, p.hasOwner, b.hasOwner),
+          hasTools: g.cond(p.setsTools, p.hasTools, b.hasTools),
           identifier: p.identifier,
           kind: p.kind,
-          metadataSeq: gSchema.cond(p.setsMetadata, p.seq, b.metadataSeq),
-          ownerSeq: gSchema.cond(p.setsOwner, p.seq, b.ownerSeq),
+          metadataSeq: g.cond(p.setsMetadata, p.seq, b.metadataSeq),
+          ownerSeq: g.cond(p.setsOwner, p.seq, b.ownerSeq),
           seq: p.seq,
           source: ChangeSource.value.store,
           standing: p.standing,
-          toolsSeq: gSchema.cond(p.setsTools, p.seq, b.toolsSeq),
+          toolsSeq: g.cond(p.setsTools, p.seq, b.toolsSeq),
           updatedAt: stampedAfter(b.updatedAt, b.createdAt),
           version: p.version,
         });
@@ -283,7 +283,7 @@ const continueChanges = gSchema
           seq: p.read,
         })
         .atom(RevisionFloor, { floor: f.floor, source: ChangeSource.value.store })
-        .select(gSchema.eq(gSchema.sub(p.seq, 1n), gSchema.cast(gSchema.int8, p.read)))
+        .select(g.eq(g.sub(p.seq, 1n), g.cast(g.int8, p.read)))
         .project({
           floor: f.floor,
           identifier: p.identifier,
@@ -298,12 +298,12 @@ const continueChanges = gSchema
 /**
  * A continued change (v1 continueWrite): {@link continueChanges} and every fact the change states.
  */
-const continueWriteChanges = gSchema.parallel(continueChanges, versionFacts, mediaFileFacts);
+const continueWriteChanges = g.parallel(continueChanges, versionFacts, mediaFileFacts);
 
-export const continueWrite = gSchema.updateProgram(
+export const continueWrite = g.updateProgram(
   "continueWrite",
   qti,
-  gSchema.call,
+  g.call,
   continueWriteChanges,
   [],
   [],
@@ -316,7 +316,7 @@ export const continueWrite = gSchema.updateProgram(
  * greater of that change's and the floor, and its owner, metadata and a test's tools all set by
  * it.
  */
-const reviveChanges = gSchema
+const reviveChanges = g
   .transition(qti)
   .params(stepParams)
   .changes((u, p) => [
@@ -333,7 +333,7 @@ const reviveChanges = gSchema
           updatedAt: b.updatedAt,
         })
         .atom(RevisionFloor, { floor: f.floor, source: ChangeSource.value.store })
-        .select(gSchema.eq(gSchema.sub(p.seq, 1n), gSchema.cast(gSchema.int8, p.read)))
+        .select(g.eq(g.sub(p.seq, 1n), g.cast(g.int8, p.read)))
         .project({
           createdAt: stamp,
           floor: f.floor,
@@ -347,7 +347,7 @@ const reviveChanges = gSchema
           seq: p.seq,
           source: ChangeSource.value.store,
           standing: Standing.value.live,
-          toolsSeq: gSchema.cond(gSchema.eq(p.kind, DocumentRoot.value.test), p.seq, firstSeq),
+          toolsSeq: g.cond(g.eq(p.kind, DocumentRoot.value.test), p.seq, firstSeq),
           updatedAt: stamp,
           version: p.version,
         });
@@ -368,7 +368,7 @@ const reviveChanges = gSchema
           seq: p.read,
         })
         .atom(RevisionFloor, { floor: f.floor, source: ChangeSource.value.store })
-        .select(gSchema.eq(gSchema.sub(p.seq, 1n), gSchema.cast(gSchema.int8, p.read)))
+        .select(g.eq(g.sub(p.seq, 1n), g.cast(g.int8, p.read)))
         .project({
           floor: f.floor,
           identifier: p.identifier,
@@ -383,12 +383,12 @@ const reviveChanges = gSchema
 /**
  * A revival (v1 reviveWrite): {@link reviveChanges} and every fact the change states.
  */
-const reviveWriteChanges = gSchema.parallel(reviveChanges, versionFacts, mediaFileFacts);
+const reviveWriteChanges = g.parallel(reviveChanges, versionFacts, mediaFileFacts);
 
-export const reviveWrite = gSchema.updateProgram(
+export const reviveWrite = g.updateProgram(
   "reviveWrite",
   qti,
-  gSchema.call,
+  g.call,
   reviveWriteChanges,
   [],
   [],
@@ -404,12 +404,12 @@ export const reviveWrite = gSchema.updateProgram(
  * nothing). A change's `at` is the call's instant at its key, so a call holds at most one change of
  * a key: a key's history loads one call per change, each call a batch of many keys.
  */
-const loadWriteChanges = gSchema.parallel(loadChangeFacts, versionFacts, mediaFileFacts);
+const loadWriteChanges = g.parallel(loadChangeFacts, versionFacts, mediaFileFacts);
 
-export const loadWrite = gSchema.updateProgram(
+export const loadWrite = g.updateProgram(
   "loadWrite",
   qti,
-  gSchema.call,
+  g.call,
   loadWriteChanges,
   [],
   [],
@@ -422,11 +422,11 @@ export const loadWrite = gSchema.updateProgram(
  * and each configuration's `MediaFile`, every row the publisher's over the manifest's addresses and
  * its configurations.
  */
-export const mediaVerdictsWrite = gSchema.updateProgram(
+export const mediaVerdictsWrite = g.updateProgram(
   "mediaVerdictsWrite",
   qti,
-  gSchema.call,
-  gSchema.parallel(mediaVerdictFacts, mediaFileFacts),
+  g.call,
+  g.parallel(mediaVerdictFacts, mediaFileFacts),
   [],
   [],
   () => [],
@@ -438,13 +438,13 @@ export const mediaVerdictsWrite = gSchema.updateProgram(
  * the write pause (`floor`), its documents' greatest row identity (`ordinal`) and its feedback's
  * (`feedbackOrdinal`).
  */
-export const floorWrite = gSchema.updateProgram(
+export const floorWrite = g.updateProgram(
   "floorWrite",
   qti,
-  gSchema.call,
-  gSchema
+  g.call,
+  g
     .transition(qti)
-    .params({ feedbackOrdinal: gSchema.natural, floor: gSchema.natural, ordinal: gSchema.natural })
+    .params({ feedbackOrdinal: g.natural, floor: g.natural, ordinal: g.natural })
     .changes((u, p) => [
       u.insert(RevisionFloor, (r) =>
         r.project({
@@ -466,7 +466,7 @@ export const floorWrite = gSchema.updateProgram(
  * `VersionRawXml` naming them, each checked against {@link rawXmlPendingOf}'s row first. A row
  * already stored is an exact repeat, which inserts nothing, so the pass resumes anywhere.
  */
-export const loadRawXml = gSchema.updateProgram("loadRawXml", qti, gSchema.call, rawXmlFacts, [], [], () => []);
+export const loadRawXml = g.updateProgram("loadRawXml", qti, g.call, rawXmlFacts, [], [], () => []);
 
 
 /**
@@ -480,14 +480,14 @@ export const loadRawXml = gSchema.updateProgram("loadRawXml", qti, gSchema.call,
  * refuses the whole call. Its caller holds it to 850,000 items (TimeBack's
  * `REQUEST_LIMITS.questionIds`). The owner pointer is kept.
  */
-export const itemsMetadataWrite = gSchema.updateProgram(
+export const itemsMetadataWrite = g.updateProgram(
   "itemsMetadataWrite",
   qti,
-  gSchema.call,
-  gSchema.parallel(
-    gSchema
+  g.call,
+  g.parallel(
+    g
       .transition(qti)
-      .params({ edits: gSchema.relationParam({ identifier: DocumentIdentifier, read: gSchema.natural }) })
+      .params({ edits: g.relationParam({ identifier: DocumentIdentifier, read: g.natural }) })
       .changes((u, p) => [
         u.insert(DocumentChange, (r) => {
           const { e, b, f } = r.vars({ b: DocumentChange, e: p.edits, f: RevisionFloor });
@@ -510,7 +510,7 @@ export const itemsMetadataWrite = gSchema.updateProgram(
             .project({
               createdAt: b.createdAt,
               floor: f.floor,
-              hasMetadata: gSchema.bool.of(true),
+              hasMetadata: g.bool.of(true),
               hasOwner: b.hasOwner,
               hasTools: b.hasTools,
               identifier: e.identifier,
@@ -564,34 +564,34 @@ export const itemsMetadataWrite = gSchema.updateProgram(
  * The facts a publish states beside pantry's package: the key each of its external references
  * names, each version's sent digest, and every outside media address's verdict.
  */
-const publishFacts = gSchema.parallel(referenceFacts, versionSentFacts, mediaVerdictFacts);
+const publishFacts = g.parallel(referenceFacts, versionSentFacts, mediaVerdictFacts);
 
 /**
  * An item publish's facts: {@link publishFacts} and {@link rubricFacts}.
  */
-const itemPublishFacts = gSchema.parallel(publishFacts, rubricFacts);
+const itemPublishFacts = g.parallel(publishFacts, rubricFacts);
 
 /**
  * A test publish's facts: {@link publishFacts} and the test's structure.
  */
-const testPublishFacts = gSchema.parallel(publishFacts, structureFacts);
+const testPublishFacts = g.parallel(publishFacts, structureFacts);
 
 /**
  * A live write's publish facts: {@link publishFacts}, its sent digests answering with the key's
  * reply.
  */
-const itemPublishReplying = gSchema.parallel(
+const itemPublishReplying = g.parallel(
   referenceFacts,
   versionSentReplying(itemReplyRow),
   mediaVerdictFacts,
   rubricFacts,
 );
-const stimulusPublishReplying = gSchema.parallel(
+const stimulusPublishReplying = g.parallel(
   referenceFacts,
   versionSentReplying(stimulusReplyRow),
   mediaVerdictFacts,
 );
-const testPublishReplying = gSchema.parallel(
+const testPublishReplying = g.parallel(
   referenceFacts,
   versionSentReplying(testReplyRow),
   mediaVerdictFacts,
@@ -601,11 +601,11 @@ const testPublishReplying = gSchema.parallel(
 /**
  * A create that publishes a new item package.
  */
-export const createItemPublished = gSchema.updateProgram(
+export const createItemPublished = g.updateProgram(
   "createItemPublished",
   qti,
-  gSchema.call,
-  gSchema.parallel(insertItem, createWriteChanges, itemPublishReplying),
+  g.call,
+  g.parallel(insertItem, createWriteChanges, itemPublishReplying),
   [],
   [],
   () => [],
@@ -614,11 +614,11 @@ export const createItemPublished = gSchema.updateProgram(
 /**
  * A create that publishes a new stimulus package.
  */
-export const createStimulusPublished = gSchema.updateProgram(
+export const createStimulusPublished = g.updateProgram(
   "createStimulusPublished",
   qti,
-  gSchema.call,
-  gSchema.parallel(insertStimulus, createWriteChanges, stimulusPublishReplying),
+  g.call,
+  g.parallel(insertStimulus, createWriteChanges, stimulusPublishReplying),
   [],
   [],
   () => [],
@@ -627,11 +627,11 @@ export const createStimulusPublished = gSchema.updateProgram(
 /**
  * A create that publishes a new test package.
  */
-export const createTestPublished = gSchema.updateProgram(
+export const createTestPublished = g.updateProgram(
   "createTestPublished",
   qti,
-  gSchema.call,
-  gSchema.parallel(insertTest, createWriteChanges, testPublishReplying),
+  g.call,
+  g.parallel(insertTest, createWriteChanges, testPublishReplying),
   [],
   [],
   () => [],
@@ -640,11 +640,11 @@ export const createTestPublished = gSchema.updateProgram(
 /**
  * A change of a live key that publishes a new item package.
  */
-export const continueItemPublished = gSchema.updateProgram(
+export const continueItemPublished = g.updateProgram(
   "continueItemPublished",
   qti,
-  gSchema.call,
-  gSchema.parallel(insertItem, continueWriteChanges, itemPublishReplying),
+  g.call,
+  g.parallel(insertItem, continueWriteChanges, itemPublishReplying),
   [],
   [],
   () => [],
@@ -653,11 +653,11 @@ export const continueItemPublished = gSchema.updateProgram(
 /**
  * A change of a live key that publishes a new stimulus package.
  */
-export const continueStimulusPublished = gSchema.updateProgram(
+export const continueStimulusPublished = g.updateProgram(
   "continueStimulusPublished",
   qti,
-  gSchema.call,
-  gSchema.parallel(insertStimulus, continueWriteChanges, stimulusPublishReplying),
+  g.call,
+  g.parallel(insertStimulus, continueWriteChanges, stimulusPublishReplying),
   [],
   [],
   () => [],
@@ -666,11 +666,11 @@ export const continueStimulusPublished = gSchema.updateProgram(
 /**
  * A change of a live key that publishes a new test package.
  */
-export const continueTestPublished = gSchema.updateProgram(
+export const continueTestPublished = g.updateProgram(
   "continueTestPublished",
   qti,
-  gSchema.call,
-  gSchema.parallel(insertTest, continueWriteChanges, testPublishReplying),
+  g.call,
+  g.parallel(insertTest, continueWriteChanges, testPublishReplying),
   [],
   [],
   () => [],
@@ -679,11 +679,11 @@ export const continueTestPublished = gSchema.updateProgram(
 /**
  * A revival that publishes a new item package.
  */
-export const reviveItemPublished = gSchema.updateProgram(
+export const reviveItemPublished = g.updateProgram(
   "reviveItemPublished",
   qti,
-  gSchema.call,
-  gSchema.parallel(insertItem, reviveWriteChanges, itemPublishReplying),
+  g.call,
+  g.parallel(insertItem, reviveWriteChanges, itemPublishReplying),
   [],
   [],
   () => [],
@@ -692,11 +692,11 @@ export const reviveItemPublished = gSchema.updateProgram(
 /**
  * A revival that publishes a new stimulus package.
  */
-export const reviveStimulusPublished = gSchema.updateProgram(
+export const reviveStimulusPublished = g.updateProgram(
   "reviveStimulusPublished",
   qti,
-  gSchema.call,
-  gSchema.parallel(insertStimulus, reviveWriteChanges, stimulusPublishReplying),
+  g.call,
+  g.parallel(insertStimulus, reviveWriteChanges, stimulusPublishReplying),
   [],
   [],
   () => [],
@@ -705,11 +705,11 @@ export const reviveStimulusPublished = gSchema.updateProgram(
 /**
  * A revival that publishes a new test package.
  */
-export const reviveTestPublished = gSchema.updateProgram(
+export const reviveTestPublished = g.updateProgram(
   "reviveTestPublished",
   qti,
-  gSchema.call,
-  gSchema.parallel(insertTest, reviveWriteChanges, testPublishReplying),
+  g.call,
+  g.parallel(insertTest, reviveWriteChanges, testPublishReplying),
   [],
   [],
   () => [],
@@ -719,11 +719,11 @@ export const reviveTestPublished = gSchema.updateProgram(
  * A batch of loaded changes that publishes new item packages: {@link loadWrite} with pantry's item
  * write, which reads back the packages it founded, and the item's publish facts.
  */
-export const loadItemPublished = gSchema.updateProgram(
+export const loadItemPublished = g.updateProgram(
   "loadItemPublished",
   qti,
-  gSchema.call,
-  gSchema.parallel(insertItem, loadChangeFacts, changeFacts, itemPublishFacts),
+  g.call,
+  g.parallel(insertItem, loadChangeFacts, changeFacts, itemPublishFacts),
   [],
   [],
   () => [],
@@ -732,11 +732,11 @@ export const loadItemPublished = gSchema.updateProgram(
 /**
  * {@link loadItemPublished} for stimuli.
  */
-export const loadStimulusPublished = gSchema.updateProgram(
+export const loadStimulusPublished = g.updateProgram(
   "loadStimulusPublished",
   qti,
-  gSchema.call,
-  gSchema.parallel(insertStimulus, loadChangeFacts, changeFacts, publishFacts),
+  g.call,
+  g.parallel(insertStimulus, loadChangeFacts, changeFacts, publishFacts),
   [],
   [],
   () => [],
@@ -745,11 +745,11 @@ export const loadStimulusPublished = gSchema.updateProgram(
 /**
  * {@link loadItemPublished} for tests.
  */
-export const loadTestPublished = gSchema.updateProgram(
+export const loadTestPublished = g.updateProgram(
   "loadTestPublished",
   qti,
-  gSchema.call,
-  gSchema.parallel(insertTest, loadChangeFacts, changeFacts, testPublishFacts),
+  g.call,
+  g.parallel(insertTest, loadChangeFacts, changeFacts, testPublishFacts),
   [],
   [],
   () => [],
@@ -760,7 +760,7 @@ export const loadTestPublished = gSchema.updateProgram(
  * The one revision floor, which every live write's revision is computed above. Absent until the
  * freeze.
  */
-export const revisionFloor = gSchema.query("revisionFloor", qti).rule((r) => {
+export const revisionFloor = g.query("revisionFloor", qti).rule((r) => {
   const { f } = r.vars({ f: RevisionFloor });
   return r
     .atom(RevisionFloor, { floor: f.floor, source: ChangeSource.value.store })
@@ -777,7 +777,7 @@ export const revisionFloor = gSchema.query("revisionFloor", qti).rule((r) => {
  * metadata against this row first. One statement of key probes, the latest change a stored derived
  * row.
  */
-export const documentOf = gSchema
+export const documentOf = g
   .query("documentOf", qti)
   .params({ identifier: DocumentIdentifier, kind: DocumentRoot.one })
   .rule((r, p) => {
@@ -850,7 +850,7 @@ export const documentOf = gSchema
               seq: m.seq,
               value: m.value,
             })
-            .select(gSchema.and(at.hasMetadata, gSchema.eq(m.seq, at.metadataSeq)))
+            .select(g.and(at.hasMetadata, g.eq(m.seq, at.metadataSeq)))
             .project({ seq: m.seq, value: m.value });
         }),
       owner: (child, at) =>
@@ -893,7 +893,7 @@ export const documentOf = gSchema
             .project({ enabled: t.enabled, tool: t.tool });
         }),
     },
-    gSchema.many,
+    g.many,
   );
 
 /**
@@ -913,10 +913,10 @@ export const itemTraitsRead = Qti.itemTraitsOf;
 /**
  * A version's key, as the loader's reads name it.
  */
-const versionKeys = gSchema.relationParam({
+const versionKeys = g.relationParam({
   identifier: DocumentIdentifier,
   kind: DocumentRoot.one,
-  number: gSchema.natural,
+  number: g.natural,
 });
 
 /**
@@ -927,7 +927,7 @@ const versionKeys = gSchema.relationParam({
  * store does not hold, whose source has no slot, or which holds its sent bytes has no row, so a
  * pass run again reads only what it has not written.
  */
-export const rawXmlPendingOf = gSchema
+export const rawXmlPendingOf = g
   .query("rawXmlPendingOf", qti)
   .params({ keys: versionKeys })
   .rule((r, p) => {
@@ -941,7 +941,7 @@ export const rawXmlPendingOf = gSchema
         source: d.source,
       })
       .atom(SourceBytes, { bytes: s.bytes, slots: s.slots, source: d.source })
-      .select(gSchema.gt(s.slots, 0n))
+      .select(g.gt(s.slots, 0n))
       .select(
         r.antijoin(VersionRawXml, { identifier: k.identifier, kind: k.kind, number: k.number }),
       )
@@ -963,7 +963,7 @@ export const rawXmlPendingOf = gSchema
             .project({ from: s.from, place: s.place, to: s.to });
         }),
     },
-    gSchema.many,
+    g.many,
   );
 
 /**
@@ -972,7 +972,7 @@ export const rawXmlPendingOf = gSchema
  * `VersionDocument`'s key a version; a version the store does not hold has no row. A call asks at
  * most 1,666,172 keys, the loader's sla over twice the measured cost a key.
  */
-export const versionDigestsOf = gSchema
+export const versionDigestsOf = g
   .query("versionDigestsOf", qti)
   .params({ keys: versionKeys })
   .rule((r, p) => {

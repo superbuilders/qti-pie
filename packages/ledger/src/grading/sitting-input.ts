@@ -13,7 +13,7 @@
  *
  * @module
  */
-import type * as gSchema from "@bjornpagen/grizzle/schema";
+import type * as g from "@bjornpagen/grizzle/schema"
 import { nameHexOf } from "@qti-pie/qti/qti/limits.ts";
 import {
   declaredAs,
@@ -98,7 +98,7 @@ export interface SubmitRows {
   readonly attempts: readonly (ValueRows &
     SubmissionRows & {
       readonly at: bigint;
-      readonly package: gSchema.Sha256;
+      readonly package: g.Sha256;
       readonly path: string;
       readonly processing: AttemptProcessingValue;
     })[];
@@ -125,7 +125,7 @@ export interface SubmitRows {
   })[];
   readonly parts: readonly { readonly part: string; readonly start: bigint }[];
   readonly pending: readonly PendingRows[];
-  readonly package: gSchema.Sha256;
+  readonly package: g.Sha256;
   /**
    * The read's instant in microseconds: the database's clock at the read, its transaction's (H13),
    * never a caller's.
@@ -171,7 +171,7 @@ export interface PendingRows extends ValueRows, SubmissionRows {
     readonly feedback: string;
     readonly operator: bigint;
   }[];
-  readonly package: gSchema.Sha256;
+  readonly package: g.Sha256;
   readonly path: string;
   readonly pendingIn: readonly { readonly part: bigint }[];
   readonly prior: PriorGradeValue;

@@ -7,11 +7,11 @@
  *
  * @module
  */
-import type * as gSchema from "@bjornpagen/grizzle/schema";
+import type * as g from "@bjornpagen/grizzle/schema"
 import type { Document } from "#qti/qti/package.schema.ts";
 
 /**
  * Where a document stands in its package: `Document`'s key, its package's name and its path there,
  * which every fact of the document leads its key with.
  */
-export type Place = Pick<gSchema.CallerRow<typeof Document>, "package" | "path">;
+export type Place = Pick<g.CallerRow<typeof Document>, "package" | "path">;

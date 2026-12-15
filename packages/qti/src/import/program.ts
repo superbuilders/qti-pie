@@ -11,7 +11,7 @@
  *
  * @module
  */
-import type * as gSchema from "@bjornpagen/grizzle/schema";
+import type * as g from "@bjornpagen/grizzle/schema"
 import { Effect } from "effect";
 import type { DocumentRoot, MediaEntry, QtiPackage } from "#qti/import/admit.ts";
 import { factsOf, insertNamed } from "#qti/import/extract.ts";
@@ -35,7 +35,7 @@ export interface PackageProgram {
   readonly foreign: readonly ForeignItemRef[];
   readonly insert: Insert;
   readonly media: readonly MediaEntry[];
-  readonly package: gSchema.Sha256;
+  readonly package: g.Sha256;
 }
 
 /**
@@ -52,7 +52,7 @@ export interface PackageProgram {
  */
 export const admitPackage = Effect.fn("import.admitPackage")(function* admitPackage(
   pkg: QtiPackage,
-  name: gSchema.Sha256,
+  name: g.Sha256,
 ): Effect.fn.Return<PackageProgram> {
   const { foreign, insert } = factsOf(pkg, name);
   yield* Effect.annotateCurrentSpan({ documents: pkg.documents.length, media: pkg.media.length });
@@ -77,7 +77,7 @@ export const admitPackage = Effect.fn("import.admitPackage")(function* admitPack
  * @param name - The new name.
  * @returns The program under `name`.
  */
-export const programNamed = (program: PackageProgram, name: gSchema.Sha256): PackageProgram => ({
+export const programNamed = (program: PackageProgram, name: g.Sha256): PackageProgram => ({
   ...program,
   insert: insertNamed(program.insert, program.foreign, name),
   package: name,
@@ -99,18 +99,18 @@ export const programNamed = (program: PackageProgram, name: gSchema.Sha256): Pac
  * @returns Each item ref's traits, at its element, as `ItemRefTrait` rows.
  */
 export const foreignTraitsOf = <Trait, E, R>(
-  pkg: gSchema.Sha256,
+  pkg: g.Sha256,
   refs: Iterable<ForeignItemRef>,
   traitsOf: (
-    itemPackages: readonly gSchema.Sha256[],
+    itemPackages: readonly g.Sha256[],
   ) => Effect.Effect<
-    Iterable<{ readonly package: gSchema.Sha256; readonly path: string; readonly trait: Trait }>,
+    Iterable<{ readonly package: g.Sha256; readonly path: string; readonly trait: Trait }>,
     E,
     R
   >,
 ): Effect.Effect<
   readonly {
-    readonly package: gSchema.Sha256;
+    readonly package: g.Sha256;
     readonly path: string;
     readonly start: bigint;
     readonly trait: Trait;

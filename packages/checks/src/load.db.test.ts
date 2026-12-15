@@ -13,7 +13,7 @@
  */
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import * as g from "@bjornpagen/grizzle";
+import * as gConfig from "@bjornpagen/grizzle"
 import { clusterDatabase } from "@qti-pie/qti/db/connection.ts";
 import { ConfigProvider, Effect, Layer, Option, Result, Schema } from "effect";
 import {
@@ -305,13 +305,13 @@ describe("the Checks level, pull after pull", () => {
             [
               0n,
               "identifier-characters",
-              g.Sha256.ofBytes(new TextEncoder().encode("a b")).toHex(),
+              gConfig.Sha256.ofBytes(new TextEncoder().encode("a b")).toHex(),
             ],
-            [2n, "identifier-empty", g.Sha256.ofBytes(new TextEncoder().encode("")).toHex()],
+            [2n, "identifier-empty", gConfig.Sha256.ofBytes(new TextEncoder().encode("")).toHex()],
             [
               3n,
               "identifier-too-long",
-              g.Sha256.ofBytes(new TextEncoder().encode("x".repeat(257))).toHex(),
+              gConfig.Sha256.ofBytes(new TextEncoder().encode("x".repeat(257))).toHex(),
             ],
           ],
         );
@@ -400,7 +400,7 @@ describe("the Checks level, pull after pull", () => {
           ...noFacts,
           Subject: [
             {
-              digest: g.Sha256.ofBytes(utf8("a subject that ran no check")),
+              digest: gConfig.Sha256.ofBytes(utf8("a subject that ran no check")),
               gated: 0n,
               ran: 0n,
               refusals: 0n,

@@ -32,6 +32,7 @@ import type { LexicalRead } from "@qti-pie/processing/lexical.ts";
 import { baseTypes } from "@qti-pie/processing/value.ts";
 import type { BaseType } from "@qti-pie/processing/value.ts";
 import {
+  addJudgeWork,
   attributeValueOf,
   judgeDocument,
   judgment,
@@ -39,8 +40,8 @@ import {
   visitedOf,
   walk,
 } from "#qti/grammar/judge.ts";
-import type { LawName } from "#qti/grammar/judge.ts";
-import type { Breach } from "#qti/grammar/judge.ts";
+import type { JudgeWork } from "#qti/grammar/judge.ts";
+import type { Breach, LawName } from "#qti/grammar/judge-terms.ts";
 import { breachLine, noBound, textExplained } from "#qti/grammar/explained.ts";
 import { grammar } from "#qti/grammar/production.ts";
 import {
@@ -74,7 +75,7 @@ import { extensionMediaTypes } from "#qti/qti/media-policy.ts";
 import { PackagePath } from "#qti/qti/limits.ts";
 import { lawTable } from "#qti/vocab/laws.ts";
 import { manifestPath } from "#qti/vocab/terms/package.ts";
-import type * as gSchema from "@bjornpagen/grizzle/schema";
+import type * as g from "@bjornpagen/grizzle/schema"
 
 /**
  * The roots a stored document has: an item, a stimulus or a test (`DocumentRoot`).
@@ -144,7 +145,7 @@ export type MediaType =
  * store, and the type it is served as.
  */
 export interface MediaEntry {
-  readonly digest: gSchema.Sha256;
+  readonly digest: g.Sha256;
   readonly mediaType: MediaType;
   readonly path: PackagePath;
 }
@@ -155,6 +156,12 @@ export interface MediaEntry {
  */
 export interface QtiPackage {
   readonly documents: readonly AdmittedDocument[];
+  /**
+   * The grammar judge's work over the manifest and every stored document (`judgeDocument`), the
+   * count admission's budget holds to the bound the package's own size states
+   * (`admit.budget.test.ts`).
+   */
+  readonly judgeWork: JudgeWork;
   readonly manifest: CanonicalDocument;
   readonly media: readonly MediaEntry[];
   /**
@@ -758,7 +765,9 @@ export const admitEntries = Effect.fn("import.admitEntries")(function* admitEntr
       : Effect.map(canonicalOf(entry), Option.some),
   );
   const documents: AdmittedDocument[] = [];
-  for (const breach of judgeDocument(manifest.tree)) {
+  const manifestJudged = judgeDocument(manifest.tree);
+  let judgeWork = manifestJudged.work;
+  for (const breach of manifestJudged.breaches) {
     problems.push(problemOf(manifest.path, breach));
   }
 
@@ -813,7 +822,9 @@ export const admitEntries = Effect.fn("import.admitEntries")(function* admitEntr
 
     const document = held.value;
     named.add(document.path);
-    for (const breach of judgeDocument(document.tree)) {
+    const judged = judgeDocument(document.tree);
+    judgeWork = addJudgeWork(judgeWork, judged.work);
+    for (const breach of judged.breaches) {
       problems.push(problemOf(document.path, breach));
     }
 
@@ -889,7 +900,7 @@ export const admitEntries = Effect.fn("import.admitEntries")(function* admitEntr
     }
   }
 
-  return { documents, manifest, media: media.entries, usageDataRoots };
+  return { documents, judgeWork, manifest, media: media.entries, usageDataRoots };
 });
 
 /**
@@ -1521,12 +1532,15 @@ const servedTypes: ReadonlyMap<string, MediaType> = new Map(Object.entries(exten
 const kindedExtensions: ReadonlySet<string> = new Set(Object.values(kindedMediaTypes));
 
 /**
- * Each entry's extension, lower-cased: the characters after the last `.` of its last segment.
+ * Each entry's extension, lower-cased: the characters after the last `.` of its last segment, none
+ * where that segment holds no `.` past its first character (`.js` names no extension). The player's
+ * media policy types an entry by it, and qti-history's publish names a munged media file's
+ * `MediaFile.extension` by it, so the two never read one path apart.
  *
  * @param path - The entry's path.
  * @returns Its extension, `""` where it has none.
  */
-const extensionOf = (path: string): string => {
+export const extensionOf = (path: string): string => {
   const last = path.slice(path.lastIndexOf("/") + 1);
   const dot = last.lastIndexOf(".");
 

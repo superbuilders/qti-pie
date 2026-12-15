@@ -5,7 +5,7 @@
  *
  * @module
  */
-import * as gSchema from "@bjornpagen/grizzle/schema";
+import * as g from "@bjornpagen/grizzle/schema"
 import { EntryPath, PackageName, QtiIdentifier } from "@qti-pie/qti/qti/limits.schema.ts";
 import { DocumentReference } from "@qti-pie/qti/qti/references.schema.ts";
 import {
@@ -36,12 +36,12 @@ const ncName =
 /**
  * Any text within `bytes` UTF-8 bytes.
  */
-const anyText = (bytes: number) => gSchema.str.matchingWithin(gSchema.regexDotAll("^.*$"), bytes);
+const anyText = (bytes: number) => g.str.matchingWithin(g.regexDotAll("^.*$"), bytes);
 
 /**
  * What a version holds: its document, or nothing kept.
  */
-export const VersionContent = gSchema.unorderedEnumeration("VersionContent", ["kept", "lost"]);
+export const VersionContent = g.unorderedEnumeration("VersionContent", ["kept", "lost"]);
 
 /**
  * The most UTF-8 bytes of a key's identifier. DRAFT: Timeback's identifiers are unbounded
@@ -53,32 +53,32 @@ export const identifierMaxBytes = 512;
  * A document's identifier as its callers name it: any nonempty text of no control character, within
  * {@link identifierMaxBytes}.
  */
-export const DocumentIdentifier = gSchema.str.matchingWithin(
-  gSchema.regex("^[^\\u{1}-\\u{1F}\\u{7F}]+$"),
+export const DocumentIdentifier = g.str.matchingWithin(
+  g.regex("^[^\\u{1}-\\u{1F}\\u{7F}]+$"),
   identifierMaxBytes,
 );
 
 /**
  * The NCName a key's documents carry as their `identifier`.
  */
-export const DocumentName = gSchema.str.matchingWithin(gSchema.regex(`^${ncName}$`), 255);
+export const DocumentName = g.str.matchingWithin(g.regex(`^${ncName}$`), 255);
 
 /**
  * Who owns a key: the `sub` of the token that created or claimed it (a Cognito user's id, or a
  * client's id under client credentials), printable ASCII. DRAFT bound, set from the census.
  */
-export const OwnerSub = gSchema.str.matchingWithin(gSchema.regex("^[!-~]+$"), 256);
+export const OwnerSub = g.str.matchingWithin(g.regex("^[!-~]+$"), 256);
 
 /**
  * A choice's or a response's identifier as the source wrote it, before the conversion renamed it,
  * which a stored answer carries. DRAFT bound.
  */
-export const SourceIdentifier = gSchema.str.matchingWithin(gSchema.regex("^[^\\u{1}-\\u{1F}\\u{7F}]*$"), 255);
+export const SourceIdentifier = g.str.matchingWithin(g.regex("^[^\\u{1}-\\u{1F}\\u{7F}]*$"), 255);
 
 /**
  * Who made a change: TimeBack, whose history the bulk load states as it was, or this store.
  */
-export const ChangeSource = gSchema.unorderedEnumeration("ChangeSource", ["store", "timeback"]);
+export const ChangeSource = g.unorderedEnumeration("ChangeSource", ["store", "timeback"]);
 
 /**
  * The first microsecond past the last date grizzle holds, 10000-01-01T00:00:00Z, in microseconds
@@ -100,8 +100,8 @@ export const timeTop = 253_402_300_800_000_000n;
  * states, never a stamped transaction time, since a loaded change carries TimeBack's time and
  * grizzle stamps a clock only with the call's own (QTI-service's timeback-layer-review G4).
  */
-export const DocumentTime = gSchema.checkedRefinement("DocumentTime", gSchema.int8, (t) =>
-  gSchema.between(t, 0n, timeTop - 1n),
+export const DocumentTime = g.checkedRefinement("DocumentTime", g.int8, (t) =>
+  g.between(t, 0n, timeTop - 1n),
 );
 
 /**
@@ -114,8 +114,8 @@ export const DocumentTime = gSchema.checkedRefinement("DocumentTime", gSchema.in
  * beside it in NFC ({@link MetadataString}), so a path a write adds is filterable at once. Within
  * the most bytes PostgreSQL checks as NFC, the stored text's own bound.
  */
-export const MetadataJson = gSchema.str.matchingWithin(
-  gSchema.regex('^["\\-0-9\\[ftn{][^\\u{1}-\\u{1F}]*$'),
+export const MetadataJson = g.str.matchingWithin(
+  g.regex('^["\\-0-9\\[ftn{][^\\u{1}-\\u{1F}]*$'),
   nfcTextMaxBytes,
 );
 
@@ -154,15 +154,15 @@ export const IdentifierFold = anyText(identifierFoldMaxBytes);
  * key's first admission), its identifier's fold, and its place in TimeBack's insert order over its
  * floor ("Document key", "Created after the load").
  */
-export const DocumentKey = gSchema.relation(
+export const DocumentKey = g.relation(
   "DocumentKey",
   {
     identifier: DocumentIdentifier,
     identifierFolded: IdentifierFold,
     kind: DocumentRoot.one,
     name: QtiIdentifier,
-    ordinal: gSchema.natural,
-    ordinalFloor: gSchema.natural,
+    ordinal: g.natural,
+    ordinalFloor: g.natural,
   },
   (k) => [k.identifier, k.kind],
 );
@@ -175,12 +175,12 @@ export const DocumentKey = gSchema.relation(
  * ("Above the floor"). `ordinal` is the greatest row identity of TimeBack's documents, so every key
  * a create makes is placed after every loaded one ("Created after the load").
  */
-export const RevisionFloor = gSchema.relation(
+export const RevisionFloor = g.relation(
   "RevisionFloor",
   {
-    feedbackOrdinal: gSchema.natural,
-    floor: gSchema.natural,
-    ordinal: gSchema.natural,
+    feedbackOrdinal: g.natural,
+    floor: g.natural,
+    ordinal: g.natural,
     source: ChangeSource.one,
   },
   (f) => [f.source],
@@ -189,14 +189,14 @@ export const RevisionFloor = gSchema.relation(
 /**
  * A key's standing: live, or withdrawn (Timeback's delete).
  */
-export const Standing = gSchema.enumeration("Standing", ["live", "withdrawn"]);
+export const Standing = g.enumeration("Standing", ["live", "withdrawn"]);
 
 /**
  * Why an unconditional or conditional PUT is not admitted, in TimeBack's order of answers: its key
  * is missing or withdrawn (404), its caller may not write the owner's document (403), or the
  * document is at no revision its If-Match names (412).
  */
-export const PutOutcome = gSchema.unorderedEnumeration("PutOutcome", [
+export const PutOutcome = g.unorderedEnumeration("PutOutcome", [
   "forbidden",
   "mismatch",
   "missing",
@@ -208,7 +208,7 @@ export const PutOutcome = gSchema.unorderedEnumeration("PutOutcome", [
  * whole and its refusal names the 404, 403 or 412 ("No PUT of a missing key", "No PUT the caller
  * may not make", "No PUT at another revision"). No row is ever stored.
  */
-export const PutAttempt = gSchema.relation(
+export const PutAttempt = g.relation(
   "PutAttempt",
   { identifier: DocumentIdentifier, kind: DocumentRoot.one, outcome: PutOutcome.one },
   (p) => [p.identifier, p.kind],
@@ -221,28 +221,28 @@ export const PutAttempt = gSchema.relation(
  * it was written over, the kept version the key serves after it, and the change whose owner,
  * metadata and tools hold, each with whether it is present.
  */
-export const DocumentChange = gSchema.relation(
+export const DocumentChange = g.relation(
   "DocumentChange",
-  gSchema.withComputed(
+  g.withComputed(
     {
-      at: gSchema.transactionTime,
+      at: g.transactionTime,
       createdAt: DocumentTime,
-      floor: gSchema.natural,
-      hasMetadata: gSchema.bool,
-      hasOwner: gSchema.bool,
-      hasTools: gSchema.bool,
+      floor: g.natural,
+      hasMetadata: g.bool,
+      hasOwner: g.bool,
+      hasTools: g.bool,
       identifier: DocumentIdentifier,
       kind: DocumentRoot.one,
-      metadataSeq: gSchema.natural,
-      ownerSeq: gSchema.natural,
-      seq: gSchema.natural,
+      metadataSeq: g.natural,
+      ownerSeq: g.natural,
+      seq: g.natural,
       source: ChangeSource.one,
       standing: Standing.one,
-      toolsSeq: gSchema.natural,
+      toolsSeq: g.natural,
       updatedAt: DocumentTime,
-      version: gSchema.natural,
+      version: g.natural,
     },
-    (c) => ({ prior: gSchema.computed(gSchema.int8, gSchema.cast(gSchema.int8, gSchema.sub(c.seq, 1n))) }),
+    (c) => ({ prior: g.computed(g.int8, g.cast(g.int8, g.sub(c.seq, 1n))) }),
   ),
   (c) => [c.identifier, c.kind, c.at],
 );
@@ -254,14 +254,14 @@ export const DocumentChange = gSchema.relation(
  * row here: a missing value is a row absent, never a number made up. `floor` and `source` are the
  * change's own ("Revision of a change"), so "Above the floor" reads one row.
  */
-export const ChangeRevision = gSchema.relation(
+export const ChangeRevision = g.relation(
   "ChangeRevision",
   {
-    floor: gSchema.natural,
+    floor: g.natural,
     identifier: DocumentIdentifier,
     kind: DocumentRoot.one,
-    revision: gSchema.natural,
-    seq: gSchema.natural,
+    revision: g.natural,
+    seq: g.natural,
     source: ChangeSource.one,
   },
   (c) => [c.identifier, c.kind, c.seq],
@@ -273,9 +273,9 @@ export const ChangeRevision = gSchema.relation(
  * TimeBack's, which no longer names its text. The loader states it after the freeze's floor, with
  * that revision ({@link ChangeRevision}).
  */
-export const RepairedRevision = gSchema.relation(
+export const RepairedRevision = g.relation(
   "RepairedRevision",
-  { identifier: DocumentIdentifier, kind: DocumentRoot.one, seq: gSchema.natural },
+  { identifier: DocumentIdentifier, kind: DocumentRoot.one, seq: g.natural },
   (r) => [r.identifier, r.kind, r.seq],
 );
 
@@ -285,17 +285,17 @@ export const RepairedRevision = gSchema.relation(
  * conversion admits: `?version=` answers 404 there, as Timeback does), and the change that added it
  * ("Version of a change").
  */
-export const DocumentVersion = gSchema.relation(
+export const DocumentVersion = g.relation(
   "DocumentVersion",
-  gSchema.withComputed(
+  g.withComputed(
     {
       content: VersionContent.one,
       identifier: DocumentIdentifier,
       kind: DocumentRoot.one,
-      number: gSchema.natural,
-      seq: gSchema.natural,
+      number: g.natural,
+      seq: g.natural,
     },
-    (v) => ({ prior: gSchema.computed(gSchema.int8, gSchema.cast(gSchema.int8, gSchema.sub(v.number, 1n))) }),
+    (v) => ({ prior: g.computed(g.int8, g.cast(g.int8, g.sub(v.number, 1n))) }),
   ),
   (v) => [v.identifier, v.kind, v.number],
 );
@@ -311,25 +311,25 @@ export const DocumentVersion = gSchema.relation(
  * names ({@link TitleBytes}); and the counts of its choice renames, response renames and repairs,
  * families fixed at insert.
  */
-export const VersionDocument = gSchema.relation(
+export const VersionDocument = g.relation(
   "VersionDocument",
   {
-    digest: gSchema.sha256,
+    digest: g.sha256,
     extractor: ExtractorVersion.one,
     identifier: DocumentIdentifier,
     kind: DocumentRoot.one,
     name: QtiIdentifier,
-    number: gSchema.natural,
+    number: g.natural,
     package: PackageName,
     path: EntryPath,
-    renamedResponses: gSchema.natural,
-    renames: gSchema.natural,
-    repairs: gSchema.natural,
-    rootTitleDigest: gSchema.sha256,
-    seq: gSchema.natural,
-    source: gSchema.sha256,
+    renamedResponses: g.natural,
+    renames: g.natural,
+    repairs: g.natural,
+    rootTitleDigest: g.sha256,
+    seq: g.natural,
+    source: g.sha256,
     sourceIdentifier: DocumentIdentifier,
-    titleDigest: gSchema.sha256,
+    titleDigest: g.sha256,
   },
   (d) => [d.identifier, d.kind, d.number],
 );
@@ -342,9 +342,9 @@ export const VersionDocument = gSchema.relation(
  * the writer passes, which nothing stores; a loaded version's is the digest of T0's `raw_xml`, a
  * repaired version's included, so a re-PUT of the raw form is no change ("Sent of a version").
  */
-export const VersionSent = gSchema.relation(
+export const VersionSent = g.relation(
   "VersionSent",
-  { identifier: DocumentIdentifier, kind: DocumentRoot.one, number: gSchema.natural, sent: gSchema.sha256 },
+  { identifier: DocumentIdentifier, kind: DocumentRoot.one, number: g.natural, sent: g.sha256 },
   (s) => [s.identifier, s.kind, s.number],
 );
 
@@ -353,7 +353,7 @@ export const VersionSent = gSchema.relation(
  * these interactions the item holds), or `unknown` where it holds none: what a `?version=N` read
  * serves beside the root's title.
  */
-export const InteractionType = gSchema.unorderedEnumeration("InteractionType", [
+export const InteractionType = g.unorderedEnumeration("InteractionType", [
   "choice",
   "text-entry",
   "extended-text",
@@ -380,12 +380,12 @@ export const InteractionType = gSchema.unorderedEnumeration("InteractionType", [
  * Each kept item version's interaction type, as its source names it: every kept item version has
  * one and only an item's ("Version kind"), so no read derives it from the source.
  */
-export const VersionInteraction = gSchema.relation(
+export const VersionInteraction = g.relation(
   "VersionInteraction",
   {
     identifier: DocumentIdentifier,
     kind: DocumentRoot.only(["item"]),
-    number: gSchema.natural,
+    number: g.natural,
     type: InteractionType.one,
   },
   (v) => [v.identifier, v.kind, v.number],
@@ -396,7 +396,7 @@ export const VersionInteraction = gSchema.relation(
  * byte `~` and two characters of 0x40 to 0x4F, so its byte order is the title's (TimeBack's `title
  * COLLATE "C"`), and it is a text in NFC, which a stored text must be and a title need not be.
  */
-export const ListOrderKey = gSchema.str.matchingWithin(gSchema.regex("^[\\u{1}-\\u{7E}]*$"), listOrderMaxBytes);
+export const ListOrderKey = g.str.matchingWithin(g.regex("^[\\u{1}-\\u{7E}]*$"), listOrderMaxBytes);
 
 /**
  * The most bytes of a title's fold: the most bytes a stored text holds.
@@ -436,12 +436,12 @@ export const PromptFold = anyText(promptFoldMaxBytes);
  * ("Listing of a version"). The identifier's fold is its key's alone ({@link DocumentKey}), stated
  * once, so a key's search by identifier never turns on which of its versions is current.
  */
-export const VersionListing = gSchema.relation(
+export const VersionListing = g.relation(
   "VersionListing",
   {
     identifier: DocumentIdentifier,
     kind: DocumentRoot.one,
-    number: gSchema.natural,
+    number: g.natural,
     titleFolded: ListFold,
     titleOrder: ListOrderKey,
   },
@@ -452,9 +452,9 @@ export const VersionListing = gSchema.relation(
  * Each owner a change states present, exactly where the change says `hasOwner` at its own seq
  * ("Fact of a change").
  */
-export const DocumentOwner = gSchema.relation(
+export const DocumentOwner = g.relation(
   "DocumentOwner",
-  { identifier: DocumentIdentifier, kind: DocumentRoot.one, owner: OwnerSub, seq: gSchema.natural },
+  { identifier: DocumentIdentifier, kind: DocumentRoot.one, owner: OwnerSub, seq: g.natural },
   (o) => [o.identifier, o.kind, o.seq],
 );
 
@@ -470,13 +470,13 @@ export const ListFactValue = anyText(listOrderMaxBytes);
  * type {@link VersionInteraction} holds, never pantry's admission of the converted text, which may
  * name its interactions otherwise. One a kept item version ("Facts of a list").
  */
-export const VersionItemType = gSchema.relation(
+export const VersionItemType = g.relation(
   "VersionItemType",
   {
     identifier: DocumentIdentifier,
     itemType: ListFactValue,
     kind: DocumentRoot.one,
-    number: gSchema.natural,
+    number: g.natural,
   },
   (v) => [v.identifier, v.kind, v.number],
 );
@@ -487,22 +487,22 @@ export const VersionItemType = gSchema.relation(
  * else the count of its {@link StructureItemRef} rows, duplicates kept. One a kept test version
  * ("Facts of a list").
  */
-export const VersionItemCount = gSchema.relation(
+export const VersionItemCount = g.relation(
   "VersionItemCount",
-  { identifier: DocumentIdentifier, items: gSchema.natural, kind: DocumentRoot.one, number: gSchema.natural },
+  { identifier: DocumentIdentifier, items: g.natural, kind: DocumentRoot.one, number: g.natural },
   (v) => [v.identifier, v.kind, v.number],
 );
 
 /**
  * Which mode of a test part a mode value is: its `navigationMode` or its `submissionMode`.
  */
-export const TestModeKind = gSchema.unorderedEnumeration("TestModeKind", ["navigation", "submission"]);
+export const TestModeKind = g.unorderedEnumeration("TestModeKind", ["navigation", "submission"]);
 
 /**
  * The text fields a list's filter compares: TimeBack's `identifier`, `title` (by its order key),
  * `owner`, an item's `type`, a test's `qti-subject` and `qti-grade`.
  */
-export const ListTextField = gSchema.unorderedEnumeration("ListTextField", [
+export const ListTextField = g.unorderedEnumeration("ListTextField", [
   "grade",
   "identifier",
   "owner",
@@ -514,18 +514,18 @@ export const ListTextField = gSchema.unorderedEnumeration("ListTextField", [
 /**
  * The time fields a list's filter compares: TimeBack's `createdAt` and `updatedAt`.
  */
-export const ListTimeField = gSchema.unorderedEnumeration("ListTimeField", ["createdAt", "updatedAt"]);
+export const ListTimeField = g.unorderedEnumeration("ListTimeField", ["createdAt", "updatedAt"]);
 
 /**
  * A filter's comparisons that hold of a value it holds: TimeBack's `=`, `<`, `<=`, `>` and `>=`
  * (`!=`, which holds of a value absent, is a clause of its own).
  */
-export const ListOp = gSchema.unorderedEnumeration("ListOp", ["eq", "ge", "gt", "le", "lt"]);
+export const ListOp = g.unorderedEnumeration("ListOp", ["eq", "ge", "gt", "le", "lt"]);
 
 /**
  * The equality facets a list of one facet value reads.
  */
-export const ListFacet = gSchema.unorderedEnumeration("ListFacet", [
+export const ListFacet = g.unorderedEnumeration("ListFacet", [
   "grade",
   "navigation",
   "submission",
@@ -538,13 +538,13 @@ export const ListFacet = gSchema.unorderedEnumeration("ListFacet", [
  * `navigationMode=` and `submissionMode=`, each distinct value once. A test written as XML alone
  * holds none ("Facts of a list").
  */
-export const VersionTestMode = gSchema.relation(
+export const VersionTestMode = g.relation(
   "VersionTestMode",
   {
     identifier: DocumentIdentifier,
     kind: DocumentRoot.one,
     mode: TestModeKind.one,
-    number: gSchema.natural,
+    number: g.natural,
     value: ListFactValue,
   },
   (v) => [v.identifier, v.kind, v.number, v.mode, v.value],
@@ -556,12 +556,12 @@ export const VersionTestMode = gSchema.relation(
  * did, so a prompt a loaded body holds outlives every write that sends none. None where the body
  * holds none or JSON `null` ("Facts of a list").
  */
-export const VersionPrompt = gSchema.relation(
+export const VersionPrompt = g.relation(
   "VersionPrompt",
   {
     identifier: DocumentIdentifier,
     kind: DocumentRoot.one,
-    number: gSchema.natural,
+    number: g.natural,
     promptFolded: PromptFold,
   },
   (v) => [v.identifier, v.kind, v.number],
@@ -570,7 +570,7 @@ export const VersionPrompt = gSchema.relation(
 /**
  * Which tag of a test's metadata a facet is: its `subject` or its `grade`.
  */
-export const MetadataFacetKind = gSchema.unorderedEnumeration("MetadataFacetKind", ["grade", "subject"]);
+export const MetadataFacetKind = g.unorderedEnumeration("MetadataFacetKind", ["grade", "subject"]);
 
 /**
  * A test's subject or grade, TimeBack's `subject` and `grade` columns, as the change that last set
@@ -581,13 +581,13 @@ export const MetadataFacetKind = gSchema.unorderedEnumeration("MetadataFacetKind
  * TimeBack's own columns, which need not follow its metadata and stand where it holds none. None
  * where the column is `NULL` ("Facts of a list").
  */
-export const MetadataFacet = gSchema.relation(
+export const MetadataFacet = g.relation(
   "MetadataFacet",
   {
     facet: MetadataFacetKind.one,
     identifier: DocumentIdentifier,
     kind: DocumentRoot.one,
-    seq: gSchema.natural,
+    seq: g.natural,
     value: ListFactValue,
   },
   (f) => [f.identifier, f.kind, f.seq, f.facet],
@@ -598,13 +598,13 @@ export const MetadataFacet = gSchema.relation(
  * `hasMetadata` at its own seq, none where it left the document with no metadata. `strings` counts
  * its {@link MetadataString} family.
  */
-export const DocumentMetadata = gSchema.relation(
+export const DocumentMetadata = g.relation(
   "DocumentMetadata",
   {
     identifier: DocumentIdentifier,
     kind: DocumentRoot.one,
-    seq: gSchema.natural,
-    strings: gSchema.natural,
+    seq: g.natural,
+    strings: g.natural,
     value: MetadataJson,
   },
   (m) => [m.identifier, m.kind, m.seq],
@@ -626,20 +626,20 @@ export const DocumentMetadata = gSchema.relation(
  * that row is inserted. Keyed by the string's digest, since a string may be longer than a key
  * holds.
  */
-export const MetadataString = gSchema.relation(
+export const MetadataString = g.relation(
   "MetadataString",
-  gSchema.withComputed(
+  g.withComputed(
     {
-      depth: gSchema.natural,
+      depth: g.natural,
       identifier: DocumentIdentifier,
       kind: DocumentRoot.one,
       path: MetadataPath,
-      place: gSchema.natural,
-      seq: gSchema.natural,
-      strings: gSchema.natural,
+      place: g.natural,
+      seq: g.natural,
+      strings: g.natural,
       value: MetadataText,
     },
-    (m) => ({ valueDigest: gSchema.computed(gSchema.sha256, gSchema.sha256Of(m.value)) }),
+    (m) => ({ valueDigest: g.computed(g.sha256, g.sha256Of(m.value)) }),
   ),
   (m) => [m.identifier, m.kind, m.seq, m.depth, m.path, m.valueDigest],
 );
@@ -650,25 +650,25 @@ export const MetadataString = gSchema.relation(
  * fixed when the row is inserted. A change of a test's tools alone is a change of no new version,
  * with its own pointer (`toolsSeq`), as metadata's is.
  */
-export const TestTools = gSchema.relation(
+export const TestTools = g.relation(
   "TestTools",
-  { identifier: DocumentIdentifier, kind: DocumentRoot.one, seq: gSchema.natural, tools: gSchema.natural },
+  { identifier: DocumentIdentifier, kind: DocumentRoot.one, seq: g.natural, tools: g.natural },
   (t) => [t.identifier, t.kind, t.seq],
 );
 
 /**
  * One tool of a test's `toolsEnabled` (`Record<string, boolean>`): its name and whether it is on.
  */
-export const TestTool = gSchema.relation(
+export const TestTool = g.relation(
   "TestTool",
   {
-    enabled: gSchema.bool,
+    enabled: g.bool,
     identifier: DocumentIdentifier,
     kind: DocumentRoot.one,
-    place: gSchema.natural,
-    seq: gSchema.natural,
+    place: g.natural,
+    seq: g.natural,
     tool: ToolName,
-    tools: gSchema.natural,
+    tools: g.natural,
   },
   (t) => [t.identifier, t.kind, t.seq, t.tool],
 );
@@ -678,7 +678,7 @@ export const TestTool = gSchema.relation(
  * a two-set interaction (a match interaction's two `qti-simple-match-set`s, a gap match's gap texts
  * and gaps), whose `directedPair` answer names one choice of each by its position in the pair.
  */
-export const ChoiceSet = gSchema.unorderedEnumeration("ChoiceSet", ["first", "only", "second"]);
+export const ChoiceSet = g.unorderedEnumeration("ChoiceSet", ["first", "only", "second"]);
 
 /**
  * How a stored answer names a choice of a response: as a bare identifier (a choice, order, inline
@@ -687,19 +687,19 @@ export const ChoiceSet = gSchema.unorderedEnumeration("ChoiceSet", ["first", "on
  * `directedPair`). The converter writes it from the interaction it reads, so no reader derives it
  * from a declared base type.
  */
-export const ChoiceShape = gSchema.unorderedEnumeration("ChoiceShape", ["identifier", "pair"]);
+export const ChoiceShape = g.unorderedEnumeration("ChoiceShape", ["identifier", "pair"]);
 
 /**
  * Each response of a kept item version whose choices the conversion renamed, with the one shape a
  * stored answer names them in ({@link ChoiceShape}): every rename of the response states it, held
  * equal here, so no two renames of one response disagree on how an answer is read.
  */
-export const ResponseShape = gSchema.relation(
+export const ResponseShape = g.relation(
   "ResponseShape",
   {
     identifier: DocumentIdentifier,
     kind: DocumentRoot.one,
-    number: gSchema.natural,
+    number: g.natural,
     response: DocumentName,
     shape: ChoiceShape.one,
   },
@@ -718,17 +718,17 @@ export const ResponseShape = gSchema.relation(
  * how a stored answer names the choice, its response's ({@link ResponseShape}); a rename in a
  * two-set interaction's first or second set is in a `directedPair`, so its shape is `pair`.
  */
-export const ChoiceRename = gSchema.relation(
+export const ChoiceRename = g.relation(
   "ChoiceRename",
   {
-    forward: gSchema.bool,
+    forward: g.bool,
     fresh: DocumentName,
     identifier: DocumentIdentifier,
     kind: DocumentRoot.one,
-    number: gSchema.natural,
+    number: g.natural,
     old: SourceIdentifier,
-    place: gSchema.natural,
-    renames: gSchema.natural,
+    place: g.natural,
+    renames: g.natural,
     response: DocumentName,
     set: ChoiceSet.one,
     shape: ChoiceShape.one,
@@ -742,7 +742,7 @@ export const ChoiceRename = gSchema.relation(
  * rename by rule alone, the response's one new identifier, which its stored answer moves to
  * (`renamed`).
  */
-export const ResponseRenameKind = gSchema.unorderedEnumeration("ResponseRenameKind", [
+export const ResponseRenameKind = g.unorderedEnumeration("ResponseRenameKind", [
   "renamed",
   "split",
   "unscored-text",
@@ -759,18 +759,18 @@ export const ResponseRenameKind = gSchema.unorderedEnumeration("ResponseRenameKi
  * copy; and moves it to a `renamed` response's one new identifier, which a `renamed` response has
  * exactly one of (`copy` 0); then applies each response's choice renames.
  */
-export const ResponseRename = gSchema.relation(
+export const ResponseRename = g.relation(
   "ResponseRename",
   {
-    copy: gSchema.natural,
+    copy: g.natural,
     fresh: DocumentName,
     identifier: DocumentIdentifier,
     kind: DocumentRoot.one,
-    number: gSchema.natural,
+    number: g.natural,
     old: SourceIdentifier,
-    place: gSchema.natural,
+    place: g.natural,
     renameKind: ResponseRenameKind.one,
-    renamedResponses: gSchema.natural,
+    renamedResponses: g.natural,
   },
   (r) => [r.identifier, r.kind, r.number, r.fresh],
 );
@@ -783,13 +783,13 @@ export const ResponseRename = gSchema.relation(
  * source's terms, grades as the old service graded it once `offset` is added. Never 0: a response
  * not shifted has no row.
  */
-export const ResponseValueShift = gSchema.relation(
+export const ResponseValueShift = g.relation(
   "ResponseValueShift",
   {
     identifier: DocumentIdentifier,
     kind: DocumentRoot.one,
-    number: gSchema.natural,
-    offset: gSchema.numeric,
+    number: g.natural,
+    offset: g.numeric,
     response: DocumentName,
   },
   (r) => [r.identifier, r.kind, r.number, r.response],
@@ -802,15 +802,15 @@ export const ResponseValueShift = gSchema.relation(
  * source's). A grading gives the k-th pair a stored answer posts naming the repeated identifier to
  * its k-th gap.
  */
-export const GapRename = gSchema.relation(
+export const GapRename = g.relation(
   "GapRename",
   {
     copy: DocumentName,
     gap: DocumentName,
     identifier: DocumentIdentifier,
     kind: DocumentRoot.one,
-    number: gSchema.natural,
-    place: gSchema.natural,
+    number: g.natural,
+    place: g.natural,
     response: DocumentName,
   },
   (r) => [r.identifier, r.kind, r.number, r.response, r.gap, r.place],
@@ -831,21 +831,21 @@ export const repairRulePattern =
  * A repair rule's id as {@link VersionRepair} stores it: {@link repairRulePattern}, within 128 UTF-8
  * bytes.
  */
-export const RepairRule = gSchema.str.matchingWithin(gSchema.regex(repairRulePattern), 128);
+export const RepairRule = g.str.matchingWithin(g.regex(repairRulePattern), 128);
 
 /**
  * Each repair the conversion made to one kept version: the record that replaces every grading-time
  * fallback, so the store's content stands on its own and the authors' list is a query.
  */
-export const VersionRepair = gSchema.relation(
+export const VersionRepair = g.relation(
   "VersionRepair",
   {
     identifier: DocumentIdentifier,
     kind: DocumentRoot.one,
-    number: gSchema.natural,
-    place: gSchema.natural,
+    number: g.natural,
+    place: g.natural,
     repair: RepairRule,
-    repairs: gSchema.natural,
+    repairs: g.natural,
   },
   (r) => [r.identifier, r.kind, r.number, r.repair],
 );
@@ -862,7 +862,7 @@ export const VersionRepair = gSchema.relation(
  * into pantry's row then holds; `kind` is the root `refKind` names. Its href as the source wrote it
  * is the source's own, which every reply serves.
  */
-export const ReferenceTarget = gSchema.relation(
+export const ReferenceTarget = g.relation(
   "ReferenceTarget",
   {
     identifier: DocumentIdentifier,
@@ -885,10 +885,10 @@ export const ReferenceTarget = gSchema.relation(
  * number in its statement states them through parameters; both writers insert the bytes as a host
  * fact, an exact repeat inserting nothing ("Title kept").
  */
-export const TitleBytes = gSchema.relation(
+export const TitleBytes = g.relation(
   "TitleBytes",
-  gSchema.withComputed({ bytes: gSchema.bytea.any }, (b) => ({
-    titleDigest: gSchema.computed(gSchema.sha256, gSchema.sha256Of(b.bytes)),
+  g.withComputed({ bytes: g.bytea.any }, (b) => ({
+    titleDigest: g.computed(g.sha256, g.sha256Of(b.bytes)),
   })),
   (b) => [b.titleDigest],
 );
@@ -907,11 +907,11 @@ export const TitleBytes = gSchema.relation(
  * sent document upstream admits can store, by the column's CHECK, so every source reads as text and
  * no admitted write is refused by it.
  */
-export const SourceBytes = gSchema.relation(
+export const SourceBytes = g.relation(
   "SourceBytes",
-  gSchema.withComputed(
-    { bytes: gSchema.bytea.utf8(sourceBytesMax), octets: gSchema.natural, slots: gSchema.natural },
-    (b) => ({ source: gSchema.computed(gSchema.sha256, gSchema.sha256Of(b.bytes)) }),
+  g.withComputed(
+    { bytes: g.bytea.utf8(sourceBytesMax), octets: g.natural, slots: g.natural },
+    (b) => ({ source: g.computed(g.sha256, g.sha256Of(b.bytes)) }),
   ),
   (b) => [b.source],
 );
@@ -927,10 +927,10 @@ export const SourceBytes = gSchema.relation(
  * the two texts differ only inside the slots. UTF-8 of at most {@link maxBodyBytes}, the most a
  * sent body upstream reads holds, by the column's CHECK ("Raw XML kept").
  */
-export const RawXmlBytes = gSchema.relation(
+export const RawXmlBytes = g.relation(
   "RawXmlBytes",
-  gSchema.withComputed({ bytes: gSchema.bytea.utf8(maxBodyBytes) }, (b) => ({
-    rawXmlDigest: gSchema.computed(gSchema.sha256, gSchema.sha256Of(b.bytes)),
+  g.withComputed({ bytes: g.bytea.utf8(maxBodyBytes) }, (b) => ({
+    rawXmlDigest: g.computed(g.sha256, g.sha256Of(b.bytes)),
   })),
   (b) => [b.rawXmlDigest],
 );
@@ -942,13 +942,13 @@ export const RawXmlBytes = gSchema.relation(
  * switch has it once the raw pass writes it from the bytes the load sent; a version TimeBack kept
  * only in its history, which no list reads, has none ("Raw XML kept").
  */
-export const VersionRawXml = gSchema.relation(
+export const VersionRawXml = g.relation(
   "VersionRawXml",
   {
     identifier: DocumentIdentifier,
     kind: DocumentRoot.one,
-    number: gSchema.natural,
-    rawXmlDigest: gSchema.sha256,
+    number: g.natural,
+    rawXmlDigest: g.sha256,
   },
   (v) => [v.identifier, v.kind, v.number],
 );
@@ -959,7 +959,7 @@ export const VersionRawXml = gSchema.relation(
  * characters, or as a whole JSON string, its quotes included, the served source a JSON carries as
  * `rawXml`. A signed address holds `&`, so no one writing serves every text.
  */
-export const SlotEncoding = gSchema.unorderedEnumeration("SlotEncoding", [
+export const SlotEncoding = g.unorderedEnumeration("SlotEncoding", [
   "xmlAttribute",
   "jsonString",
   "jsonValue",
@@ -969,7 +969,7 @@ export const SlotEncoding = gSchema.unorderedEnumeration("SlotEncoding", [
  * What a slot of a JSON text is filled with: a media file's address, or, in a content JSON ({@link
  * ContentJson}), the served source it carries as `rawXml`.
  */
-export const SlotFill = gSchema.unorderedEnumeration("SlotFill", ["media", "xml"]);
+export const SlotFill = g.unorderedEnumeration("SlotFill", ["media", "xml"]);
 
 /**
  * The fields every slot has: where in its text it stands, in its bytes from `from` up to `to` (the
@@ -979,13 +979,13 @@ export const SlotFill = gSchema.unorderedEnumeration("SlotFill", ["media", "xml"
  * containment), so a text's slots are one sequence in byte order, disjoint by construction.
  */
 const slotFields = {
-  after: gSchema.natural,
+  after: g.natural,
   encoding: SlotEncoding.one,
-  from: gSchema.natural,
-  octets: gSchema.natural,
-  place: gSchema.natural,
-  slots: gSchema.natural,
-  to: gSchema.natural,
+  from: g.natural,
+  octets: g.natural,
+  place: g.natural,
+  slots: g.natural,
+  to: g.natural,
 } as const;
 
 /**
@@ -993,9 +993,9 @@ const slotFields = {
  * or one `srcset` candidate's URL, written as an XML attribute's value, and the digest whose fresh
  * address a reply writes there.
  */
-export const SourceSlot = gSchema.relation(
+export const SourceSlot = g.relation(
   "SourceSlot",
-  { ...slotFields, mediaDigest: gSchema.sha256, source: gSchema.sha256 },
+  { ...slotFields, mediaDigest: g.sha256, source: g.sha256 },
   (s) => [s.source, s.place],
 );
 
@@ -1011,11 +1011,11 @@ export const SourceSlot = gSchema.relation(
  * read knows, without reading {@link ContentRawXml}, whether a slot beyond that one is a media slot.
  * Every version that has one names it ("Content JSON").
  */
-export const ContentJson = gSchema.relation(
+export const ContentJson = g.relation(
   "ContentJson",
-  gSchema.withComputed(
-    { octets: gSchema.natural, slots: gSchema.natural, text: gSchema.bytea.any, xmlSlots: gSchema.natural },
-    (c) => ({ contentDigest: gSchema.computed(gSchema.sha256, gSchema.sha256Of(c.text)) }),
+  g.withComputed(
+    { octets: g.natural, slots: g.natural, text: g.bytea.any, xmlSlots: g.natural },
+    (c) => ({ contentDigest: g.computed(g.sha256, g.sha256Of(c.text)) }),
   ),
   (c) => [c.contentDigest],
 );
@@ -1028,14 +1028,14 @@ export const ContentJson = gSchema.relation(
  * `?version=N` answers the version's XML, the title its XML names and the document's own fields.
  * The key's current version has them ("Current content JSON").
  */
-export const VersionJson = gSchema.relation(
+export const VersionJson = g.relation(
   "VersionJson",
   {
-    bodyDigest: gSchema.sha256,
-    contentDigest: gSchema.sha256,
+    bodyDigest: g.sha256,
+    contentDigest: g.sha256,
     identifier: DocumentIdentifier,
     kind: DocumentRoot.one,
-    number: gSchema.natural,
+    number: g.natural,
   },
   (v) => [v.identifier, v.kind, v.number],
 );
@@ -1045,31 +1045,31 @@ export const VersionJson = gSchema.relation(
  * that member is stored as, filled with the version's served source. A JSON with no `rawXml` member
  * has no row ("Content JSON").
  */
-export const ContentRawXml = gSchema.relation(
+export const ContentRawXml = g.relation(
   "ContentRawXml",
-  { contentDigest: gSchema.sha256, place: gSchema.natural },
+  { contentDigest: g.sha256, place: g.natural },
   (c) => [c.contentDigest],
 );
 
 /**
  * Each slot of a stored content JSON, media or its `rawXml`, numbered from 0 in byte order.
  */
-export const JsonSlot = gSchema.relation(
+export const JsonSlot = g.relation(
   "JsonSlot",
-  { ...slotFields, contentDigest: gSchema.sha256, fill: SlotFill.one },
+  { ...slotFields, contentDigest: g.sha256, fill: SlotFill.one },
   (s) => [s.contentDigest, s.place],
 );
 
 /**
  * Each media slot of a stored content JSON: the digest whose address a reply writes there.
  */
-export const JsonSlotMedia = gSchema.relation(
+export const JsonSlotMedia = g.relation(
   "JsonSlotMedia",
   {
-    contentDigest: gSchema.sha256,
+    contentDigest: g.sha256,
     fill: SlotFill.only(["media"]),
-    mediaDigest: gSchema.sha256,
-    place: gSchema.natural,
+    mediaDigest: g.sha256,
+    place: g.natural,
   },
   (s) => [s.contentDigest, s.place],
 );
@@ -1081,10 +1081,10 @@ export const JsonSlotMedia = gSchema.relation(
  * {@link TestTools}, with its own change pointer. A revert to an earlier body names the stored one,
  * so it adds no bytes. Its length and count of media slots are the writer's.
  */
-export const BodyContent = gSchema.relation(
+export const BodyContent = g.relation(
   "BodyContent",
-  gSchema.withComputed({ body: gSchema.bytea.any, octets: gSchema.natural, slots: gSchema.natural }, (b) => ({
-    bodyDigest: gSchema.computed(gSchema.sha256, gSchema.sha256Of(b.body)),
+  g.withComputed({ body: g.bytea.any, octets: g.natural, slots: g.natural }, (b) => ({
+    bodyDigest: g.computed(g.sha256, g.sha256Of(b.body)),
   })),
   (b) => [b.bodyDigest],
 );
@@ -1093,9 +1093,9 @@ export const BodyContent = gSchema.relation(
  * Each media address of a body, numbered from 0 in byte order, keyed by the body's digest: the
  * digest whose fresh address a reply writes there.
  */
-export const BodySlot = gSchema.relation(
+export const BodySlot = g.relation(
   "BodySlot",
-  { ...slotFields, bodyDigest: gSchema.sha256, mediaDigest: gSchema.sha256 },
+  { ...slotFields, bodyDigest: g.sha256, mediaDigest: g.sha256 },
   (s) => [s.bodyDigest, s.place],
 );
 
@@ -1103,13 +1103,13 @@ export const BodySlot = gSchema.relation(
  * A media file's extension, as its package entry path ends: lowercase letters and digits, which
  * pantry's media policy types a file by.
  */
-export const MediaExtension = gSchema.str.matchingWithin(gSchema.regex("^[a-z0-9]+$"), 16);
+export const MediaExtension = g.str.matchingWithin(g.regex("^[a-z0-9]+$"), 16);
 
 /**
  * What fetching an outside media address found: a file, whose bytes the media bucket holds by their
  * digest ({@link MediaUrl}), or a definitive absence ({@link MediaAbsent}).
  */
-export const MediaVerdict = gSchema.unorderedEnumeration("MediaVerdict", ["absent", "file"]);
+export const MediaVerdict = g.unorderedEnumeration("MediaVerdict", ["absent", "file"]);
 
 /**
  * Why an outside media address is definitively absent: HTTP's 400 (mathpix's CDN, for an image
@@ -1121,7 +1121,7 @@ export const MediaVerdict = gSchema.unorderedEnumeration("MediaVerdict", ["absen
  * `dnsNotFound`; any transient failure of a live fetch is answered 503 and states nothing. No arm
  * names a host.
  */
-export const MediaAbsentStatus = gSchema.unorderedEnumeration("MediaAbsentStatus", [
+export const MediaAbsentStatus = g.unorderedEnumeration("MediaAbsentStatus", [
   "dnsNotFound",
   "http400",
   "http404",
@@ -1141,10 +1141,10 @@ export const MediaAbsentStatus = gSchema.unorderedEnumeration("MediaAbsentStatus
  * held none of, so the loader and the writer resolve through one mapping. A verdict is the first
  * one stated: an address is fetched once.
  */
-export const MediaAddress = gSchema.relation(
+export const MediaAddress = g.relation(
   "MediaAddress",
-  gSchema.withComputed({ url: gSchema.bytea.any, verdict: MediaVerdict.one }, (a) => ({
-    urlDigest: gSchema.computed(gSchema.sha256, gSchema.sha256Of(a.url)),
+  g.withComputed({ url: g.bytea.any, verdict: MediaVerdict.one }, (a) => ({
+    urlDigest: g.computed(g.sha256, g.sha256Of(a.url)),
   })),
   (a) => [a.urlDigest],
 );
@@ -1155,9 +1155,9 @@ export const MediaAddress = gSchema.relation(
  * pantry's media policy reads. A live write's publish resolves its source's addresses against it,
  * as the loader's munge does.
  */
-export const MediaUrl = gSchema.relation(
+export const MediaUrl = g.relation(
   "MediaUrl",
-  { extension: MediaExtension, mediaDigest: gSchema.sha256, urlDigest: gSchema.sha256 },
+  { extension: MediaExtension, mediaDigest: g.sha256, urlDigest: g.sha256 },
   (u) => [u.urlDigest],
 );
 
@@ -1166,9 +1166,9 @@ export const MediaUrl = gSchema.relation(
  * MediaAbsentStatus}): munge admits a document naming it as the load does, never refusing it
  * ("Media absent").
  */
-export const MediaAbsent = gSchema.relation(
+export const MediaAbsent = g.relation(
   "MediaAbsent",
-  { status: MediaAbsentStatus.one, urlDigest: gSchema.sha256 },
+  { status: MediaAbsentStatus.one, urlDigest: g.sha256 },
   (a) => [a.urlDigest],
 );
 
@@ -1177,8 +1177,8 @@ export const MediaAbsent = gSchema.relation(
  * content-derived file name, `<host>/<40 hex digits>.<extension>` (a DNS name is at most 253 bytes,
  * an extension at most 16).
  */
-export const MediaContentNameText = gSchema.str.matchingWithin(
-  gSchema.regex("^[^/]+/[0-9a-f]{40}\\.[a-z0-9]+$"),
+export const MediaContentNameText = g.str.matchingWithin(
+  g.regex("^[^/]+/[0-9a-f]{40}\\.[a-z0-9]+$"),
   320,
 );
 
@@ -1189,9 +1189,9 @@ export const MediaContentNameText = gSchema.str.matchingWithin(
  * construction and no stored key goes stale. Whether every copy of a name is one file is read,
  * never stored: a name's addresses, by the candidate key, and their files' digests.
  */
-export const MediaContentName = gSchema.relation(
+export const MediaContentName = g.relation(
   "MediaContentName",
-  { contentName: MediaContentNameText, urlDigest: gSchema.sha256 },
+  { contentName: MediaContentNameText, urlDigest: g.sha256 },
   (c) => [c.urlDigest],
 );
 
@@ -1201,9 +1201,9 @@ export const MediaContentName = gSchema.relation(
  * names a file our own media origin serves, which a TimeBack write-back carries as
  * `…/media/<sha256>`, by it: one key probe a file.
  */
-export const MediaFile = gSchema.relation(
+export const MediaFile = g.relation(
   "MediaFile",
-  { extension: MediaExtension, mediaDigest: gSchema.sha256 },
+  { extension: MediaExtension, mediaDigest: g.sha256 },
   (f) => [f.mediaDigest],
 );
 
@@ -1225,9 +1225,9 @@ export const ModulePathText = anyText(2048);
  * answers the store as it answers the manifest. The loader states them with the crawl's verdicts,
  * and a live write that fetched the file states them in the same write.
  */
-export const ModulePath = gSchema.relation(
+export const ModulePath = g.relation(
   "ModulePath",
-  { configDigest: gSchema.sha256, module: ModuleId, path: ModulePathText },
+  { configDigest: g.sha256, module: ModuleId, path: ModulePathText },
   (m) => [m.configDigest, m.module],
 );
 
@@ -1237,13 +1237,13 @@ export const ModulePath = gSchema.relation(
  * text the store holds is NFC and these are served as the old service served them, whatever their
  * form; none is keyed or matched.
  */
-export const StructureBytes = gSchema.bytea.any;
+export const StructureBytes = g.bytea.any;
 
 /**
  * The rules a part, a section or an item ref holds: its `qti-pre-condition`s and its
  * `qti-branch-rule`s.
  */
-export const StructureRuleKind = gSchema.unorderedEnumeration("StructureRuleKind", [
+export const StructureRuleKind = g.unorderedEnumeration("StructureRuleKind", [
   "preCondition",
   "branchRule",
 ]);
@@ -1256,7 +1256,7 @@ export const StructureRuleKind = gSchema.unorderedEnumeration("StructureRuleKind
  * text, which may differ, so they are keyed by the package, as {@link ReferenceTarget} is, and are
  * part of its bundle.
  */
-export const TestStructure = gSchema.relation(
+export const TestStructure = g.relation(
   "TestStructure",
   { package: PackageName, path: EntryPath, root: DocumentRoot.only(["test"]) },
   (t) => [t.package, t.path],
@@ -1268,17 +1268,17 @@ export const TestStructure = gSchema.relation(
  * `navigation-mode` and `submission-mode` as the source wrote them, each where present, are
  * {@link StructureAttribute}s.
  */
-export const StructurePart = gSchema.relation(
+export const StructurePart = g.relation(
   "StructurePart",
-  gSchema.withComputed(
+  g.withComputed(
     {
       package: PackageName,
-      part: gSchema.natural,
+      part: g.natural,
       path: EntryPath,
       scopeKind: ScopeKind.only(["part"]),
-      start: gSchema.natural,
+      start: g.natural,
     },
-    (p) => ({ prior: gSchema.computed(gSchema.int8, gSchema.cast(gSchema.int8, gSchema.sub(p.part, 1n))) }),
+    (p) => ({ prior: g.computed(g.int8, g.cast(g.int8, g.sub(p.part, 1n))) }),
   ),
   (p) => [p.package, p.path, p.part],
 );
@@ -1292,22 +1292,22 @@ export const StructurePart = gSchema.relation(
  * its identifier is served, as an item ref's innermost section. Its `identifier` and `title` as the
  * source wrote them, each where present, are {@link StructureAttribute}s.
  */
-export const StructureSection = gSchema.relation(
+export const StructureSection = g.relation(
   "StructureSection",
-  gSchema.withComputed(
+  g.withComputed(
     {
-      fixed: gSchema.bool,
-      ordinal: gSchema.natural,
+      fixed: g.bool,
+      ordinal: g.natural,
       package: PackageName,
-      part: gSchema.natural,
-      partStart: gSchema.natural,
+      part: g.natural,
+      partStart: g.natural,
       path: EntryPath,
-      required: gSchema.bool,
+      required: g.bool,
       scopeKind: ScopeKind.only(["section"]),
-      start: gSchema.natural,
-      visible: gSchema.bool,
+      start: g.natural,
+      visible: g.bool,
     },
-    (c) => ({ prior: gSchema.computed(gSchema.int8, gSchema.cast(gSchema.int8, gSchema.sub(c.ordinal, 1n))) }),
+    (c) => ({ prior: g.computed(g.int8, g.cast(g.int8, g.sub(c.ordinal, 1n))) }),
   ),
   (c) => [c.package, c.path, c.part, c.ordinal],
 );
@@ -1319,7 +1319,7 @@ export const StructureSection = gSchema.relation(
  * `href` (as written, relative or not, never resolved). A ref the source named no identifier is no
  * ref of the converted text, so it has no row at all.
  */
-export const StructureAttributeName = gSchema.unorderedEnumeration("StructureAttributeName", [
+export const StructureAttributeName = g.unorderedEnumeration("StructureAttributeName", [
   "href",
   "identifier",
   "navigationMode",
@@ -1334,14 +1334,14 @@ export const StructureAttributeName = gSchema.unorderedEnumeration("StructureAtt
  * read serves an attribute written empty as `""` and one not written at all as no member, as the
  * old service did. `scopeKind` is its element's, which names the attributes it may hold.
  */
-export const StructureAttribute = gSchema.relation(
+export const StructureAttribute = g.relation(
   "StructureAttribute",
   {
     name: StructureAttributeName.one,
     package: PackageName,
     path: EntryPath,
     scopeKind: ScopeKind.only(["member", "part", "section"]),
-    start: gSchema.natural,
+    start: g.natural,
     value: StructureBytes,
   },
   (a) => [a.package, a.path, a.start, a.name],
@@ -1359,19 +1359,19 @@ export const StructureAttribute = gSchema.relation(
  * nested section has its innermost section's identifier in {@link StructureNestedRef}. Document
  * order, its `start`'s, is the old service's order.
  */
-export const StructureItemRef = gSchema.relation(
+export const StructureItemRef = g.relation(
   "StructureItemRef",
   {
     identifier: DocumentIdentifier,
     kind: DocumentRoot.only(["item"]),
     name: DocumentReference.heading.name,
     package: PackageName,
-    part: gSchema.natural,
+    part: g.natural,
     path: EntryPath,
-    place: gSchema.natural,
+    place: g.natural,
     scopeKind: ScopeKind.only(["member"]),
-    section: gSchema.natural,
-    start: gSchema.natural,
+    section: g.natural,
+    start: g.natural,
   },
   (r) => [r.package, r.path, r.start],
 );
@@ -1381,9 +1381,9 @@ export const StructureItemRef = gSchema.relation(
  * position: the identifier of the innermost section holding it, which `/questions` serves as its
  * `section` (a ref with no row is its direct section's own, and that section's identifier is its).
  */
-export const StructureNestedRef = gSchema.relation(
+export const StructureNestedRef = g.relation(
   "StructureNestedRef",
-  { package: PackageName, path: EntryPath, section: StructureBytes, start: gSchema.natural },
+  { package: PackageName, path: EntryPath, section: StructureBytes, start: g.natural },
   (r) => [r.package, r.path, r.start],
 );
 
@@ -1392,19 +1392,19 @@ export const StructureNestedRef = gSchema.relation(
  * the holder is (`ownerKind`), its kind and its place from 0 among the holder's rules of that kind,
  * `prior` its predecessor's: its content value as the old service's JSON text, its bytes.
  */
-export const StructureRule = gSchema.relation(
+export const StructureRule = g.relation(
   "StructureRule",
-  gSchema.withComputed(
+  g.withComputed(
     {
       json: StructureBytes,
-      owner: gSchema.natural,
+      owner: g.natural,
       ownerKind: ScopeKind.only(["member", "part", "section"]),
       package: PackageName,
       path: EntryPath,
-      place: gSchema.natural,
+      place: g.natural,
       rule: StructureRuleKind.one,
     },
-    (r) => ({ prior: gSchema.computed(gSchema.int8, gSchema.cast(gSchema.int8, gSchema.sub(r.place, 1n))) }),
+    (r) => ({ prior: g.computed(g.int8, g.cast(g.int8, g.sub(r.place, 1n))) }),
   ),
   (r) => [r.package, r.path, r.owner, r.rule, r.place],
 );
@@ -1414,11 +1414,11 @@ export const StructureRule = gSchema.relation(
  * its predecessor's: the object the old service served for it, as its JSON text's bytes (its
  * identifier, cardinality, base type, normal bounds and default values, each where it serves one).
  */
-export const StructureOutcome = gSchema.relation(
+export const StructureOutcome = g.relation(
   "StructureOutcome",
-  gSchema.withComputed(
-    { json: StructureBytes, package: PackageName, path: EntryPath, place: gSchema.natural },
-    (o) => ({ prior: gSchema.computed(gSchema.int8, gSchema.cast(gSchema.int8, gSchema.sub(o.place, 1n))) }),
+  g.withComputed(
+    { json: StructureBytes, package: PackageName, path: EntryPath, place: g.natural },
+    (o) => ({ prior: g.computed(g.int8, g.cast(g.int8, g.sub(o.place, 1n))) }),
   ),
   (o) => [o.package, o.path, o.place],
 );
@@ -1426,7 +1426,7 @@ export const StructureOutcome = gSchema.relation(
 /**
  * A feedback's type, as TimeBack spells it: question-level or lesson-level, set by the route.
  */
-export const FeedbackType = gSchema.unorderedEnumeration("FeedbackType", ["LESSON", "QUESTION"]);
+export const FeedbackType = g.unorderedEnumeration("FeedbackType", ["LESSON", "QUESTION"]);
 
 /**
  * An id as a feedback's caller gave it, a feedback's own identifier, its question's, its user's and
@@ -1443,7 +1443,7 @@ export const FeedbackRef = anyText(identifierMaxBytes);
  * partial), and for one this store creates the database's clock above the freeze's greatest loaded
  * feedback id, its `ordinalFloor` ("Created after the load").
  */
-export const FeedbackOrdinal = gSchema.natural;
+export const FeedbackOrdinal = g.natural;
 
 /**
  * A feedback's text: its UTF-8 bytes, as the caller sent it (a stored text column holds NFC alone,
@@ -1451,10 +1451,10 @@ export const FeedbackOrdinal = gSchema.natural;
  * rows name, so a feedback row is written by a query that computes its ordinal and the bytes travel
  * as rows of their own ("Feedback text").
  */
-export const FeedbackText = gSchema.relation(
+export const FeedbackText = g.relation(
   "FeedbackText",
-  gSchema.withComputed({ text: gSchema.bytea.any }, (f) => ({
-    digest: gSchema.computed(gSchema.sha256, gSchema.sha256Of(f.text)),
+  g.withComputed({ text: g.bytea.any }, (f) => ({
+    digest: g.computed(g.sha256, g.sha256Of(f.text)),
   })),
   (f) => [f.digest],
 );
@@ -1471,20 +1471,20 @@ export const FeedbackText = gSchema.relation(
  * ("Feedback of a question", both ways), so no question is attached to a feedback after it; its
  * withdrawal is {@link FeedbackWithdrawn}.
  */
-export const Feedback = gSchema.relation(
+export const Feedback = g.relation(
   "Feedback",
   {
     createdAt: DocumentTime,
-    hasQuestion: gSchema.bool,
+    hasQuestion: g.bool,
     identifier: FeedbackRef,
     lessonId: FeedbackRef,
     ordinal: FeedbackOrdinal,
-    ordinalFloor: gSchema.natural,
-    textDigest: gSchema.sha256,
+    ordinalFloor: g.natural,
+    textDigest: g.sha256,
     type: FeedbackType.one,
     updatedAt: DocumentTime,
     userId: FeedbackRef,
-    version: gSchema.natural,
+    version: g.natural,
   },
   (f) => [f.identifier, f.ordinal],
 );
@@ -1494,7 +1494,7 @@ export const Feedback = gSchema.relation(
  * may name one too), keyed under the question, with the feedback's type beside it, so the
  * question's live feedback is read inside the question's lock group alone.
  */
-export const FeedbackQuestion = gSchema.relation(
+export const FeedbackQuestion = g.relation(
   "FeedbackQuestion",
   {
     identifier: FeedbackRef,
@@ -1509,7 +1509,7 @@ export const FeedbackQuestion = gSchema.relation(
  * A feedback row's withdrawal (TimeBack's soft delete) and when, kept for good: a withdrawn
  * feedback stays, and no write revives it.
  */
-export const FeedbackWithdrawn = gSchema.relation(
+export const FeedbackWithdrawn = g.relation(
   "FeedbackWithdrawn",
   { at: DocumentTime, identifier: FeedbackRef, ordinal: FeedbackOrdinal },
   (f) => [f.identifier, f.ordinal],
@@ -1521,7 +1521,7 @@ export const FeedbackWithdrawn = gSchema.relation(
  * read inside the question's lock group, which every create and withdrawal of its feedback
  * borrows.
  */
-export const FeedbackQuestionWithdrawn = gSchema.relation(
+export const FeedbackQuestionWithdrawn = g.relation(
   "FeedbackQuestionWithdrawn",
   { identifier: FeedbackRef, ordinal: FeedbackOrdinal, questionId: FeedbackRef },
   (f) => [f.questionId, f.identifier, f.ordinal],

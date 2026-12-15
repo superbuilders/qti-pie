@@ -7,7 +7,7 @@
  *
  * @module
  */
-import type * as gSchema from "@bjornpagen/grizzle/schema";
+import type * as g from "@bjornpagen/grizzle/schema"
 import type { lawTable } from "#qti/vocab/laws.ts"
 
 /**
@@ -39,7 +39,7 @@ import type { lawTable } from "#qti/vocab/laws.ts"
  * @param statements - The statements that state it, each a constraint.
  * @returns The statements, as given.
  */
-export const declared = <S extends gSchema.Constraint>(
+export const declared = <S extends g.Constraint>(
   _name: keyof typeof lawTable,
   statements: readonly S[],
 ): readonly S[] => statements
