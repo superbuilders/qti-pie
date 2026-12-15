@@ -1369,13 +1369,14 @@ export const showGradedOf = perLevel((delivery: DeliveryLevel) =>
 
 /**
  * The strata of an answer or a skip in an individual part through its grades: the attempt, its
- * values and the move (`#ledger/sitting-programs.schema.ts` answerAttempt and snapshotValues, over
- * the call's `sittings`, `item`, `given`, `next` and the value lists, the responses the grade
- * graded, a response the values in force hide holding none), which ends every part a move into a
- * later part leaves, a skip's default submission, and, after it, what each of those ends submits
- * and the grade of every attempt the write inserted, the answer's among them ({@link closeOf}), and
- * the answer's sign of presence (`#ledger/sitting-programs.schema.ts` presenceAt, at the database's
- * clock, the transaction's instant).
+ * values and the move (`#ledger/sitting-programs.schema.ts` answerAttempt and snapshotValues, over the
+ * call's `sittings`, `item`, `given`, `next` and the value lists, the responses the grade graded, a
+ * response the values in force hide holding none), which ends every part a move into a later part
+ * leaves, a skip's default submission, and, after it, what each of those ends submits and the grade
+ * of every attempt the write inserted, the answer's among them ({@link closeOf}), and the answer's
+ * sign of presence over the sittings its attempt was added in (`#ledger/sitting-programs.schema.ts`
+ * answeredPresence, at the database's clock, the transaction's instant): an answer whose attempt a
+ * concurrent attempt's close refused signs nothing.
  *
  * @param delivery - The Delivery level.
  * @returns The strata, over those parameters, `submittedDefaults` and the grade's.
@@ -1383,7 +1384,7 @@ export const showGradedOf = perLevel((delivery: DeliveryLevel) =>
  */
 const answerStrataOf = perLevel((delivery: DeliveryLevel) => {
   const f = delivery.relations;
-  const { answerAttempt, presenceAt, snapshotValues } = sittingProgramsOf(delivery);
+  const { answerAttempt, answeredPresence, snapshotValues } = sittingProgramsOf(delivery);
   const responseTarget = responseTargetParamsOf(delivery);
 
   /**
@@ -1418,7 +1419,7 @@ const answerStrataOf = perLevel((delivery: DeliveryLevel) => {
 
   const built = g.sequential(
     g.parallel(answer, closeOf(delivery)),
-    presenceAt,
+    answeredPresence,
     gradesOf(delivery).grades,
   );
 

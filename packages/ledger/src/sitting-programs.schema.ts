@@ -41,7 +41,9 @@
  *   (`presenceAt`). A resumption into a part whose time ran out presents nothing of it, so the
  *   application ends it. It answers the member it presented (`entered`), so the application's
  *   first show of it presents it no second time, the moment it added (`moved`), which proves the
- *   entry where it presented nothing, and each sitting's `standing`, each once.
+ *   entry where it presented nothing, and each sitting's `standing`, each once. Its sign of
+ *   presence is over the sittings it moved in (`movedPresence`), so an entry that lost to a
+ *   concurrent entry writes no row.
  * - `startTest` { sittings, entries }: a start alone, presenting the member its entry names by its
  *   item document, the application binding `entries` to the entries its call makes (`namedEntries`,
  *   the member a call names by its item ref's identifier; a CAT step's, the start of its graded
@@ -1502,8 +1504,8 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * It reads back the member presented (`entered`, with its item ref, so the application's first
    * show of it presents it no second time), the moment it added (`moved`) and each sitting's
    * standing (`standing`), each once; a sitting open or ended is neither arm's, and its call writes
-   * nothing and answers `unchanged`. `enterTest` is it with its sign of presence
-   * ({@link presenceAt}), one stratum after it.
+   * nothing and answers `unchanged`. `enterTest` is it with its sign of presence over the sittings
+   * it moved in ({@link movedPresence}), one stratum after it.
    *
    * PENDING(EMPTY-ENUMS g.rangeOf/g.boundedRange, cut 2): its sign of presence puts a window by
    * {@link momentRange}'s cast, so it stays unserved until grizzle's range constructor replaces it.
@@ -1634,7 +1636,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * It reads back each member presented (`presented`), the moment it added (`moved`) and each
    * sitting's standing (`standing`), each once; a sitting never entered or ended is neither arm's,
    * and its call writes nothing and answers `unchanged`. `showTest` is it with its sign of presence
-   * ({@link presenceAt}), one stratum after it: the graded show's
+   * over the sittings it moved in ({@link movedPresence}), one stratum after it: the graded show's
    * first strata (`#ledger/grading/writes.ts` showGradedOf), never served alone, since a part it
    * ends is closed and graded in that write ("Ended on a read").
    *
@@ -2164,6 +2166,97 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
   const presenceAt = overPresence.changes(presenceChanges);
 
   /**
+   * Each of the call's sittings the call moved in: the one holding a moment (`TestMoment`, whose
+   * instant is its inserting call's transaction's) at the call's own instant, which only this call
+   * can have added (a second call stamped the same microsecond is refused by the moment's key). The
+   * sittings a move's sign of presence is over ({@link movedPresence}), read where the sign's
+   * stratum starts, after the move's.
+   */
+  const movedNow = g
+    .query("movedNow", delivery.layer)
+    .params({ sittings: g.relationParam(sittingHeading) })
+    .rule((r, p) => {
+      const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
+      const { stage } = r.vars({ movedSitting: p.sittings }).movedSitting;
+      const { at } = r.vars({ movedMoment: f.TestMoment }).movedMoment;
+
+      return r
+        .atom(pin.mapping, bindings)
+        .atom(p.sittings, { stage })
+        .atom(f.TestMoment, { at, child, stage })
+        .select(g.eq(g.epochMicros(at), g.epochMicros(g.transactionTimestamp)))
+        .project({ stage });
+    });
+
+  /**
+   * Each of the call's sittings in which the member `item` names holds a snapshot of the kind
+   * `kind` at the call's own instant (`ResponseSnapshot`'s instant is its inserting call's
+   * transaction's): the one the call added, an answer's attempt or a save, which only this call can
+   * have added (a second call stamped the same microsecond is refused by the snapshot's key).
+   *
+   * @param name - The query's name.
+   * @param kind - The snapshot's kind.
+   * @returns The query, over the call's `item` and `sittings`.
+   */
+  const snapshotNow = (
+    name: string,
+    kind: (typeof SnapshotKind.value)[keyof typeof SnapshotKind.value],
+  ) =>
+    g
+      .query(name, delivery.layer)
+      .params({ item: ItemRef, sittings: g.relationParam(sittingHeading) })
+      .rule((r, p) => {
+        const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
+        const member = sittingMember.bind({ item: p.item, sittings: p.sittings });
+        const { package: pkg, path, stage } = r.vars({ nowMember: member }).nowMember;
+        const { at } = r.vars({ nowSnapshot: f.ResponseSnapshot }).nowSnapshot;
+
+        return r
+          .atom(pin.mapping, bindings)
+          .atom(member, { package: pkg, path, stage })
+          .atom(f.ResponseSnapshot, { at, child, kind, package: pkg, path, stage })
+          .select(g.eq(g.epochMicros(at), g.epochMicros(g.transactionTimestamp)))
+          .project({ stage });
+      });
+
+  /**
+   * The answered member's attempt the call added ({@link snapshotNow}): the sittings an answer's
+   * sign is over ({@link answeredPresence}).
+   */
+  const answeredNow = snapshotNow("answeredNow", SnapshotKind.value.attempt);
+
+  /**
+   * The saved member's save the call added ({@link snapshotNow}): the sittings a save's sign is
+   * over ({@link savedPresence}).
+   */
+  const savedNow = snapshotNow("savedNow", SnapshotKind.value.save);
+
+  /**
+   * A move's sign of presence ({@link presenceAt}), one stratum after the move, over the sittings
+   * it moved in ({@link movedNow}): an entry, a start, a presentation and a show sign only where
+   * they moved, so a move that lost its sitting's state to a concurrent move (a second tab's
+   * entry of a sitting the first opened) writes no row, its sign's among them. A sign over the
+   * open candidate session alone would put a window for the loser.
+   */
+  const movedPresence = presenceAt.bind({ sittings: movedNow });
+
+  /**
+   * An answer's sign of presence ({@link presenceAt}), one stratum after its attempt, over the
+   * sittings its attempt was added in ({@link answeredNow}): gated on the attempt, so on the one
+   * fact its attempt is gated on, the answered member's item session taking another attempt
+   * (`responseTarget`), read before the attempt closes it. An answer that lost that session to a
+   * concurrent attempt writes no row, its sign's among them.
+   */
+  const answeredPresence = presenceAt.bind({ sittings: answeredNow });
+
+  /**
+   * A save's sign of presence ({@link presenceAt}), one stratum after its snapshot, over the
+   * sittings its save was added in ({@link savedNow}): a save that lost its item session to a
+   * concurrent attempt writes no row, its sign's among them.
+   */
+  const savedPresence = presenceAt.bind({ sittings: savedNow });
+
+  /**
    * The open candidate session's presence beacon at `now`, the database's clock as the program
    * reads it: the application's sign that its candidate is there, which a
    * session's time is charged up to (`#delivery.ts`'s presence signs, H10) and every application's
@@ -2585,11 +2678,12 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
 
   const built = {
     answerAttempt: attemptAndMove,
+    answeredPresence,
     beaconTest,
     crossedParts,
     endPart,
     endReaches,
-    enterTest: g.sequential(entering, presenceAt),
+    enterTest: g.sequential(entering, movedPresence),
     firstEntries,
     lastEntries,
     memberTarget,
@@ -2597,12 +2691,12 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
     openVisit,
     presenceAt,
     presenceClocks,
-    presentItem: g.sequential(presentItem, presenceAt),
-    saveTestItem: g.sequential(saveTestItem, presenceAt),
-    showTest: g.sequential(showing, presenceAt),
+    presentItem: g.sequential(presentItem, movedPresence),
+    saveTestItem: g.sequential(saveTestItem, savedPresence),
+    showTest: g.sequential(showing, movedPresence),
     signWindows,
     snapshotValues,
-    startTest: g.sequential(startTest, presenceAt),
+    startTest: g.sequential(startTest, movedPresence),
     suspendTest,
     take,
   };
@@ -2638,6 +2732,9 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
     signWindows,
     presenceClocks,
     presenceStretches,
+    movedNow,
+    answeredNow,
+    savedNow,
     endingParts,
   ]);
 });
