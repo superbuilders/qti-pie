@@ -241,7 +241,7 @@ describe("every law's name", () => {
     const broken = installations.flatMap(({ laws, name }) =>
       laws.filter((l) => !nameRule.test(l.name)).map((l) => `${name}: ${l.name}`),
     );
-    assert.deepStrictEqual([...new Set(broken)], []);
+    assert.deepStrictEqual(broken, []);
   });
 
   it("fits PostgreSQL's 63 bytes", () => {
