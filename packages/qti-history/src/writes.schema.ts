@@ -316,8 +316,8 @@ export const continueWrite = g.updateProgram(
 
 /**
  * A re-derivation's change (QTI-service's corrected reading of a key's current version): the next
- * change of a live key (`read`, with `seq` the one after), inserted only where the change it read is
- * live, its `createdAt` carried, its `updatedAt` the database's clock never below the change it
+ * change of a live key (`read`, with `seq` the one after), inserted only where the change it read
+ * is live, its `createdAt` carried, its `updatedAt` the database's clock never below the change it
  * follows, its revision one past the greater of that change's and the floor, and its version the
  * re-derived one (`version`), one past the version the change it read holds current
  * ("Re-derivation"). It sets no owner, metadata or tools: it keeps the presence and the pointer of

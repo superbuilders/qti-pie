@@ -595,10 +595,10 @@ export type ReplyBody = typeof itemReplyRow | typeof stimulusReplyRow | typeof t
 /**
  * A re-derivation's own facts, and the key's reply read back after the call's changes: the
  * re-derived version (`version`, added by the call's change `seq`) bound to its `origin`, and the
- * origin's sent digest and JSON copies, copied in the statement from the origin's rows, never stated
- * by the caller, so a PUT of the text the origin was sent as stays no change and the replies serve
- * the writer's JSON as the origin did. The laws of "Re-derivation" hold the rest: the origin current
- * at the change before `seq`, and one input for both.
+ * origin's sent digest and JSON copies, copied in the statement from the origin's rows, never
+ * stated by the caller, so a PUT of the text the origin was sent as stays no change and the replies
+ * serve the writer's JSON as the origin did. The laws of "Re-derivation" hold the rest: the origin
+ * current at the change before `seq`, and one input for both.
  *
  * @param reply - The key's reply.
  * @returns The transition.
