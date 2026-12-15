@@ -325,4 +325,14 @@ export const pciAdmissionCases: readonly AdmissionCase[] = [
     rules: ["pci-configuration-location"],
     source: 'guide §3.7.12.2: "This config file is a JSON document"',
   },
+  {
+    name: "the default shape with no default configuration in the package is refused: no configuration defines its entry, which has no location",
+    pkg: {
+      files: { "modules/entry.js": moduleText },
+      itemPath: "item.xml",
+      pci: unlistedPci,
+    },
+    rules: ["pci-entry-module", "pci-module-location"],
+    source: "information model §5.106.2, §5.77.1, §5.77.3; guide §3.7.12.4",
+  },
 ];

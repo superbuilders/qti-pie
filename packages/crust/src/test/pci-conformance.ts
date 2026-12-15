@@ -247,6 +247,15 @@ const configured: Citation = {
 };
 
 /**
+ * The words that let a PCI name its entry by `module` alone and default its configuration.
+ */
+const defaultShape: Citation = {
+  quote:
+    'If this characteristic is provided the qti-interaction-modules child attribute is not required, if omitted then the modules child element is mandatory. / If no value is supplied a value of "modules/module_resolution.js" should be applied. / By default the id will be resolved via the module configuration files loaded in the parent qti-interaction-modules element.',
+  source: "information model §5.106.2, §5.77.1, §5.77.3",
+};
+
+/**
  * The guide's §3.7.12.4 configuration, `modules/maths_config.js`.
  */
 const mathsConfiguration: PciConfiguration = {
@@ -336,6 +345,26 @@ export const routeCases: readonly RouteCase[] = [
     own: Option.none(),
     primary: Option.none(),
     primaryConfiguration: Option.some(mathsConfiguration),
+    secondaryConfiguration: Option.none(),
+  },
+  {
+    citation: defaultShape,
+    fallback: Option.none(),
+    id: "tap",
+    name: "the default shape: an entry named by module alone loads from the default configuration's paths",
+    own: Option.none(),
+    primary: Option.some("modules/tap"),
+    primaryConfiguration: Option.some({ paths: { tap: "modules/tap" }, waitSeconds: 15 }),
+    secondaryConfiguration: Option.none(),
+  },
+  {
+    citation: defaultShape,
+    fallback: Option.none(),
+    id: "tap",
+    name: "the default shape with no default configuration in the package has no location",
+    own: Option.none(),
+    primary: Option.none(),
+    primaryConfiguration: Option.none(),
     secondaryConfiguration: Option.none(),
   },
 ];
