@@ -1,6 +1,6 @@
 import * as g from "@bjornpagen/grizzle/schema"
 import type { RefusalCode } from "@qti-pie/processing"
-import { type Declaration, layerName, levelOver } from "@qti-pie/qti/level.schema.ts";
+import { type Declaration, layerName, levelOver, type HoldsRelations } from "@qti-pie/qti/level.schema.ts";
 import { QtiIdentifier } from "@qti-pie/qti/qti/limits.schema.ts";
 import { BaseType, Cardinality, DeclarationKind, DocumentRoot } from "@qti-pie/qti/qti/rosters.schema.ts";
 import { catRegistrationsOf } from "#ledger/cat/registrations.schema.ts";
@@ -45,8 +45,8 @@ export interface LearnerBinding<
 > {
   /** The learner's type, a named refinement the application declares. */
   readonly type: L;
-  /** The layer declaring `claims` and `mapping`, which the ledger stands over. */
-  readonly layer: g.Layer<string>;
+  /** The layer declaring `claims` and `mapping`, which the ledger stands over: a layer holding its relations. */
+  readonly layer: g.Layer<string> & HoldsRelations<g.Relation<string, g.Heading, g.Mode>>;
   /** The claims the session's token carries. */
   readonly claims: g.Claims<C>;
   /** The claim the mapping is read at. */

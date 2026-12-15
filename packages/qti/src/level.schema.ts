@@ -41,15 +41,23 @@ type Together<U> = (U extends unknown ? (u: U) => void : never) extends (u: infe
  * A level: its layer, and the record of every relation the layer admits, keyed by exactly its relation names.
  */
 export interface Level<Rs extends object> {
-  readonly layer: g.Layer<keyof Rs & string>;
+  readonly layer: g.Layer<keyof Rs & string> & HoldsRelations<Extract<Rs[keyof Rs], AnyRelation>>;
   readonly relations: Rs;
+}
+
+/**
+ * A layer as its relations, grizzle's `HoldsRelations` (unexported, matched structurally): what `g.layer` requires of
+ * each base, so a level's layer is one an application may stand its own layers on.
+ */
+export interface HoldsRelations<R extends AnyRelation> {
+  readonly relations: ReadonlyArray<R>;
 }
 
 /**
  * Any level: the bound a factory's base levels meet.
  */
 export interface AnyLevel {
-  readonly layer: g.Layer<string>;
+  readonly layer: g.Layer<string> & HoldsRelations<AnyRelation>;
   readonly relations: object;
 }
 
@@ -97,7 +105,9 @@ export const rootLevel = <const Rs extends ReadonlyArray<AnyRelation>>(
   relations: Rs,
   statements: ReadonlyArray<g.Member>,
 ): Level<RelationsOf<Rs>> & { readonly declarations: ReadonlyArray<Declaration> } => {
-  const layer = g.schema(name, relations, statements);
+  // g.schema holds exactly `relations`, which recordOf keys by name, so its relations are the record's values; tsc
+  // cannot relate the tuple's element type to the record's, as levelOver's names below.
+  const layer = g.schema(name, relations, statements) as Level<RelationsOf<Rs>>["layer"];
 
   return { declarations: [layer], layer, relations: recordOf(relations) };
 };
@@ -127,7 +137,8 @@ export const levelOver = <
   // keys (a Level's layer is typed so), so the layer's names are exactly All's keys.
   const layer = g.layer(name, [first.layer, ...rest.map((base) => base.layer)], relations, statements) as g.Layer<
     keyof All & string
-  >;
+  > &
+    HoldsRelations<Extract<All[keyof All], AnyRelation>>;
   const all: All = Object.assign({}, ...bases.map((base) => base.relations), recordOf(relations));
 
   return { layer, relations: all };
