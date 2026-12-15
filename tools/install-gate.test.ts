@@ -1,12 +1,13 @@
 /**
- * Every import a module of the tree writes resolves: each specifier it imports, re-exports or loads
- * at run time leads to a module, as Node resolves it from that module, and each name it imports or
- * re-exports by `{ … }`, or reads off a namespace import (`g.Law`), is one that module exports, as
- * TypeScript resolves it. A module that imports a file that is not there, a subpath a package's
- * exports map does not give, a package not installed beside it, or a name its target does not
- * export, fails here, naming the module, its line and what it asked for, before a load would
- * (ERR_MODULE_NOT_FOUND, ERR_PACKAGE_PATH_NOT_EXPORTED, a SyntaxError for a missing export) or a
- * consumer's typecheck would.
+ * Every import a module of the tree writes resolves, and every package's TypeScript programs have
+ * no error: each specifier a module imports, re-exports or loads at run time leads to a module, as
+ * Node resolves it from that module, and each program a package's `typecheck` script names checks
+ * with no error of any kind, an import's name that its module does not export among them. A module
+ * that imports a file that is not there, a subpath a package's exports map does not give, a package
+ * not installed beside it, or a name its target does not export, fails here, naming the module, its
+ * line and what it asked for, before a load would (ERR_MODULE_NOT_FOUND,
+ * ERR_PACKAGE_PATH_NOT_EXPORTED, a SyntaxError for a missing export) or a consumer's typecheck
+ * would; so does a program with any other error, by its count.
  *
  * Two judges, each of the fact it owns:
  *
@@ -16,33 +17,35 @@
  *   the module's own package or the nearest `node_modules` and the package's exports map, a `#`
  *   specifier through the module's package's imports map, a relative one to its file, and a Node
  *   built-in by definition. TypeScript cannot judge this: it resolves under the `types` condition
- *   and maps `x.js` to `x.d.ts`, which Node never loads, so a specifier it passes may not load.
- * - Names: the TypeScript compiler, the one toolchain-typecheck runs (`effect-tsgo tsrs`, one
- *   checker, every check from scratch with its own build info), over every program each package's
- *   `typecheck` script names. Whether a name is exported is TypeScript's symbol resolution, not a
- *   module's text: a type reached through a namespace import (`import type * as g` then `g.Law`,
- *   TS2694), `export *` and `export … from` chains through other packages' sources and
- *   declarations, declaration merging, `export =` and `export import`. Module-graph reads value
- *   exports by their text (`valueExportsOf`) and no type's symbol; a reader that judged names would
- *   be a second, partial type checker that passes what the compiler refuses. So the compiler is the
- *   judge, and its import diagnostics ({@link importCodes}, TS2304 on an import or export list's
- *   own lines, TS2339 on a module's namespace) are the findings; every other error is the
- *   typecheck's, not this gate's. Its judgment is whole only over the modules its programs hold, so
- *   a module no program lists is itself a finding, but a JavaScript module that imports no name by
- *   `{ … }` or default (plate's module tables, which import each entry as a namespace; a PCI
- *   module, an AMD module that imports nothing Node reads), which leaves the compiler no name to
- *   judge.
+ *   and maps `x.js` to `x.d.ts`, which Node never loads, so a specifier it passes may not load. A
+ *   load whose specifier the code computes, which no judge can follow, is a finding of its own.
+ * - Types, names among them: the TypeScript compiler, the one toolchain-typecheck runs (`effect-tsgo
+ *   tsrs`, one checker, every check from scratch with its own build info), over every program each
+ *   package's `typecheck` script names, every package's. Whether a name is exported is TypeScript's
+ *   symbol resolution, not a module's text: a type reached through a namespace import (`import type *
+ *   as g` then `g.Law`, TS2694), `export *` and `export … from` chains through other packages'
+ *   sources and declarations, declaration merging, `export =` and `export import`. Module-graph
+ *   reads value exports by their text (`valueExportsOf`) and no type's symbol; a reader that judged
+ *   names would be a second, partial type checker that passes what the compiler refuses. So the
+ *   compiler is the judge, and every error a program reports fails the gate: each program's count
+ *   is the verdict's, and its errors are written to the log whole. Of them, the import diagnostics
+ *   ({@link importCodes}, TS2304 on an import or export list's own lines, TS2339 on a module's
+ *   namespace) are named one by one, so an unresolved import reads as one. The compiler's judgment
+ *   is whole only over the modules its programs hold, so a module no program lists is itself a
+ *   finding, but a JavaScript module that imports no name by `{ … }` or default (plate's module
+ *   tables, which import each entry as a namespace; a PCI module, an AMD module that imports
+ *   nothing Node reads), which leaves the compiler no name to judge.
  *
  * The modules under `packages/<package>/migrations/` are kept installation history, written by the
  * grizzle that installed them, and those under `packages/<package>/fixtures/` are data its tests
- * read: neither is read ({@link isData}); nor are `node_modules`, a package's git-ignored
- * `work/`, or a hidden folder. The modules {@link pending} lists are not read either, each by its
- * path and the decision it waits on; a listed path no longer in the tree fails the gate, so the
- * list holds only what still waits. A load whose specifier the code computes, which neither judge
- * can follow, is a finding of its own.
+ * read: neither is read ({@link isData}); nor are `node_modules`, a package's git-ignored `work/`,
+ * or a hidden folder. The specifiers of the modules {@link pending} lists are not read either, each
+ * by its path and the decision it waits on; a listed path no longer in the tree fails the gate, so
+ * the list holds only what still waits. The type judge has no such list: every program is judged
+ * whole, a pending module's too.
  *
- * A planted tree witnesses each kind of finding and that a name a re-export chain or an `export *`
- * exports is none.
+ * A planted tree witnesses each kind of finding, a type error that is no import among them, and
+ * that a name a re-export chain or an `export *` exports is none; a clean planted tree passes.
  *
  * @module
  */
@@ -77,8 +80,9 @@ const root = path.resolve(import.meta.dirname, "..");
 const effectTsgo = path.join(root, "node_modules", ".bin", "effect-tsgo");
 
 /**
- * The modules whose imports wait on a decision, by their path in the tree, each with what it waits
- * on: the gate reads none of them, and fails on every other unresolved import.
+ * The modules whose specifiers wait on a decision, by their path in the tree, each with what it
+ * waits on: the specifier judge reads none of them, and fails on every other unresolved specifier.
+ * The type judge reads them all the same.
  */
 const pending: ReadonlyMap<string, string> = new Map([
   ...[
@@ -327,26 +331,28 @@ const programsOf = (
 };
 
 /**
- * What one program's check gives: its import findings, by module, and the real paths of the files
- * it holds.
+ * What one program's check gives: every error it reports, each line as the compiler prints it; its
+ * import findings, by module; and the real paths of the files it holds.
  */
 interface Checked {
+  readonly errors: readonly string[];
   readonly files: ReadonlySet<string>;
-  readonly findings: readonly string[];
+  readonly imports: readonly string[];
 }
 
 /**
  * Check one program from scratch as toolchain-typecheck does (one checker, build info of its own,
- * removed after), and keep its import diagnostics on the modules read, as
- * `<module>:<line> <code> <message>`, every path in the message relative to the tree; and an error
- * of the program itself, or a run that ends by a signal, as a finding of its tsconfig.
+ * removed after). Every error line counts, of any file the program holds and of the program itself
+ * (a tsconfig it cannot read); a run that ends by a signal, or fails and prints no error, is an
+ * error of its own. Of them, the import diagnostics on a module of the tree's packages are kept as
+ * `<module>:<line> <code> <message>`, every path in the message relative to the tree.
  *
  * @param tree - The tree's root.
  * @param program - The program.
- * @param read - The modules read, by real path, each with its path in the tree.
+ * @param modules - The tree's modules, by real path, each with its path in the tree.
  * @returns What the check gives.
  */
-const checked = (tree: string, program: Program, read: ReadonlyMap<string, string>): Checked => {
+const checked = (tree: string, program: Program, modules: ReadonlyMap<string, string>): Checked => {
   const scratch = mkdtempSync(path.join(os.tmpdir(), "install-gate-tsbuildinfo-"));
   const run = spawnSync(
     effectTsgo,
@@ -371,11 +377,11 @@ const checked = (tree: string, program: Program, read: ReadonlyMap<string, strin
     },
   );
   rmSync(scratch, { force: true, recursive: true });
-  const named = path.relative(tree, path.join(program.folder, program.tsconfig));
   if (run.error !== undefined || run.signal !== null) {
     return {
+      errors: [`ended ${run.error?.message ?? `by ${String(run.signal)}`}`],
       files: new Set(),
-      findings: [`${named} ended ${run.error?.message ?? `by ${String(run.signal)}`}`],
+      imports: [],
     };
   }
   const lines = `${run.stdout}${run.stderr}`.split("\n");
@@ -391,14 +397,15 @@ const checked = (tree: string, program: Program, read: ReadonlyMap<string, strin
 
     return spans;
   };
+  const errors = lines.filter((line) => programError.test(line) || diagnosticLine.test(line));
 
   return {
+    errors:
+      run.status !== 0 && errors.length === 0
+        ? [`ended with status ${String(run.status)} and printed no error`]
+        : errors,
     files: new Set(lines.filter((line) => path.isAbsolute(line) && existsSync(line))),
-    findings: lines.flatMap((line) => {
-      const failed = programError.exec(line);
-      if (failed !== null) {
-        return [`${named} ${failed[1]} ${relative(failed[2])}`];
-      }
+    imports: errors.flatMap((line) => {
       const found = diagnosticLine.exec(line);
       if (found === null) {
         return [];
@@ -406,7 +413,7 @@ const checked = (tree: string, program: Program, read: ReadonlyMap<string, strin
       const [, file, at, , code, message] = found;
       const reported = path.resolve(program.folder, file);
       const real = existsSync(reported) ? realpathSync(reported) : reported;
-      const inTree = read.get(real);
+      const inTree = modules.get(real);
       const isImport =
         importCodes.has(code) ||
         (code === "TS2304" && declarationLines(real).has(Number(at))) ||
@@ -437,35 +444,88 @@ const importsNoName = (module: string): boolean => {
 };
 
 /**
- * Every unresolved import of a tree's modules, but those not read: each specifier Node does not
- * resolve ({@link unresolvedSpecifiers}), each import diagnostic of every package program
- * ({@link checked}), each module no program holds that imports a name, and each package whose
- * programs cannot be read. Each once, in no order the gate promises.
+ * The gate's verdict on a tree. Each list holds each finding once, in no order the gate promises;
+ * a clean tree's lists are empty and its every program's count is 0.
+ */
+interface Verdict {
+  /**
+   * Each specifier Node does not resolve, and each computed load, of the modules read
+   * ({@link unresolvedSpecifiers}).
+   */
+  readonly specifiers: readonly string[];
+  /**
+   * Each package's `typecheck` script the gate cannot run as toolchain-typecheck's programs.
+   */
+  readonly scripts: readonly string[];
+  /**
+   * The count of errors each program reports, by its tsconfig's path in the tree: every error, of
+   * whatever code, in whatever file the program holds.
+   */
+  readonly typeErrors: Readonly<Record<string, number>>;
+  /**
+   * Of those errors, each that refuses an import on a module of the tree's packages, so an
+   * unresolved import is named as one.
+   */
+  readonly imports: readonly string[];
+  /**
+   * Each module of the tree's packages that no program holds and that imports a name, whose names
+   * no program judged.
+   */
+  readonly unchecked: readonly string[];
+}
+
+/**
+ * Judge a tree: its specifiers by Node, but in the modules skipped; and its every package program
+ * by the compiler, whole, whatever is skipped, with every error each one reports written to the
+ * log, under its tsconfig.
  *
  * @param tree - The tree's root, holding `packages/` and the `node_modules` its packages install.
- * @param skipped - The modules not read, by their path in the tree.
- * @returns The findings; none where every import resolves.
+ * @param skipped - The modules whose specifiers are not read, by their path in the tree.
+ * @returns The verdict.
  */
-const unresolvedIn = (tree: string, skipped: ReadonlyMap<string, string>): readonly string[] => {
-  const modules = treeModules(tree, skipped);
-  const read = new Map(
-    modules.map((module) => [realpathSync(module), path.relative(tree, module)]),
+const verdictOn = (tree: string, skipped: ReadonlyMap<string, string>): Verdict => {
+  const modules = new Map(
+    treeModules(tree, new Map()).map((module) => [
+      realpathSync(module),
+      path.relative(tree, module),
+    ]),
   );
   const { findings, programs } = programsOf(tree);
-  const runs = programs.map((program) => checked(tree, program, read));
-  const held = new Set(runs.flatMap(({ files }) => [...files]));
+  const runs = programs.map((program) => ({
+    named: path.relative(tree, path.join(program.folder, program.tsconfig)),
+    run: checked(tree, program, modules),
+  }));
+  for (const { named, run } of runs) {
+    console.log([`${named}: ${String(run.errors.length)} errors`, ...run.errors].join("\n"));
+  }
+  const held = new Set(runs.flatMap(({ run }) => [...run.files]));
 
-  return [
-    ...new Set([
-      ...unresolvedSpecifiers(tree, modules),
-      ...findings,
-      ...runs.flatMap((run) => run.findings),
-      ...[...read]
-        .filter(([real]) => !held.has(real) && !importsNoName(real))
-        .map(([, module]) => `${module} is in no typecheck program`),
-    ]),
-  ];
+  return {
+    imports: [...new Set(runs.flatMap(({ run }) => run.imports))],
+    scripts: findings,
+    specifiers: [...new Set(unresolvedSpecifiers(tree, treeModules(tree, skipped)))],
+    typeErrors: Object.fromEntries(
+      runs.map(({ named, run }) => [named, run.errors.length] as const),
+    ),
+    unchecked: [...modules]
+      .filter(([real]) => !held.has(real) && !importsNoName(real))
+      .map(([, module]) => `${module} is in no typecheck program`),
+  };
 };
+
+/**
+ * The verdict a tree passes with: its every program at 0 errors, and no other finding.
+ *
+ * @param verdict - The tree's verdict, whose programs it names.
+ * @returns The clean verdict over the same programs.
+ */
+const cleanOver = (verdict: Verdict): Verdict => ({
+  imports: [],
+  scripts: [],
+  specifiers: [],
+  typeErrors: Object.fromEntries(Object.keys(verdict.typeErrors).map((named) => [named, 0])),
+  unchecked: [],
+});
 
 /**
  * Plant a tree: each file by its path under a fresh folder, and each link to the folder it names,
@@ -525,10 +585,12 @@ const plantedTsconfig = JSON.stringify({
  * - Line 12: a specifier inside a string, which imports nothing;
  * - Line 13: a namespace import of `base.ts` whose type `g.Gone` it does not export.
  *
- * `loose.ts` is in no program (a's tsconfig includes `src/` alone), and `table.js`, a JavaScript
- * module in none, imports b's entry as a namespace alone; the same missing file imported under
- * `migrations/` and `node_modules` is not read, nor is a RequireJS configuration, which no parser
- * reads as a module, under `fixtures/`.
+ * Line 14 reads that type. `wrong.ts` holds a type error that is no import (a string where a number
+ * is declared), so a's program reports nine errors, eight of them refused imports; b's reports
+ * none. `loose.ts` is in no program (a's tsconfig includes `src/` alone), and `table.js`, a
+ * JavaScript module in none, imports b's entry as a namespace alone; the same missing file imported
+ * under `migrations/` and `node_modules` is not read, nor is a RequireJS configuration, which no
+ * parser reads as a module, under `fixtures/`.
  */
 const plantedTree: Readonly<Record<string, string>> = {
   "packages/a/fixtures/pci/modules/module_resolution.js": '{ "paths": { "x": "modules/x" } }\n',
@@ -572,6 +634,7 @@ const plantedTree: Readonly<Record<string, string>> = {
   "packages/a/src/relay.ts": 'export { v, type T } from "#a/base.ts";\n',
   "packages/a/src/star.ts": 'export * from "#a/base.ts";\n',
   "packages/a/src/table.js": 'import * as entry from "b/x.ts";\nexport const table = { entry };\n',
+  "packages/a/src/wrong.ts": 'export const x: number = "a";\n',
   "packages/a/tsconfig.json": plantedTsconfig,
   "packages/b/package.json": JSON.stringify({
     exports: { "./x.ts": "./src/x.ts" },
@@ -585,6 +648,14 @@ const plantedTree: Readonly<Record<string, string>> = {
 };
 
 /**
+ * A clean planted tree: package b alone, whose one program has no error and whose every import
+ * resolves.
+ */
+const cleanTree: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.entries(plantedTree).filter(([file]) => file.startsWith("packages/b/")),
+);
+
+/**
  * The planted tree's links: package b in a's `node_modules`, as pnpm links a workspace package.
  */
 const plantedLinks: Readonly<Record<string, string>> = {
@@ -593,7 +664,7 @@ const plantedLinks: Readonly<Record<string, string>> = {
 
 describe("install gate", () => {
   it.effect(
-    "finds every specifier Node does not resolve and every name its target does not export, in no pending module",
+    "finds every specifier Node does not resolve, every error of every program, every name refused and every module no program holds",
     () =>
       Effect.scoped(
         Effect.gen(function* plantedGate() {
@@ -604,42 +675,76 @@ describe("install gate", () => {
                 rmSync(folder, { force: true, recursive: true });
               }),
           );
+          const verdict = verdictOn(tree, new Map());
           assertThat(
-            unresolvedIn(tree, new Map()),
+            verdict.specifiers,
             multisetOf([
-              "packages/a/loose.ts is in no typecheck program",
               "packages/a/src/m.ts:1 #a/gone.ts",
-              "packages/a/src/m.ts:1 TS2307 Cannot find module '#a/gone.ts' or its corresponding type declarations.",
-              "packages/a/src/m.ts:11 TS2307 Cannot find module 'not-installed-anywhere' or its corresponding type declarations.",
-              "packages/a/src/m.ts:11 not-installed-anywhere",
-              "packages/a/src/m.ts:14 TS2694 Namespace '\"packages/a/src/base\"' has no exported member 'Gone'.",
               "packages/a/src/m.ts:2 ./lost.ts",
-              "packages/a/src/m.ts:2 TS2307 Cannot find module './lost.ts' or its corresponding type declarations.",
               "packages/a/src/m.ts:3 #a/away.ts",
+              "packages/a/src/m.ts:9 b/hidden.ts",
+              "packages/a/src/m.ts:11 not-installed-anywhere",
+            ]),
+          );
+          assert.deepStrictEqual(verdict.typeErrors, {
+            "packages/a/tsconfig.json": 9,
+            "packages/b/tsconfig.json": 0,
+          });
+          assertThat(
+            verdict.imports,
+            multisetOf([
+              "packages/a/src/m.ts:1 TS2307 Cannot find module '#a/gone.ts' or its corresponding type declarations.",
+              "packages/a/src/m.ts:2 TS2307 Cannot find module './lost.ts' or its corresponding type declarations.",
               "packages/a/src/m.ts:3 TS2307 Cannot find module '#a/away.ts' or its corresponding type declarations.",
               "packages/a/src/m.ts:4 TS2305 Module '\"#a/base.ts\"' has no exported member 'nope'.",
               "packages/a/src/m.ts:5 TS2305 Module '\"#a/base.ts\"' has no exported member 'Nope'.",
               "packages/a/src/m.ts:9 TS2307 Cannot find module 'b/hidden.ts' or its corresponding type declarations.",
-              "packages/a/src/m.ts:9 b/hidden.ts",
+              "packages/a/src/m.ts:11 TS2307 Cannot find module 'not-installed-anywhere' or its corresponding type declarations.",
+              "packages/a/src/m.ts:14 TS2694 Namespace '\"packages/a/src/base\"' has no exported member 'Gone'.",
             ]),
           );
-          assertThat(
-            unresolvedIn(
-              tree,
-              new Map([
-                ["packages/a/loose.ts", "a decision it waits on"],
-                ["packages/a/src/m.ts", "a decision it waits on"],
-              ]),
-            ),
-            multisetOf<string>([]),
-            "a module listed as pending is not read",
+          assert.deepStrictEqual(verdict.unchecked, [
+            "packages/a/loose.ts is in no typecheck program",
+          ]);
+          assert.deepStrictEqual(verdict.scripts, []);
+          const waiting = verdictOn(
+            tree,
+            new Map([["packages/a/src/m.ts", "a decision it waits on"]]),
+          );
+          assert.deepStrictEqual(
+            waiting.specifiers,
+            [],
+            "a module listed as pending has its specifiers not read",
+          );
+          assert.deepStrictEqual(
+            waiting.typeErrors,
+            verdict.typeErrors,
+            "a module listed as pending is typechecked all the same",
           );
         }),
       ),
   );
 
-  it("resolves every import the tree's modules write", () => {
-    assertThat(unresolvedIn(root, pending), multisetOf<string>([]));
+  it.effect("passes a tree whose every program is clean and every import resolves", () =>
+    Effect.scoped(
+      Effect.gen(function* cleanGate() {
+        const tree = yield* Effect.acquireRelease(
+          Effect.sync(() => planted(cleanTree, {})),
+          (folder) =>
+            Effect.sync(() => {
+              rmSync(folder, { force: true, recursive: true });
+            }),
+        );
+        const verdict = verdictOn(tree, new Map());
+        assert.deepStrictEqual(verdict, cleanOver(verdict));
+        assert.deepStrictEqual(verdict.typeErrors, { "packages/b/tsconfig.json": 0 });
+      }),
+    ),
+  );
+
+  it("resolves every import the tree's modules write, and every package program has no error", () => {
+    const verdict = verdictOn(root, pending);
+    assert.deepStrictEqual(verdict, cleanOver(verdict));
   });
 
   it("lists as pending only modules the tree holds", () => {
