@@ -1,22 +1,22 @@
 /**
  * An answer or a skip in an individual part, or of an item stage's item ({@link answerStageItem}),
- * graded in TypeScript (D14): its read
- * (`#ledger/grading/reads.schema.ts` answerInputsOf) as the pure grader's input ({@link answerInputOf}),
- * the grade (`@qti-pie/processing` gradeAnswer), and the parameters of its graded write
- * (`#ledger/grading/writes.schema.ts` answerGradedOf), built from the `Graded<AnswerGrade>` alone
- * ({@link answerParamsOf}). A grade that refuses the answer (§7.19.7) writes nothing: the shell
- * answers the refusal and never calls the write. A move on (`next`) into a later part ends every
- * part it leaves, so the answer reads that move too (`#ledger/grading/reads.schema.ts` moveInputsOf), and
- * its write carries the grades of those parts' ends (`#ledger/grading/end.ts` endParamsOf), the
- * answered member left out of them, since its answer is its attempt. In a test with an adaptive
- * section a CAT 1.0 step may decide the move instead of the candidate (`#ledger/cat-step.ts`
- * catAnswerStep), between the grade and the move's read, so the move read is of the member the
- * step presents, and the ends the move makes grade the variables the step's engines fed at the
- * values the write leaves them (`#ledger/cat-step.ts` withFed; reading `cat-processing-order`).
+ * graded in TypeScript (D14): its read (`#ledger/grading/reads.schema.ts` answerInputsOf) as the
+ * pure grader's input ({@link answerInputOf}), the grade (`@qti-pie/processing` gradeAnswer), and
+ * the parameters of its graded write (`#ledger/grading/writes.schema.ts` answerGradedOf), built
+ * from the `Graded<AnswerGrade>` alone ({@link answerParamsOf}). A grade that refuses the answer
+ * (§7.19.7) writes nothing: the shell answers the refusal and never calls the write. A move on
+ * (`next`) into a later part ends every part it leaves, so the answer reads that move too
+ * (`#ledger/grading/reads.schema.ts` moveInputsOf), and its write carries the grades of those
+ * parts' ends (`#ledger/grading/end.ts` endParamsOf), the answered member left out of them, since
+ * its answer is its attempt. In a test with an adaptive section a CAT 1.0 step may decide the move
+ * instead of the candidate (`#ledger/cat-step.ts` catAnswerStep), between the grade and the move's
+ * read, so the move read is of the member the step presents, and the ends the move makes grade the
+ * variables the step's engines fed at the values the write leaves them (`#ledger/cat-step.ts`
+ * withFed; reading `cat-processing-order`).
  *
  * @module
  */
-import type * as g from "@bjornpagen/grizzle/schema"
+import type * as g from "@bjornpagen/grizzle/schema";
 import { nameHexOf } from "@qti-pie/qti/qti/limits.ts";
 import { gradeAnswer, processingSeed, proofOf } from "@qti-pie/processing";
 import type {
@@ -47,8 +47,14 @@ import { endParamsOf, noEnd } from "#ledger/grading/end.ts";
 import type { EndParams } from "#ledger/grading/end.ts";
 import { bothGrades, digestOf, gradeParamsOf } from "#ledger/grading/params.ts";
 import type { GradeParams } from "#ledger/grading/params.ts";
-import { absent, gradedWrite, type WriteFailure } from "#ledger/grading/shell.ts";
-import type { Found } from "#ledger/grading/shell.ts";
+import {
+  absent,
+  closed,
+  committedOf,
+  gradedWrite,
+  type WriteFailure,
+} from "#ledger/grading/shell.ts";
+import type { Closed, Committed, Found, WrittenSnapshot } from "#ledger/grading/shell.ts";
 import {
   contextOf,
   declaredOf,
@@ -128,8 +134,8 @@ export interface AnswerParams extends EndParams, CellRows {
 
 /**
  * The write's parameters of an answer whose move a CAT 1.0 step decided
- * (`#ledger/grading/writes.schema.ts` catAnswerGradedOf): the answer's, the step's CAT strata's, the
- * member it presents next (`next`), the engine's choice, which stands for the candidate's, and,
+ * (`#ledger/grading/writes.schema.ts` catAnswerGradedOf): the answer's, the step's CAT strata's,
+ * the member it presents next (`next`), the engine's choice, which stands for the candidate's, and,
  * where the step finished the test, the section past which nothing follows (`finish`) and the
  * answer's own attempt where the finish's grade read it as pending (`finishPending`), the finish's
  * grade the answer's ends' (`#ledger/cat-step.ts` FinishParams).
@@ -141,9 +147,9 @@ export interface CatAnswerParams extends AnswerParams, CatParams {
 }
 
 /**
- * An item stage's answer write's parameters (`#ledger/grading/writes.schema.ts` itemAnswerGradedOf): the
- * grade's of its attempt, the responses it graded as the snapshot's value lists, and the session's
- * item document where it graded its defaults.
+ * An item stage's answer write's parameters (`#ledger/grading/writes.schema.ts`
+ * itemAnswerGradedOf): the grade's of its attempt, the responses it graded as the snapshot's value
+ * lists, and the session's item document where it graded its defaults.
  */
 export interface ItemAnswerParams extends GradeParams, CellRows {
   readonly submittedDefaults: readonly ItemOf[];
@@ -410,11 +416,22 @@ class AnswerFailed extends Schema.TaggedError<AnswerFailed>()("AnswerFailed", {
 }) {}
 
 /**
- * An answer to a member whose item session takes no other attempt (Table 7.19.1), or in a sitting
- * with no open candidate session: the read found no session, so nothing is graded or written.
+ * What an application's answer write and save write answer: at least their read-back `snapshot`
+ * (`#ledger/sitting-programs.schema.ts` answerAttempt, saveTestItem), the snapshot the call added,
+ * which the driver reads as committed or closed (`committedOf`), so no application's write stands
+ * for a committed answer without its row.
  */
-export interface Closed {
-  readonly _tag: "closed";
+export interface SnapshotWritten {
+  readonly snapshot: readonly WrittenSnapshot[];
+}
+
+/**
+ * What an application's item-stage answer write answers: at least its read-back `attempt`
+ * (`#ledger/grading/writes.schema.ts` itemAnswerGradedOf), the attempt the call added, which the
+ * driver reads as committed or closed (`committedOf`).
+ */
+export interface AttemptWritten {
+  readonly attempt: readonly WrittenSnapshot[];
 }
 
 /**
@@ -447,10 +464,10 @@ type AnswerBuilt =
  * stale read answered as its own arm ({@link gradedWrite}, `Stale`). Where its sitting's test has
  * an adaptive section, the answer also reads the sitting's CAT rows (`#ledger/cat-reads.schema.ts`
  * catInputsOf), and after the grade a CAT 1.0 step may decide the move, calling its engine
- * (`#ledger/cat-step.ts` catAnswerStep): the member the write presents then is the step's, and
- * the write the answer's with the step's strata (`#ledger/grading/writes.schema.ts` catAnswerGradedOf).
- * The move's read, of the parts it ends, is made at the member the move presents, the step's or
- * the candidate's, once that is decided. Where the step finished the test (`#ledger/cat-step.ts`
+ * (`#ledger/cat-step.ts` catAnswerStep): the member the write presents then is the step's, and the
+ * write the answer's with the step's strata (`#ledger/grading/writes.schema.ts` catAnswerGradedOf).
+ * The move's read, of the parts it ends, is made at the member the move presents, the step's or the
+ * candidate's, once that is decided. Where the step finished the test (`#ledger/cat-step.ts`
  * CatFinish) nothing is presented and no move is read: the write's ends are the finish's, graded
  * over the step's read with the answered member as the answer graded it (`finishParamsOf`).
  *
@@ -464,9 +481,11 @@ type AnswerBuilt =
  *   grade's parameters.
  * @param posted - What the candidate submitted.
  * @param env - The compiled programs and what a CAT step reads beside its row.
- * @returns The write's outcome, or the refusal or the closed session, which wrote nothing.
+ * @returns The committed attempt, its one read-back row beside the write's outcome; or the
+ *   refusal, or the closed session, at the read or at the write (its read-back empty), which wrote
+ *   nothing; or the stale arm.
  */
-export const answerItem = <Outcome, E, W extends WriteFailure, RR, WR, PR>(
+export const answerItem = <Outcome extends SnapshotWritten, E, W extends WriteFailure, RR, WR, PR>(
   call: {
     readonly cat: Effect.Effect<Found<CatRows>, E, RR>;
     readonly catWrite: (params: CatAnswerParams) => Effect.Effect<Outcome, W, WR>;
@@ -481,7 +500,7 @@ export const answerItem = <Outcome, E, W extends WriteFailure, RR, WR, PR>(
   gradedWrite<
     { readonly answer: Found<AnswerRows>; readonly cat: Found<CatRows> },
     AnswerBuilt,
-    AnswerRefused | Closed | Outcome,
+    AnswerRefused | Closed | Committed<Outcome["snapshot"][number], Outcome>,
     E | CatEngineUnbound,
     W,
     RR,
@@ -493,10 +512,14 @@ export const answerItem = <Outcome, E, W extends WriteFailure, RR, WR, PR>(
       write: (built) => {
         switch (built._tag) {
           case "answer": {
-            return call.write(built.params);
+            return Effect.map(call.write(built.params), (outcome) =>
+              committedOf(outcome, outcome.snapshot),
+            );
           }
           case "cat": {
-            return call.catWrite(built.params);
+            return Effect.map(call.catWrite(built.params), (outcome) =>
+              committedOf(outcome, outcome.snapshot),
+            );
           }
           case "closed":
           case "refused": {
@@ -507,7 +530,7 @@ export const answerItem = <Outcome, E, W extends WriteFailure, RR, WR, PR>(
     },
     ({ answer, cat }) =>
       answer.kind === "absent"
-        ? Effect.succeed<Closed>({ _tag: "closed" })
+        ? Effect.succeed(closed)
         : Effect.gen(function* answerGrade() {
             const { rows } = answer;
             const input = yield* answerInputOf(rows, posted, env.programs);
@@ -595,8 +618,8 @@ export const answerItem = <Outcome, E, W extends WriteFailure, RR, WR, PR>(
 
 /**
  * An answer or a skip of an item stage's item, graded in TypeScript and written in one statement:
- * the item-stage answer read (`#ledger/grading/reads.schema.ts` itemAnswerInputsOf), the pure grade of the
- * item answered alone (`gradeAnswer`, the sitting's member's one grader), and the item-stage
+ * the item-stage answer read (`#ledger/grading/reads.schema.ts` itemAnswerInputsOf), the pure grade
+ * of the item answered alone (`gradeAnswer`, the sitting's member's one grader), and the item-stage
  * graded write (`#ledger/grading/writes.schema.ts` itemAnswerGradedOf), its grade rows the sitting
  * writes' one stratum, once, a stale read answered as its own arm ({@link gradedWrite}). A grade
  * that refuses the answer writes nothing.
@@ -606,9 +629,18 @@ export const answerItem = <Outcome, E, W extends WriteFailure, RR, WR, PR>(
  *   over the grade's parameters.
  * @param posted - What the candidate submitted.
  * @param programs - The compiled programs.
- * @returns The write's outcome, or the refusal or the closed session, which wrote nothing.
+ * @returns The committed attempt, its one read-back row beside the write's outcome; or the
+ *   refusal, or the closed session, at the read or at the write (its read-back empty), which wrote
+ *   nothing; or the stale arm.
  */
-export const answerStageItem = <Outcome, E, W extends WriteFailure, RR, WR, PR>(
+export const answerStageItem = <
+  Outcome extends AttemptWritten,
+  E,
+  W extends WriteFailure,
+  RR,
+  WR,
+  PR,
+>(
   call: {
     readonly read: Effect.Effect<Found<ItemAnswerRows>, E, RR>;
     readonly write: (params: ItemAnswerParams) => Effect.Effect<Outcome, W, WR>;
@@ -619,7 +651,7 @@ export const answerStageItem = <Outcome, E, W extends WriteFailure, RR, WR, PR>(
   gradedWrite<
     Found<ItemAnswerRows>,
     ItemAnswerParams | AnswerRefused | Closed,
-    AnswerRefused | Closed | Outcome,
+    AnswerRefused | Closed | Committed<Outcome["attempt"][number], Outcome>,
     E,
     W,
     RR,
@@ -628,11 +660,14 @@ export const answerStageItem = <Outcome, E, W extends WriteFailure, RR, WR, PR>(
   >(
     {
       read: call.read,
-      write: (params) => ("_tag" in params ? Effect.succeed(params) : call.write(params)),
+      write: (params) =>
+        "_tag" in params
+          ? Effect.succeed(params)
+          : Effect.map(call.write(params), (outcome) => committedOf(outcome, outcome.attempt)),
     },
     (found) =>
       found.kind === "absent"
-        ? Effect.succeed<Closed>({ _tag: "closed" })
+        ? Effect.succeed(closed)
         : Effect.gen(function* stageGrade() {
             const { rows } = found;
             const input = yield* itemAnswerInputOf(rows, posted, programs);

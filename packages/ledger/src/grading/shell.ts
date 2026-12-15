@@ -6,14 +6,14 @@
  * no login: an application passes its read and its write, and the shell sequences them, once.
  *
  * Between the read and the write the state can move: a save can commit, an answer can be graded, a
- * CAT registration can end. The write's constraints refuse a grade made on a state that moved ("Graded
- * its latest save", L1; "Graded on its predecessor", L4; "Saved on its session's latest attempt";
- * "Nothing after a registration's end", an engine's call whose registration ended after the read),
- * and the keys a CAT 1.0 step claims at what its read found free refuse the second of two writes
- * graded on one read. grizzle Next names the one constraint that refused (`R.Refused`), and
- * `#ledger/stale.ts` says which of them are stale. Next has no other moved-state failure: writes run
- * READ COMMITTED under a lock order proved free of deadlock, so v1's `transient` arm has no
- * counterpart. The shell answers {@link Stale}, its own arm of the driver's result, naming the
+ * CAT registration can end. The write's constraints refuse a grade made on a state that moved
+ * ("Graded its latest save", L1; "Graded on its predecessor", L4; "Saved on its session's latest
+ * attempt"; "Nothing after a registration's end", an engine's call whose registration ended after
+ * the read), and the keys a CAT 1.0 step claims at what its read found free refuse the second of
+ * two writes graded on one read. grizzle Next names the one constraint that refused (`R.Refused`),
+ * and `#ledger/stale.ts` says which of them are stale. Next has no other moved-state failure:
+ * writes run READ COMMITTED under a lock order proved free of deadlock, so v1's `transient` arm has
+ * no counterpart. The shell answers {@link Stale}, its own arm of the driver's result, naming the
  * constraint that judged it, and never reads, grades or writes again: qti-pie retries nothing
  * (Bjorn's hard rule of 2026-11-21: only den and a queue's redelivery retry). The caller decides: a
  * den step retries through den, a live request is sent again by its client, and either reads the
@@ -26,16 +26,16 @@ import { Effect } from "effect";
 import { isStaleConstraint } from "#ledger/stale.ts";
 
 /**
- * Every failure a graded write's call can answer, whatever constraints its program can be refused for: grizzle
- * Next's `WriteError` of any constraint ids.
+ * Every failure a graded write's call can answer, whatever constraints its program can be refused
+ * for: grizzle Next's `WriteError` of any constraint ids.
  */
 export type WriteFailure = gRun.WriteError<gRun.RefusalKeys>;
 
 /**
  * A graded write refused because the state moved under its grade, the arm every graded driver
  * answers it by (`_tag: "stale"`): `constraint`, the id of the constraint that refused it
- * (`constraint <schema>.<name>` or `key <schema>.<Relation>`), one `#ledger/stale.ts` names. Nothing
- * was written; the caller sends the call again, which reads the state afresh.
+ * (`constraint <schema>.<name>` or `key <schema>.<Relation>`), one `#ledger/stale.ts` names.
+ * Nothing was written; the caller sends the call again, which reads the state afresh.
  */
 export interface Stale {
   readonly _tag: "stale";
@@ -81,8 +81,73 @@ export const foundFirst = <Rows>(rows: Iterable<Rows>): Found<Rows> => {
 };
 
 /**
- * A write's failure as the stale arm, where it says its grade read a state that moved: a refusal by a
- * stale constraint (`#ledger/stale.ts`).
+ * A row of a snapshot write's read-back (`attempt` of `#ledger/grading/writes.schema.ts`
+ * itemAnswerGradedOf, `snapshot` of `#ledger/sitting-programs.schema.ts` answerAttempt and
+ * saveTestItem): the response snapshot the call added, by its instant and its item session.
+ */
+export interface WrittenSnapshot {
+  readonly at: string;
+  readonly path: string;
+}
+
+/**
+ * The mark only {@link committedOf} gives a {@link Committed}, so no application builds one.
+ */
+const committedMark: unique symbol = Symbol("committed");
+
+/**
+ * A snapshot write that committed its snapshot (`_tag: "committed"`): exactly the one row its
+ * read-back named (`snapshot`), never a list, and the application's outcome beside it. Only
+ * {@link committedOf} makes one, from a read-back that holds a row, so an application's write whose
+ * read-back is empty can never stand for a committed answer or save.
+ */
+export interface Committed<Row extends WrittenSnapshot, Outcome> {
+  readonly _tag: "committed";
+  readonly [committedMark]: true;
+  readonly outcome: Outcome;
+  readonly snapshot: Row;
+}
+
+/**
+ * A write to an item session that took no other attempt by the time it wrote (`_tag: "closed"`),
+ * or a read that found no open session: nothing was written. A session closes only by its last
+ * attempt, so a fresh read of it answers closed too.
+ */
+export interface Closed {
+  readonly _tag: "closed";
+}
+
+/**
+ * The closed arm.
+ */
+export const closed: Closed = { _tag: "closed" };
+
+/**
+ * What a snapshot write did, by its read-back of the snapshot it added: committed, with that one
+ * row, or closed, where it added none. A snapshot write's every row is gated on its item session
+ * taking another attempt when it writes (`ItemSessionOpen`, `responseTarget`), so a write that
+ * commits and adds no snapshot met a session a concurrent write closed after this call's read: a
+ * write graded on the moved state while it stayed open is refused instead ("Graded on its
+ * predecessor", "Saved on its session's latest attempt") and answered {@link Stale}.
+ *
+ * @param outcome - The application's outcome of the write.
+ * @param readBack - The write's read-back of the snapshot it added: at most one row.
+ * @returns Committed, or closed.
+ */
+export const committedOf = <Row extends WrittenSnapshot, Outcome>(
+  outcome: Outcome,
+  readBack: Iterable<Row>,
+): Committed<Row, Outcome> | Closed => {
+  const written = foundFirst(readBack);
+
+  return written.kind === "absent"
+    ? closed
+    : { _tag: "committed", [committedMark]: true, outcome, snapshot: written.rows };
+};
+
+/**
+ * A write's failure as the stale arm, where it says its grade read a state that moved: a refusal by
+ * a stale constraint (`#ledger/stale.ts`).
  *
  * @param failure - The write's failure.
  * @returns The arm, or none where the failure is no stale one.

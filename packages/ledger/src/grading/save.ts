@@ -18,21 +18,23 @@ import type { Admission } from "@qti-pie/processing";
 import type { Value } from "@qti-pie/processing/value.ts";
 import { Effect } from "effect";
 import { memberSessionOf } from "#ledger/grading/answer.ts";
-import type { AnswerRows } from "#ledger/grading/answer.ts";
+import type { AnswerRows, SnapshotWritten } from "#ledger/grading/answer.ts";
 import type { Programs } from "#ledger/grading/sitting-input.ts";
 import { rowsOf } from "#ledger/value-cells.ts";
 import type { CellRows } from "#ledger/value-cells.ts";
-import { gradedWrite, type WriteFailure } from "#ledger/grading/shell.ts";
-import type { Found } from "#ledger/grading/shell.ts";
+import { closed, committedOf, gradedWrite, type WriteFailure } from "#ledger/grading/shell.ts";
+import type { Closed, Committed, Found } from "#ledger/grading/shell.ts";
 
 /**
- * What a save did: stored, with its write's outcome; refused by its tier (a) admission, which
- * wrote nothing; or found no open item session of the member, which wrote nothing.
+ * What a save did: committed, its one read-back row (`snapshot`) beside its write's outcome
+ * (`committedOf`); refused by its tier (a) admission, which wrote nothing; or closed, its read
+ * finding no open item session of the member or its write adding no snapshot, since an attempt
+ * closed the session after the read, which wrote nothing.
  */
-export type SaveOutcome<Outcome> =
-  | { readonly _tag: "saved"; readonly outcome: Outcome }
+export type SaveOutcome<Outcome extends SnapshotWritten> =
+  | Committed<Outcome["snapshot"][number], Outcome>
   | { readonly _tag: "refused"; readonly admission: Admission }
-  | { readonly _tag: "closed" };
+  | Closed;
 
 /**
  * The save write's parameters, built from an admitted map alone: its value lists, and the attempt
@@ -88,7 +90,7 @@ export const saveParamsOf = Effect.fnUntraced(function* saveParamsOf<E, R>(
  * @param programs - The compiled programs.
  * @returns What the save did.
  */
-export const saveSitting = <Outcome, E, W extends WriteFailure, RR, WR, PR>(
+export const saveSitting = <Outcome extends SnapshotWritten, E, W extends WriteFailure, RR, WR, PR>(
   call: {
     readonly read: Effect.Effect<Found<AnswerRows>, E, RR>;
     readonly write: (params: SaveParams) => Effect.Effect<Outcome, W, WR>;
@@ -98,7 +100,7 @@ export const saveSitting = <Outcome, E, W extends WriteFailure, RR, WR, PR>(
 ) =>
   gradedWrite<
     Found<AnswerRows>,
-    SaveParams | SaveOutcome<never>,
+    SaveParams | Exclude<SaveOutcome<Outcome>, Committed<Outcome["snapshot"][number], Outcome>>,
     SaveOutcome<Outcome>,
     E,
     W,
@@ -111,14 +113,11 @@ export const saveSitting = <Outcome, E, W extends WriteFailure, RR, WR, PR>(
       write: (params) =>
         "_tag" in params
           ? Effect.succeed(params)
-          : Effect.map(call.write(params), (outcome): SaveOutcome<Outcome> => ({
-              _tag: "saved",
-              outcome,
-            })),
+          : Effect.map(call.write(params), (outcome) => committedOf(outcome, outcome.snapshot)),
     },
     (found) =>
       found.kind === "absent"
-        ? Effect.succeed({ _tag: "closed" } as const)
+        ? Effect.succeed(closed)
         : Effect.map(saveParamsOf(found.rows, values, programs), (judged) =>
             judged._tag === "refused" ? judged : judged.params,
           ),
