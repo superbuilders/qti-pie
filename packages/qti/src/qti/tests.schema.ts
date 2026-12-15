@@ -383,7 +383,7 @@ export const testRelations = {
 export const testLawsByName = {
   "Test facts": declared("Test facts", [
     g.inclusion(
-      "TestRoot_package_path_test_root_in_Document_package_path_identifier_root", g.hidden, g.on(TestRoot, (x) => [x.package, x.path, x.test, x.root]),
+      "TestRoot_package_path_test_root_in_Document", g.hidden, g.on(TestRoot, (x) => [x.package, x.path, x.test, x.root]),
       g.on(Document, (x) => [x.package, x.path, x.identifier, x.root]),
     ),
     g.inclusion(
@@ -393,13 +393,13 @@ export const testLawsByName = {
     ),
     g.inclusion("Scope_package_path_in_Document_package_path", g.hidden, g.on(Scope, (x) => [x.package, x.path]), g.on(Document, (x) => [x.package, x.path])),
     g.inclusion(
-      "TestPart_package_path_start_scopeKind_in_Scope_package_path_start_scopeKind", g.hidden, g.on(TestPart, (x) => [x.package, x.path, x.start, x.scopeKind]),
+      "TestPart_package_path_start_scopeKind_in_Scope", g.hidden, g.on(TestPart, (x) => [x.package, x.path, x.start, x.scopeKind]),
       g.on(Scope, (x) => [x.package, x.path, x.start, x.scopeKind]),
     ),
     g.key("TestPart_package_path_ordinal_key", g.hidden, g.on(TestPart, (x) => [x.package, x.path, x.ordinal])),
     g.key("TestPart_package_path_part_key", g.hidden, g.on(TestPart, (x) => [x.package, x.path, x.part])),
     g.inclusion(
-      "TestPart_where_package_path_pred_ordinal_in_TestPart_package_path_ordinal", g.hidden, g.on(
+      "TestPart_where_package_path_pred_ordinal_in_TestPart", g.hidden, g.on(
         g.select(TestPart, (p) => g.gt(p.ordinal, 0n)), (x) => [x.package, x.path, g.pred(x.ordinal)]),
       g.on(TestPart, (x) => [x.package, x.path, x.ordinal]),
     ),
@@ -408,30 +408,30 @@ export const testLawsByName = {
       g.on(TestPart, (x) => [x.package, x.path, x.start]),
     ),
     g.inclusion(
-      "TestRoot_package_path_pred_parts_in_TestPart_package_path_ordinal", g.hidden, g.on(TestRoot, (x) => [x.package, x.path, g.pred(x.parts)]),
+      "TestRoot_package_path_pred_parts_in_TestPart", g.hidden, g.on(TestRoot, (x) => [x.package, x.path, g.pred(x.parts)]),
       g.on(TestPart, (x) => [x.package, x.path, x.ordinal]),
     ),
     g.tupleConstraint("Test_parts_counted", g.hidden, TestRoot, (t) => g.ge(t.parts, 1n)),
     g.inclusion("TestIdentifier_package_path_in_TestRoot_package_path", g.hidden, g.on(TestIdentifier, (x) => [x.package, x.path]), g.on(TestRoot, (x) => [x.package, x.path])),
     g.inclusion(
-      "TestPart_package_path_part_scopeKind_start_in_TestIdentifier_package_path_identifier_scopeKind_start", g.hidden, g.on(TestPart, (x) => [x.package, x.path, x.part, x.scopeKind, x.start]),
+      "TestPart_in_TestIdentifier", g.hidden, g.on(TestPart, (x) => [x.package, x.path, x.part, x.scopeKind, x.start]),
       g.on(TestIdentifier, (x) => [x.package, x.path, x.identifier, x.scopeKind, x.start]),
     ),
     g.inclusion(
-      "Section_package_path_identifier_scopeKind_start_in_TestIdentifier_package_path_identifier_scopeKind_start", g.hidden, g.on(Section, (x) => [x.package, x.path, x.identifier, x.scopeKind, x.start]),
+      "Section_in_TestIdentifier", g.hidden, g.on(Section, (x) => [x.package, x.path, x.identifier, x.scopeKind, x.start]),
       g.on(TestIdentifier, (x) => [x.package, x.path, x.identifier, x.scopeKind, x.start]),
     ),
     g.inclusion(
-      "TestMember_package_path_item_scopeKind_start_in_TestIdentifier_package_path_identifier_scopeKind_start", g.hidden, g.on(TestMember, (x) => [x.package, x.path, x.item, x.scopeKind, x.start]),
+      "TestMember_in_TestIdentifier", g.hidden, g.on(TestMember, (x) => [x.package, x.path, x.item, x.scopeKind, x.start]),
       g.on(TestIdentifier, (x) => [x.package, x.path, x.identifier, x.scopeKind, x.start]),
     ),
     g.inclusion(
-      "TestPart_package_path_parts_in_TestRoot_package_path_parts", g.hidden, g.on(TestPart, (x) => [x.package, x.path, x.parts]),
+      "TestPart_package_path_parts_in_TestRoot", g.hidden, g.on(TestPart, (x) => [x.package, x.path, x.parts]),
       g.on(TestRoot, (x) => [x.package, x.path, x.parts]),
     ),
     g.tupleConstraint("Part_ordinal_below_parts", g.hidden, TestPart, (p) => g.lt(p.ordinal, p.parts)),
     g.inclusion(
-      "Section_package_path_start_scopeKind_in_Scope_package_path_start_scopeKind", g.hidden, g.on(Section, (x) => [x.package, x.path, x.start, x.scopeKind]),
+      "Section_package_path_start_scopeKind_in_Scope", g.hidden, g.on(Section, (x) => [x.package, x.path, x.start, x.scopeKind]),
       g.on(Scope, (x) => [x.package, x.path, x.start, x.scopeKind]),
     ),
     g.inclusion(
@@ -449,62 +449,62 @@ export const testLawsByName = {
     ),
     g.tupleConstraint("Subsection_after_parent", g.hidden, Subsection, (s) => g.lt(s.parent, s.section)),
     g.inclusion(
-      "SectionShuffle_package_path_section_in_Section_package_path_start", g.hidden, g.on(SectionShuffle, (x) => [x.package, x.path, x.section]),
+      "SectionShuffle_package_path_section_in_Section", g.hidden, g.on(SectionShuffle, (x) => [x.package, x.path, x.section]),
       g.on(Section, (x) => [x.package, x.path, x.start]),
     ),
     g.inclusion(
-      "TestMember_package_path_start_name_kind_in_DocumentReference_package_path_start_name_kind", g.hidden, g.on(TestMember, (x) => [x.package, x.path, x.start, x.name, x.kind]),
+      "TestMember_in_DocumentReference", g.hidden, g.on(TestMember, (x) => [x.package, x.path, x.start, x.name, x.kind]),
       g.on(DocumentReference, (x) => [x.package, x.path, x.start, x.name, x.kind]),
     ),
     g.inclusion(
-      "TestMember_itemPackage_document_root_in_Document_package_path_root", g.hidden, g.on(TestMember, (x) => [x.itemPackage, x.document, x.root]),
+      "TestMember_itemPackage_document_root_in_Document", g.hidden, g.on(TestMember, (x) => [x.itemPackage, x.document, x.root]),
       g.on(Document, (x) => [x.package, x.path, x.root]),
     ),
     g.inclusion(
-      "TestMember_package_path_start_scopeKind_in_Scope_package_path_start_scopeKind", g.hidden, g.on(TestMember, (x) => [x.package, x.path, x.start, x.scopeKind]),
+      "TestMember_package_path_start_scopeKind_in_Scope", g.hidden, g.on(TestMember, (x) => [x.package, x.path, x.start, x.scopeKind]),
       g.on(Scope, (x) => [x.package, x.path, x.start, x.scopeKind]),
     ),
     g.inclusion(
-      "TestMember_package_path_section_part_in_Section_package_path_start_part", g.hidden, g.on(TestMember, (x) => [x.package, x.path, x.section, x.part]),
+      "TestMember_package_path_section_part_in_Section", g.hidden, g.on(TestMember, (x) => [x.package, x.path, x.section, x.part]),
       g.on(Section, (x) => [x.package, x.path, x.start, x.part]),
     ),
     g.key("TestMember_package_path_k_key", g.hidden, g.on(TestMember, (x) => [x.package, x.path, x.k])),
     g.key("TestMember_package_path_item_key", g.hidden, g.on(TestMember, (x) => [x.package, x.path, x.item])),
     g.inclusion(
-      "TestMember_where_package_path_pred_k_in_TestMember_package_path_k", g.hidden, g.on(
+      "TestMember_where_package_path_pred_k_in_TestMember", g.hidden, g.on(
         g.select(TestMember, (m) => g.gt(m.k, 0n)), (x) => [x.package, x.path, g.pred(x.k)]),
       g.on(TestMember, (x) => [x.package, x.path, x.k]),
     ),
     g.inclusion(
-      "ItemRefSection_package_path_start_in_TestMember_package_path_start", g.hidden, g.on(ItemRefSection, (x) => [x.package, x.path, x.start]),
+      "ItemRefSection_package_path_start_in_TestMember", g.hidden, g.on(ItemRefSection, (x) => [x.package, x.path, x.start]),
       g.on(TestMember, (x) => [x.package, x.path, x.start]),
     ),
     g.inclusion(
-      "ItemRefSection_package_path_section_identifier_in_Section_package_path_start_identifier", g.hidden, g.on(ItemRefSection, (x) => [x.package, x.path, x.section, x.identifier]),
+      "ItemRefSection_in_Section", g.hidden, g.on(ItemRefSection, (x) => [x.package, x.path, x.section, x.identifier]),
       g.on(Section, (x) => [x.package, x.path, x.start, x.identifier]),
     ),
     g.inclusion(
-      "ItemRefTrait_package_path_start_in_TestMember_package_path_start", g.hidden, g.on(ItemRefTrait, (x) => [x.package, x.path, x.start]),
+      "ItemRefTrait_package_path_start_in_TestMember", g.hidden, g.on(ItemRefTrait, (x) => [x.package, x.path, x.start]),
       g.on(TestMember, (x) => [x.package, x.path, x.start]),
     ),
     g.inclusion(
-      "AdaptiveSection_package_path_section_identifier_part_in_Section_package_path_start_identifier_part", g.hidden, g.on(AdaptiveSection, (x) => [x.package, x.path, x.section, x.identifier, x.part]),
+      "AdaptiveSection_in_Section", g.hidden, g.on(AdaptiveSection, (x) => [x.package, x.path, x.section, x.identifier, x.part]),
       g.on(Section, (x) => [x.package, x.path, x.start, x.identifier, x.part]),
     ),
     g.inclusion(
-      "AdaptiveRef_package_path_section_in_AdaptiveSection_package_path_section", g.hidden, g.on(AdaptiveRef, (x) => [x.package, x.path, x.section]),
+      "AdaptiveRef_package_path_section_in_AdaptiveSection", g.hidden, g.on(AdaptiveRef, (x) => [x.package, x.path, x.section]),
       g.on(AdaptiveSection, (x) => [x.package, x.path, x.section]),
     ),
     g.inclusion(
-      "AdaptiveRefTarget_package_path_section_role_in_AdaptiveRef_package_path_section_role", g.hidden, g.on(AdaptiveRefTarget, (x) => [x.package, x.path, x.section, x.role]),
+      "AdaptiveRefTarget_package_path_section_role_in_AdaptiveRef", g.hidden, g.on(AdaptiveRefTarget, (x) => [x.package, x.path, x.section, x.role]),
       g.on(AdaptiveRef, (x) => [x.package, x.path, x.section, x.role]),
     ),
     g.inclusion(
-      "AdaptivePoolItem_package_path_section_in_AdaptiveSection_package_path_section", g.hidden, g.on(AdaptivePoolItem, (x) => [x.package, x.path, x.section]),
+      "AdaptivePoolItem_package_path_section_in_AdaptiveSection", g.hidden, g.on(AdaptivePoolItem, (x) => [x.package, x.path, x.section]),
       g.on(AdaptiveSection, (x) => [x.package, x.path, x.section]),
     ),
     g.inclusion(
-      "AdaptivePoolItem_package_path_start_section_item_itemPackage_document_in_TestMember_package_path_start_section_item_itemPackage_document", g.hidden, g.on(
+      "AdaptivePoolItem_in_TestMember", g.hidden, g.on(
         AdaptivePoolItem, (x) => [x.package, x.path, x.start, x.section, x.item, x.itemPackage, x.document]),
       g.on(TestMember, (x) => [x.package, x.path, x.start, x.section, x.item, x.itemPackage, x.document]),
     ),
@@ -522,7 +522,7 @@ export const testLawsByName = {
     ),
     g.tupleConstraint("Max_attempts_counted", g.hidden, MaxAttempts, (a) => g.ge(a.attempts, 1n)),
     g.inclusion(
-      "UnlimitedAttempts_package_path_scope_in_Scope_package_path_start", g.hidden, g.on(UnlimitedAttempts, (x) => [x.package, x.path, x.scope]),
+      "UnlimitedAttempts_package_path_scope_in_Scope", g.hidden, g.on(UnlimitedAttempts, (x) => [x.package, x.path, x.scope]),
       g.on(Scope, (x) => [x.package, x.path, x.start]),
     ),
     g.inclusion(
@@ -539,11 +539,11 @@ export const testLawsByName = {
   ]),
   "Variable declared": declared("Variable declared", [
     g.inclusion(
-      "ForeignPrefixedRead_package_path_member_itemPackage_document_in_TestMember_package_path_start_itemPackage_document", g.hidden, g.on(ForeignPrefixedRead, (x) => [x.package, x.path, x.member, x.itemPackage, x.document]),
+      "ForeignPrefixedRead_in_TestMember", g.hidden, g.on(ForeignPrefixedRead, (x) => [x.package, x.path, x.member, x.itemPackage, x.document]),
       g.on(TestMember, (x) => [x.package, x.path, x.start, x.itemPackage, x.document]),
     ),
     g.inclusion(
-      "ForeignPrefixedRead_itemPackage_document_identifier_in_DeclarationName_package_path_identifier", g.hidden, g.on(ForeignPrefixedRead, (x) => [x.itemPackage, x.document, x.identifier]),
+      "ForeignPrefixedRead_in_DeclarationName", g.hidden, g.on(ForeignPrefixedRead, (x) => [x.itemPackage, x.document, x.identifier]),
       g.on(DeclarationName, (x) => [x.package, x.path, x.identifier]),
     ),
   ]),

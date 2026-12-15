@@ -201,6 +201,9 @@ catalogs:
     '@types/pg':
       specifier: '>=8.23.1'
       version: 8.23.1
+    '@types/pg-copy-streams':
+      specifier: '>=1.2.5'
+      version: 1.2.5
     '@types/react':
       specifier: '>=19.3.3'
       version: 19.3.3
@@ -246,6 +249,9 @@ catalogs:
     pg:
       specifier: '>=8.23.1'
       version: 8.23.1
+    pg-copy-streams:
+      specifier: '>=7.0.0'
+      version: 7.0.0
     playwright-core:
       specifier: '>=1.65.2'
       version: 1.65.2
@@ -377,7 +383,7 @@ importers:
     dependencies:
       '@bjornpagen/grizzle':
         specifier: workspace:*
-        version: link:../../vendor/grizzle/packages/grizzle
+        version: link:../../vendor/grizzle/packages/cli
       '@effect/platform-node':
         specifier: 'catalog:'
         version: 4.1.7(effect@4.1.7)(redis@6.3.1)
@@ -473,7 +479,7 @@ importers:
     dependencies:
       '@bjornpagen/grizzle':
         specifier: workspace:*
-        version: link:../../vendor/grizzle/packages/grizzle
+        version: link:../../vendor/grizzle/packages/cli
       '@bjornpagen/grizzle-text':
         specifier: workspace:*
         version: link:../../vendor/grizzle/packages/text
@@ -531,7 +537,7 @@ importers:
     dependencies:
       '@bjornpagen/grizzle':
         specifier: workspace:*
-        version: link:../../vendor/grizzle/packages/grizzle
+        version: link:../../vendor/grizzle/packages/cli
       '@effect/platform-node':
         specifier: 'catalog:'
         version: 4.1.7(effect@4.1.7)(redis@6.3.1)
@@ -678,7 +684,7 @@ importers:
     dependencies:
       '@bjornpagen/grizzle':
         specifier: workspace:*
-        version: link:../../vendor/grizzle/packages/grizzle
+        version: link:../../vendor/grizzle/packages/cli
       '@bjornpagen/grizzle-text':
         specifier: workspace:*
         version: link:../../vendor/grizzle/packages/text
@@ -733,7 +739,7 @@ importers:
     dependencies:
       '@bjornpagen/grizzle':
         specifier: workspace:*
-        version: link:../../vendor/grizzle/packages/grizzle
+        version: link:../../vendor/grizzle/packages/cli
       '@bjornpagen/grizzle-text':
         specifier: workspace:*
         version: link:../../vendor/grizzle/packages/text
@@ -839,27 +845,20 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.11)(vite@8.4.2(@types/node@26.6.11)(jiti@2.7.0))
 
-  vendor/grizzle/packages/engine:
+  vendor/grizzle/packages/cli:
     dependencies:
-      '@bjornpagen/grizzle-text':
+      '@bjornpagen/grizzle-edge':
         specifier: workspace:*
-        version: link:../text
-      arkregex:
-        specifier: 'catalog:'
-        version: 0.0.21(patch_hash=9afab86a59716bc2aa6fb05b0f8030bb8b0db2931a173246f4b1a0e60f4e7a8c)
-    devDependencies:
-      effect:
-        specifier: 'catalog:'
-        version: 4.1.7
-
-  vendor/grizzle/packages/grizzle:
-    dependencies:
+        version: link:../edge
       '@bjornpagen/grizzle-engine':
         specifier: workspace:*
         version: link:../engine
-      '@bjornpagen/grizzle-openapi':
+      '@bjornpagen/grizzle-run':
         specifier: workspace:*
-        version: link:../openapi
+        version: link:../run
+      '@bjornpagen/grizzle-schema':
+        specifier: workspace:*
+        version: link:../schema
       '@bjornpagen/grizzle-text':
         specifier: workspace:*
         version: link:../text
@@ -867,9 +866,59 @@ importers:
         specifier: 'catalog:'
         version: 4.1.7(effect@4.1.7)(redis@6.3.1)
     devDependencies:
+      effect:
+        specifier: 'catalog:'
+        version: 4.1.7
+
+  vendor/grizzle/packages/edge:
+    dependencies:
+      '@bjornpagen/grizzle-run':
+        specifier: workspace:*
+        version: link:../run
+      '@bjornpagen/grizzle-text':
+        specifier: workspace:*
+        version: link:../text
+      '@effect/platform-node':
+        specifier: 'catalog:'
+        version: 4.1.7(effect@4.1.7)(redis@6.3.1)
+      arkregex:
+        specifier: 'catalog:'
+        version: 0.0.21(patch_hash=9afab86a59716bc2aa6fb05b0f8030bb8b0db2931a173246f4b1a0e60f4e7a8c)
+      effect:
+        specifier: 'catalog:'
+        version: 4.1.7
+      pg:
+        specifier: 'catalog:'
+        version: 8.23.1
+    devDependencies:
       '@types/pg':
         specifier: 'catalog:'
         version: 8.23.1
+
+  vendor/grizzle/packages/engine:
+    dependencies:
+      '@bjornpagen/grizzle-text':
+        specifier: workspace:*
+        version: link:../text
+
+  vendor/grizzle/packages/run:
+    dependencies:
+      '@bjornpagen/grizzle-text':
+        specifier: workspace:*
+        version: link:../text
+      '@types/pg':
+        specifier: 'catalog:'
+        version: 8.23.1
+      '@types/pg-copy-streams':
+        specifier: 'catalog:'
+        version: 1.2.5
+      arkregex:
+        specifier: 'catalog:'
+        version: 0.0.21(patch_hash=9afab86a59716bc2aa6fb05b0f8030bb8b0db2931a173246f4b1a0e60f4e7a8c)
+      pg-copy-streams:
+        specifier: 'catalog:'
+        version: 7.0.0
+    devDependencies:
       effect:
         specifier: 'catalog:'
         version: 4.1.7
@@ -877,27 +926,14 @@ importers:
         specifier: 'catalog:'
         version: 8.23.1
 
-  vendor/grizzle/packages/openapi:
+  vendor/grizzle/packages/schema:
     dependencies:
-      '@bjornpagen/grizzle-engine':
-        specifier: workspace:*
-        version: link:../engine
       '@bjornpagen/grizzle-text':
         specifier: workspace:*
         version: link:../text
-
-  vendor/grizzle/packages/pg:
-    dependencies:
-      '@effect/platform-node':
-        specifier: 'catalog:'
-        version: 4.1.7(effect@4.1.7)(redis@6.3.1)
       arkregex:
         specifier: 'catalog:'
         version: 0.0.21(patch_hash=9afab86a59716bc2aa6fb05b0f8030bb8b0db2931a173246f4b1a0e60f4e7a8c)
-    devDependencies:
-      effect:
-        specifier: 'catalog:'
-        version: 4.1.7
 
   vendor/grizzle/packages/text: {}
 
@@ -1636,6 +1672,9 @@ packages:
   '@types/node@26.6.11':
     resolution: {integrity: sha512-uUyQ2XLEz+EXh34lmS3GhKrkqn/8FU7KUiKRpk347At2bmnMVWss45yz8b4FG/tUtmV1tV/+TVkITItPROyeeQ==}
 
+  '@types/pg-copy-streams@1.2.5':
+    resolution: {integrity: sha512-7D6/GYW2uHIaVU6S/5omI+6RZnwlZBpLQDZAH83xX1rjxAOK0f6/deKyyUTewxqts145VIGn6XWYz1YGf50G5g==}
+
   '@types/pg@8.23.1':
     resolution: {integrity: sha512-fKVHpikPdg4GKks3JuLEhvwSyvwzF23hnabPy6DD8ljVbC7+6J5dQzdv4arV6jqq57djnMgs1HKBxX4P8aBI3A==}
 
@@ -2161,6 +2200,9 @@ packages:
 
   pg-connection-string@2.14.1:
     resolution: {integrity: sha512-qR3kGNPBLpCNtz0evbKA0Y/MRFXwSSdT+pTJvYp/bXTcReZbvX1kzF0IyTc1QnxqF7AZbOeBhNL8R5mYQZV/MA==}
+
+  pg-copy-streams@7.0.0:
+    resolution: {integrity: sha512-zBvnY6wtaBRE2ae2xXWOOGMaNVPkXh1vhypAkNSKgMdciJeTyIQAHZaEeRAxUjs/p1El5jgzYmwG5u871Zj3dQ==}
 
   pg-int8@1.0.1:
     resolution: {integrity: sha512-WCtabS6t3c8SkpDBUlb1kjOs7l66xsGdKpIPZsg4wR+B3+u9UAum2odSsF9tnvxg80h4ZxLWMy4pRjOsFIqQpw==}
@@ -2815,6 +2857,11 @@ snapshots:
     dependencies:
       undici-types: 8.9.0
 
+  '@types/pg-copy-streams@1.2.5':
+    dependencies:
+      '@types/node': 26.6.11
+      '@types/pg': 8.23.1
+
   '@types/pg@8.23.1':
     dependencies:
       '@types/node': 26.6.11
@@ -3241,6 +3288,8 @@ snapshots:
     optional: true
 
   pg-connection-string@2.14.1: {}
+
+  pg-copy-streams@7.0.0: {}
 
   pg-int8@1.0.1: {}
 

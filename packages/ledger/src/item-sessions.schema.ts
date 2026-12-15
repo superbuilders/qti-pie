@@ -120,14 +120,14 @@ const SittingStageRules = g
       named(
         "Snapshot of its session",
         g.inclusion(
-          "ResponseSnapshot_child_stage_package_path_in_ItemSession_child_stage_package_path", g.hidden, g.on(ResponseSnapshot, (x) => [x.child, x.stage, x.package, x.path]),
+          "ResponseSnapshot_child_stage_package_path_in_ItemSession", g.hidden, g.on(ResponseSnapshot, (x) => [x.child, x.stage, x.package, x.path]),
           g.on(ItemSession, (x) => [x.child, x.stage, x.package, x.path]),
         ),
       ),
       named(
         "Presented item session",
         g.inclusion(
-          "TestPresented_child_stage_package_path_in_ItemSession_child_stage_package_path", g.hidden, g.on(TestPresented, (x) => [x.child, x.stage, x.package, x.path]),
+          "TestPresented_child_stage_package_path_in_ItemSession", g.hidden, g.on(TestPresented, (x) => [x.child, x.stage, x.package, x.path]),
           g.on(ItemSession, (x) => [x.child, x.stage, x.package, x.path]),
         ),
       ),

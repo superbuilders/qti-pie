@@ -51,7 +51,6 @@ import {
 import { baseTypes } from "#qti/grammar/base-types.ts";
 import type { AttributeGrammar, Declared, ValueDomain } from "#qti/grammar/attributes.ts";
 import { roster } from "#qti/grammar/closed.ts";
-import { declaredRelation, rowFaultOf } from "#qti/test/declared.ts";
 import {
   documentSchemas,
   mediaUrls,
@@ -2274,36 +2273,9 @@ const toyGenerate = (declarations: readonly Declared[], kinds: Roster<string>) =
 describe("The attribute grammar's refusals", () => {
   const kinds = roster("NodeKind", ["k"]);
 
-  it("state a kind that declares a name twice, in two domains, as AttributeGrammar rows grizzle refuses as two facts at one key", () => {
-    /**
-     * The generator checks no row: grizzle refuses the key when it declares the relation
-     * (`#qti/test/declared.ts`).
-     */
-    const result = toyGenerate(
-      [toyDeclaration("k", "a", "x"), toyDeclaration("k", "a", "y")],
-      kinds,
-    );
-
-    assert.isTrue(
-      Result.isSuccess(result) &&
-        Result.match(declaredRelation(result.success.admission), {
-          onFailure: rowFaultOf,
-          onSuccess: () => "declared",
-        }) === "two facts at one key",
-    );
-  });
-
-  it("state a kind outside its roster as AttributeGrammar rows grizzle refuses, and refuse a name outside AttributeName, which a position is read from", () => {
-    const outsideKind = toyGenerate([toyDeclaration("j", "a", "x")], kinds);
+  it("refuse a name outside AttributeName, which a position is read from", () => {
     const outsideName = toyGenerate([toyDeclaration("k", "c", "x")], kinds);
 
-    assert.isTrue(
-      Result.isSuccess(outsideKind) &&
-        Result.match(declaredRelation(outsideKind.success.admission), {
-          onFailure: rowFaultOf,
-          onSuccess: () => "declared",
-        }) === "outside its roster",
-    );
     assert.isTrue(Result.isFailure(outsideName) && outsideName.failure._tag === "OutsideCodeSpace");
   });
 

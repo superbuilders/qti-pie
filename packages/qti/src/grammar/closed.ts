@@ -7,8 +7,8 @@
  * ({@link indexed}); a test indexes any other itself. It checks no row, packs nothing and sizes
  * nothing: grizzle refuses a value outside its field's code space and two facts of one key when it
  * declares the relation, a slot past its owner's count when it packs it, and a constant past
- * PostgreSQL's longest bit string (README, "Limits"). The tests over a composition declare its
- * relations through grizzle to read the same refusals (`#qti/test/declared.ts`).
+ * PostgreSQL's longest bit string (README, "Limits"). The database is the one judge of the rows
+ * a composition stores.
  *
  * The shapes follow grizzle's two declaration forms (grizzle D1 to D3): a roster, and
  * `closed.relation(name, fields, key, rows)`. A key digit is a closed id, a field over a roster
@@ -318,9 +318,7 @@ export const once = <A>(build: () => A): (() => A) => {
 
 /**
  * Construct a roster from its handles in code order. It checks no handle: grizzle refuses a roster
- * that lists a handle twice when it declares one (`closed(name, handles)`), and the tests over a
- * composition declare each of its rosters, one grizzle never sees among them, to read that refusal
- * (`#qti/test/declared.ts`).
+ * that lists a handle twice when it declares one.
  *
  * @param name - The roster's name.
  * @param handles - The handles, in code order.
@@ -459,9 +457,7 @@ const keyNumberOf = (key: readonly AnyKeyField[], row: AnyRow): number | undefin
  * relation's constant says so: grizzle refuses a closed id outside its roster and two rows of one
  * key when `install.ts` declares the relation (`closed.relation`, `closedRows` in grizzle's
  * `schema/relation.ts`), and a slot past its owner's count when it packs the relation
- * (`outsideFin` in `physical/ddl/constants.ts`); the tests over a composition declare each of its
- * relations, one grizzle never sees among them, to read those refusals
- * (`#qti/test/declared.ts`), and no load runs them.
+ * (`outsideFin` in `physical/ddl/constants.ts`).
  *
  * @param key - The relation's key fields.
  * @param entries - Its rows, each with whatever the host reads beside it.
@@ -501,8 +497,7 @@ const lookupOf = <Key extends readonly AnyKeyField[], Entry extends { readonly r
 
 /**
  * Construct a closed relation from rows of handles and values. It indexes nothing and checks no
- * row: grizzle checks them when it declares and packs the relation, and the tests through
- * `#qti/test/declared.ts`.
+ * row: the database checks them when it stores the relation.
  *
  * @param relation - The relation as a generator states it.
  * @param relation.key - Its key's fields in index order, the first the most significant digit.

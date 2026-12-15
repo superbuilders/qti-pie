@@ -2,7 +2,7 @@ import * as g from "@bjornpagen/grizzle/schema";
 import { PackageName, QtiIdentifier } from "@qti-pie/qti/qti/limits.schema.ts";
 import type { LoginLimit } from "@qti-pie/qti/qti/logins.schema.ts";
 import { insertPackageOf, publishPoliciesOf } from "@qti-pie/qti/qti/logins.schema.ts";
-import { itemTraitsOf } from "@qti-pie/qti/qti/traits.schema.ts";
+import type { ItemTraitsQuery } from "@qti-pie/qti/qti/schema.schema.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.schema.ts";
 import type { publishInputOf, ForeignReads } from "#ledger/publication.ts";
 
@@ -55,12 +55,18 @@ const packageRowsOf = <H extends g.Heading>(r: g.Relation<string, H, "insertOnly
  * ledger's.
  *
  * @param delivery - The delivery level.
+ * @param qti - The `Qti` level the installation builds (`qtiOf`), whose one `itemTraitsOf` the
+ *   publisher reads: an installation holds one query of a name (GZ0104), so none is built here.
+ * @param qti.itemTraitsOf - Its query of the traits of a set of packages' items.
  * @param limit - The installation's connection limit for the login.
  * @returns The principal, its login role, its program and its reads (`itemTraitsOf` among them,
- * which an installation exports with the others: grizzle's descOf reaches a read only through a
- * module's exports).
+ * the `Qti` level's, which its `declarations` carry).
  */
-export const publisherOf = (delivery: DeliveryLevel, limit: LoginLimit) => {
+export const publisherOf = (
+  delivery: DeliveryLevel,
+  qti: { readonly itemTraitsOf: ItemTraitsQuery },
+  limit: LoginLimit,
+) => {
   const {
     CompileVerdict,
     RecordedApplication,
@@ -187,7 +193,7 @@ export const publisherOf = (delivery: DeliveryLevel, limit: LoginLimit) => {
     () => [],
   );
 
-  const itemTraits = itemTraitsOf(delivery);
+  const itemTraits = qti.itemTraitsOf;
 
   /**
    * The principal's rows, every row of each stored relation its programs touch: `Qti`'s, which

@@ -162,14 +162,24 @@ const PathField = g.str.matchingWithin(g.regex("^[A-Za-z0-9.\\[\\]/-]*$"), 256);
 const WhyField = g.str.matching(g.regexDotAll("^.+$"));
 
 /**
- * One pull: its store and source read instant, what it is, and its registry.
+ * One pull: its store and source read instant, what it is, and its registry; and, written by the
+ * engine as its pages land, never by a caller, the tests and the records kept apart it holds
+ * (`tests`, `refused`), each the count of its counted family (`PullTests`, `PullRefused`), 0 at
+ * its open.
  *
  * Its rows, P: one for each pull a host opens (`openPull`), none ever removed (every relation is
  * insert-only), so P is every pull the installation has taken, each run of the ETL taking one.
  */
 const Pull = g.relation(
   "Pull",
-  { kind: PullKind.one, registry: g.sha256, source: g.natural, store: Store },
+  {
+    kind: PullKind.one,
+    refused: g.accumulated(g.natural, g.Monoid.count),
+    registry: g.sha256,
+    source: g.natural,
+    store: Store,
+    tests: g.accumulated(g.natural, g.Monoid.count),
+  },
   (r) => [r.store, r.source],
 );
 
@@ -188,17 +198,22 @@ const PullDone = g.relation(
 
 /**
  * What was checked: its digest, its test and the registry it was checked under, and its seal: the
- * checks run on it, the refusals they wrote and its declared gates (0 or 1), each count held to its
- * rows by the level's laws ({@link Checks}).
+ * checks run on it, the refusals they wrote and its declared gates (0 or 1), as its writer states
+ * them (`ran`, `refusals`, `gated`), each held by the level's laws ({@link Checks}) to the count
+ * its rows hold, which the engine writes as they land, never a caller (`runsHeld`, `refusalsHeld`,
+ * `gatesHeld`, the counts of its families `SubjectRuns`, `SubjectRefusals`, `SubjectGates`).
  */
 const Subject = g.relation(
   "Subject",
   {
     digest: g.sha256,
     gated: g.natural,
+    gatesHeld: g.accumulated(g.natural, g.Monoid.count),
     ran: g.natural,
     refusals: g.natural,
+    refusalsHeld: g.accumulated(g.natural, g.Monoid.count),
     registry: g.sha256,
+    runsHeld: g.accumulated(g.natural, g.Monoid.count),
     test: TestIdentifier,
   },
   (r) => [r.digest],
@@ -306,30 +321,12 @@ export const ChecksCore = g.schema(
       g.on(PullTest, (x) => [x.digest, x.test, x.registry]),
       g.on(Subject, (x) => [x.digest, x.test, x.registry]),
     ),
-    g.inclusion(
-      "RefusedRecord_store_source_in_Pull_store_source",
-      g.hidden,
-      g.on(RefusedRecord, (x) => [x.store, x.source]),
-      g.on(Pull, (x) => [x.store, x.source]),
-    ),
     g.tupleConstraint("RefusedRecordIsRefused", g.hidden, RefusedRecord, (r) =>
       g.or(
         g.eq(r.identifier, ""),
         g.not(ofAdmittedCharacters(r.identifier)),
         g.gt(g.octetLength(r.identifier), BigInt(identifierMaxBytes)),
       ),
-    ),
-    g.inclusion(
-      "SubjectGate_digest_in_Subject_digest",
-      g.hidden,
-      g.on(SubjectGate, (x) => [x.digest]),
-      g.on(Subject, (x) => [x.digest]),
-    ),
-    g.inclusion(
-      "Ran_digest_in_Subject_digest",
-      g.hidden,
-      g.on(Ran, (x) => [x.digest]),
-      g.on(Subject, (x) => [x.digest]),
     ),
     g.inclusion(
       "Refusal_digest_check_in_Ran_digest_check",
@@ -343,203 +340,103 @@ export const ChecksCore = g.schema(
       g.on(Refusal, (x) => [x.check, x.code]),
       g.on(CheckCode, (x) => [x.check, x.code]),
     ),
+    /*
+     * The counted families: each member's group is its owner's key, so each states its member's
+     * inclusion in its owner (a kept-apart record in its pull, a run and a gate in their subject,
+     * which no inclusion restates), and the program inserting members advances its owner's count in
+     * the same call. PENDING(QTI-E1, Tue 15 Dec 16:00Z): grizzle Next's planner side of the families lands then.
+     */
+    g.counted(
+      "PullTests",
+      g.hidden,
+      g.on(PullTest, (t) => [t.store, t.source]),
+      g.slots(Pull, (p) => p.tests),
+    ),
+    g.counted(
+      "PullRefused",
+      g.hidden,
+      g.on(RefusedRecord, (k) => [k.store, k.source]),
+      g.slots(Pull, (p) => p.refused),
+    ),
+    g.counted(
+      "SubjectRuns",
+      g.hidden,
+      g.on(Ran, (x) => [x.digest]),
+      g.slots(Subject, (s) => s.runsHeld),
+    ),
+    g.counted(
+      "SubjectRefusals",
+      g.hidden,
+      g.on(Refusal, (x) => [x.digest]),
+      g.slots(Subject, (s) => s.refusalsHeld),
+    ),
+    g.counted(
+      "SubjectGates",
+      g.hidden,
+      g.on(SubjectGate, (x) => [x.digest]),
+      g.slots(Subject, (s) => s.gatesHeld),
+    ),
+    /*
+     * v1's SubjectRanTally had no arm for a subject that ran none, so a subject stating no run was
+     * refused: every record runs at least `record-readable`. `Subject_ran_held` alone admits a
+     * subject stating 0 runs and holding none, so the seal states it. It is a law, not the type of
+     * `ran`: typed as a natural of at least 1, `ran` is paired by `Subject_ran_held` with
+     * `runsHeld`, an accumulated natural that starts at 0, and the engine refuses the pairing
+     * (GZ0402, "pairs `ran` with an attribute of another type"), as tsc does.
+     */
+    g.tupleConstraint("SubjectRanOne", g.hidden, Subject, (s) => g.ge(s.ran, 1n)),
     g.lockGroup("PullUnit", { source: g.natural, store: Store }, g.anyFirstInsert, g.keyed, g.kept),
     g.lockGroup("SubjectUnit", { digest: g.sha256 }, g.anyFirstInsert, g.keyed, g.kept),
   ],
 );
 
 /**
- * How many tests each pull that holds one holds, as `r.count()` states it (an `int8`); its pull's
- * {@link TestTally} reads it as the `natural` the done fact states.
- */
-const TestCount = g.derivedRelation("TestCount", (r) => {
-  const { source, store, test } = r.vars({ pulled: PullTest }).pulled;
-
-  return r.atom(PullTest, { source, store, test }).project({ n: r.count(), source, store });
-});
-
-/**
- * How many tests each pull holds: a count of its tests, and 0 for a pull that holds none, an arm
- * the law needs, since a count over no rows derives no row.
- */
-const TestTally = g
-  .derivedRelation("TestTally", (r) => {
-    const { n, source, store } = r.vars({ counted: TestCount }).counted;
-
-    return r
-      .atom(TestCount, { n, source, store })
-      .project({ n: g.cast(g.natural, n), source, store });
-  })
-  .rule((r) => {
-    const { source, store } = r.vars({ pull: Pull }).pull;
-
-    return r
-      .atom(Pull, { source, store })
-      .select(r.antijoin(PullTest, { source, store }))
-      .project({ n: g.natural.of(0n), source, store });
-  });
-
-/**
- * How many records each pull that kept one apart kept apart, as `r.count()` states it (an `int8`).
- */
-const RefusalCount = g.derivedRelation("RefusalCount", (r) => {
-  const { line, source, store } = r.vars({ kept: RefusedRecord }).kept;
-
-  return r.atom(RefusedRecord, { line, source, store }).project({ n: r.count(), source, store });
-});
-
-/**
- * How many records each pull kept apart: a count of them, and 0 for a pull that kept none.
- */
-const RefusalTally = g
-  .derivedRelation("RefusalTally", (r) => {
-    const { n, source, store } = r.vars({ counted: RefusalCount }).counted;
-
-    return r
-      .atom(RefusalCount, { n, source, store })
-      .project({ n: g.cast(g.natural, n), source, store });
-  })
-  .rule((r) => {
-    const { source, store } = r.vars({ pull: Pull }).pull;
-
-    return r
-      .atom(Pull, { source, store })
-      .select(r.antijoin(RefusedRecord, { source, store }))
-      .project({ n: g.natural.of(0n), source, store });
-  });
-
-/**
- * How many checks ran on each subject that ran one, as `r.count()` states it (an `int8`).
- */
-const SubjectRanCount = g.derivedRelation("SubjectRanCount", (r) => {
-  const { check, digest } = r.vars({ run: Ran }).run;
-
-  return r.atom(Ran, { check, digest }).project({ digest, n: r.count() });
-});
-
-/**
- * How many checks ran on each subject: a count of its runs, with no arm for a subject that ran
- * none, so a subject that states no run is held to no row and refused: every record runs at least
- * `record-readable`.
- */
-const SubjectRanTally = g.derivedRelation("SubjectRanTally", (r) => {
-  const { digest, n } = r.vars({ counted: SubjectRanCount }).counted;
-
-  return r.atom(SubjectRanCount, { digest, n }).project({ digest, n: g.cast(g.natural, n) });
-});
-
-/**
- * How many refusals each subject whose checks wrote one has, as `r.count()` states it (an `int8`).
- */
-const SubjectRefusalCount = g.derivedRelation("SubjectRefusalCount", (r) => {
-  const { check, code, digest, path } = r.vars({ refused: Refusal }).refused;
-
-  return r.atom(Refusal, { check, code, digest, path }).project({ digest, n: r.count() });
-});
-
-/**
- * How many refusals each subject's checks wrote: a count of them, and 0 for a subject they passed.
- */
-const SubjectRefusalTally = g
-  .derivedRelation("SubjectRefusalTally", (r) => {
-    const { digest, n } = r.vars({ counted: SubjectRefusalCount }).counted;
-
-    return r.atom(SubjectRefusalCount, { digest, n }).project({ digest, n: g.cast(g.natural, n) });
-  })
-  .rule((r) => {
-    const { digest } = r.vars({ subject: Subject }).subject;
-
-    return r
-      .atom(Subject, { digest })
-      .select(r.antijoin(Refusal, { digest }))
-      .project({ digest, n: g.natural.of(0n) });
-  });
-
-/**
- * How many gates each subject declared one was declared, as `r.count()` states it (an `int8`): 1,
- * its digest keying its gate.
- */
-const SubjectGateCount = g.derivedRelation("SubjectGateCount", (r) => {
-  const { digest, grade } = r.vars({ gate: SubjectGate }).gate;
-
-  return r.atom(SubjectGate, { digest, grade }).project({ digest, n: r.count() });
-});
-
-/**
- * How many gates each subject was declared: 1 for a subject declared one, its digest keying its
- * gate, and 0 for one declared none.
- */
-const SubjectGateTally = g
-  .derivedRelation("SubjectGateTally", (r) => {
-    const { digest, n } = r.vars({ counted: SubjectGateCount }).counted;
-
-    return r.atom(SubjectGateCount, { digest, n }).project({ digest, n: g.cast(g.natural, n) });
-  })
-  .rule((r) => {
-    const { digest } = r.vars({ subject: Subject }).subject;
-
-    return r
-      .atom(Subject, { digest })
-      .select(r.antijoin(SubjectGate, { digest }))
-      .project({ digest, n: g.natural.of(0n) });
-  });
-
-/**
- * The level as served, the installation's top layer `checks`: the stored facts, the closed-pull
- * laws and the sealed-subject laws. A pull's done fact states its tests and its records kept apart
- * as its rows count them, so its close is held to the pages that landed before it, and a page after
- * the close breaks the count its done fact states (grizzle main, 2026-12-01, item 3). Each pull is
- * a lock group (`PullUnit`), so a close reads its own counts alone. A subject states its runs, its
- * refusals and its gates as its rows count them, so a run, a refusal or a gate written after its
- * subject breaks the count the subject states: what a subject's checks found is fixed by the write
- * that first stored it. Each subject is a lock group (`SubjectUnit`), its runs, refusals and gate
- * under it, so a write of a subject's rows holds its digest and reads its own counts alone.
+ * The level as served, the installation's top layer `checks`: the stored facts and the closed-pull
+ * and sealed-subject laws, each "stated equals stored", checked at commit by one keyed seek of the
+ * owner a write advanced. A pull's done fact states its tests and its records kept apart, held to
+ * the counts its pull holds (`Pull.tests`, `Pull.refused`), so a close that miscounts is refused,
+ * and a page after the close advances its pull's count off the one its done fact states and is
+ * refused. A subject states its runs, its refusals and its gates, held to the counts its rows hold
+ * (`runsHeld`, `refusalsHeld`, `gatesHeld`), so a run, a refusal or a gate written after the write
+ * that first stored its subject advances a count off the stated one and is refused: what a
+ * subject's checks found is fixed by that write. Each pull and each subject is a lock group
+ * (`PullUnit`, `SubjectUnit`), so a write holds its owner's key alone. PENDING(QTI-E1, Tue 15 Dec
+ * 16:00Z): grizzle Next's planner side of these laws over the families' counts lands then.
  */
 export const Checks = g.layer(
   "checks",
   [ChecksCore],
-  [
-    TestCount,
-    TestTally,
-    RefusalCount,
-    RefusalTally,
-    SubjectRanCount,
-    SubjectRanTally,
-    SubjectRefusalCount,
-    SubjectRefusalTally,
-    SubjectGateCount,
-    SubjectGateTally,
-  ],
+  [],
   [
     g.inclusion(
-      "PullDone_store_source_tests_in_TestTally_store_source_n",
+      "PullDone_tests_held",
       g.hidden,
-      g.on(PullDone, (x) => [x.store, x.source, x.tests]),
-      g.on(TestTally, (x) => [x.store, x.source, x.n]),
+      g.on(PullDone, (d) => [d.store, d.source, d.tests]),
+      g.on(Pull, (p) => [p.store, p.source, p.tests]),
     ),
     g.inclusion(
-      "PullDone_store_source_refused_in_RefusalTally_store_source_n",
+      "PullDone_refused_held",
       g.hidden,
-      g.on(PullDone, (x) => [x.store, x.source, x.refused]),
-      g.on(RefusalTally, (x) => [x.store, x.source, x.n]),
+      g.on(PullDone, (d) => [d.store, d.source, d.refused]),
+      g.on(Pull, (p) => [p.store, p.source, p.refused]),
     ),
     g.inclusion(
-      "Subject_digest_ran_in_SubjectRanTally_digest_n",
+      "Subject_ran_held",
       g.hidden,
       g.on(Subject, (x) => [x.digest, x.ran]),
-      g.on(SubjectRanTally, (x) => [x.digest, x.n]),
+      g.on(Subject, (x) => [x.digest, x.runsHeld]),
     ),
     g.inclusion(
-      "Subject_digest_refusals_in_SubjectRefusalTally_digest_n",
+      "Subject_refusals_held",
       g.hidden,
       g.on(Subject, (x) => [x.digest, x.refusals]),
-      g.on(SubjectRefusalTally, (x) => [x.digest, x.n]),
+      g.on(Subject, (x) => [x.digest, x.refusalsHeld]),
     ),
     g.inclusion(
-      "Subject_digest_gated_in_SubjectGateTally_digest_n",
+      "Subject_gated_held",
       g.hidden,
       g.on(Subject, (x) => [x.digest, x.gated]),
-      g.on(SubjectGateTally, (x) => [x.digest, x.n]),
+      g.on(Subject, (x) => [x.digest, x.gatesHeld]),
     ),
   ],
 );
@@ -597,9 +494,9 @@ const loadPullPage = g.updateProgram(
 );
 
 /**
- * A pull closed: its done fact. A page loaded after it is refused by the done pull's tallies
- * (`PullDone(store, source, tests) in TestTally(store, source, n)` and its refused twin), since it
- * would change what the done pull holds.
+ * A pull closed: its done fact, its stated counts held to its pull's (`PullDone_tests_held`,
+ * `PullDone_refused_held`). A page loaded after it advances its pull's count off the stated one and
+ * is refused, since it would change what the done pull holds.
  */
 const closePull = g.updateProgram(
   "closePull",
@@ -1047,8 +944,8 @@ export const loaderWrites = [closePull, loadPullPage, openPull] as const;
  * The loader's rows: every row of each stored relation, the eight its writes insert into. Its
  * privileges are what its programs touch (grizzle's derived least privilege): `openPull` inserts a
  * pull, `loadPullPage` a page's subjects, gates, runs, tests, kept-apart records and refusals, and
- * `closePull` a pull's done fact, each insert's laws probing the relations they name. `CheckCode`, a
- * constant, takes none.
+ * `closePull` a pull's done fact, each insert's laws probing the relations they name. `CheckCode`,
+ * a constant, takes none.
  */
 const loaderPolicies: ReadonlyArray<g.Policy> = [
   g.policy(Pull, g.allTuples),

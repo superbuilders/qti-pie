@@ -26,10 +26,13 @@ export const keyedDigest = <V1 extends string, V2 extends string>(
 /**
  * A digest's bytes as their 64 lowercase hex digits, PostgreSQL's `encode(bytes, 'hex')`: the bytes' text is `\x`
  * then those digits (bytea's hex output), and no hex digit is `\` or `x`, so deleting both leaves exactly the digits.
+ * The bytes' text depends on the session's `bytea_output`, which grizzle does not pin, so this is interim.
  *
  * @param digest - The digest.
  * @returns Its hex digits.
  */
+// PENDING(SUM-DIGEST g.hex, Tue 15 Dec 12:00Z): grizzle's `g.hex(bytes)`, encode(bytes, 'hex') whatever the session,
+// replaces the translate, a hard cutover; SUM-DIGEST's PG19 assertion (orderingRank = createHmac) holds it.
 const hexOf = <V extends string>(digest: g.Expr<g.Prim<"sha256">, V>): g.Expr<g.Text, V> =>
   g.translate(g.cast(g.str.any, digest), "\\x", "")
 

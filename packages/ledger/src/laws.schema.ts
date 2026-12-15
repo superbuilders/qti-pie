@@ -3,7 +3,8 @@ import type { ledgerLaws, LedgerLawName, LawDeclaration, Filed } from "#ledger/l
 /**
  * A declaration with its law's catalog entry, grizzle's `law` of the name and its source: a
  * statement, a relation (its primary key's law), a sealed unit, a domain or a text type (its
- * pattern's).
+ * pattern's). A constraint's own name follows the one naming rule stated at
+ * `@qti-pie/qti/qti/law-entries.schema.ts` (`LawStatement`), held by `#ledger/law-names.test.ts`.
  *
  * @param name The law's name in {@link ledgerLaws}.
  * @param declaration The declaration the law comes from.

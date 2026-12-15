@@ -656,7 +656,7 @@ const RefStepsRules = g
    */
   const oneAttempt = named(
     "One attempt",
-    g.key("LimitedTestAttempt_child_stage_package_path_key", g.hidden, g.on(LimitedTestAttempt, (x) => [x.child, x.stage, x.package, x.path])),
+    g.key("LimitedTestAttempt_key", g.hidden, g.on(LimitedTestAttempt, (x) => [x.child, x.stage, x.package, x.path])),
   );
 
   /**
@@ -665,7 +665,7 @@ const RefStepsRules = g
   const submittedWithTheEnd = named(
     "Submitted together",
     g.inclusion(
-      "SimultaneousAttempt_child_stage_part_in_PartEnd_child_stage_part", g.hidden, g.on(SimultaneousAttempt, (x) => [x.child, x.stage, x.part]),
+      "SimultaneousAttempt_child_stage_part_in_PartEnd", g.hidden, g.on(SimultaneousAttempt, (x) => [x.child, x.stage, x.part]),
       g.on(PartEnd, (x) => [x.child, x.stage, x.part]),
     ),
   );
@@ -676,7 +676,7 @@ const RefStepsRules = g
   const endSubmitsPresented = named(
     "Submitted together",
     g.inclusion(
-      "EndedPresentation_child_stage_package_path_in_AttemptedMember_child_stage_package_path", g.hidden, g.on(EndedPresentation, (x) => [x.child, x.stage, x.package, x.path]),
+      "EndedPresentation_child_stage_package_path_in_AttemptedMember", g.hidden, g.on(EndedPresentation, (x) => [x.child, x.stage, x.package, x.path]),
       g.on(AttemptedMember, (x) => [x.child, x.stage, x.package, x.path]),
     ),
   );
@@ -688,7 +688,7 @@ const RefStepsRules = g
   const endClosesPresented = named(
     "Closed with its part",
     g.inclusion(
-      "ClosedPresentation_child_stage_package_path_in_AttemptedMember_child_stage_package_path", g.hidden, g.on(ClosedPresentation, (x) => [x.child, x.stage, x.package, x.path]),
+      "ClosedPresentation_child_stage_package_path_in_AttemptedMember", g.hidden, g.on(ClosedPresentation, (x) => [x.child, x.stage, x.package, x.path]),
       g.on(AttemptedMember, (x) => [x.child, x.stage, x.package, x.path]),
     ),
   );
@@ -699,7 +699,7 @@ const RefStepsRules = g
   const attemptedWhenPresented = named(
     "In turn",
     g.inclusion(
-      "AttemptedMember_child_stage_package_path_in_PresentedMember_child_stage_package_path", g.hidden, g.on(AttemptedMember, (x) => [x.child, x.stage, x.package, x.path]),
+      "AttemptedMember_child_stage_package_path_in_PresentedMember", g.hidden, g.on(AttemptedMember, (x) => [x.child, x.stage, x.package, x.path]),
       g.on(PresentedMember, (x) => [x.child, x.stage, x.package, x.path]),
     ),
   );
@@ -710,7 +710,7 @@ const RefStepsRules = g
   const savedWhenPresented = named(
     "Shown before saved",
     g.inclusion(
-      "SavedMember_child_stage_package_path_in_PresentedMember_child_stage_package_path", g.hidden, g.on(SavedMember, (x) => [x.child, x.stage, x.package, x.path]),
+      "SavedMember_child_stage_package_path_in_PresentedMember", g.hidden, g.on(SavedMember, (x) => [x.child, x.stage, x.package, x.path]),
       g.on(PresentedMember, (x) => [x.child, x.stage, x.package, x.path]),
     ),
   );
@@ -721,7 +721,7 @@ const RefStepsRules = g
   const presentedInOrder = named(
     "Linear in order",
     g.inclusion(
-      "LinearPreceding_child_stage_package_path_in_PresentedMember_child_stage_package_path", g.hidden, g.on(LinearPreceding, (x) => [x.child, x.stage, x.package, x.path]),
+      "LinearPreceding_child_stage_package_path_in_PresentedMember", g.hidden, g.on(LinearPreceding, (x) => [x.child, x.stage, x.package, x.path]),
       g.on(PresentedMember, (x) => [x.child, x.stage, x.package, x.path]),
     ),
   );
@@ -732,7 +732,7 @@ const RefStepsRules = g
   const movingOnSubmits = named(
     "In turn",
     g.inclusion(
-      "MovedOn_child_stage_package_path_in_AttemptedMember_child_stage_package_path", g.hidden, g.on(MovedOn, (x) => [x.child, x.stage, x.package, x.path]),
+      "MovedOn_child_stage_package_path_in_AttemptedMember", g.hidden, g.on(MovedOn, (x) => [x.child, x.stage, x.package, x.path]),
       g.on(AttemptedMember, (x) => [x.child, x.stage, x.package, x.path]),
     ),
   );
@@ -757,14 +757,14 @@ const RefStepsRules = g
   const membersPlaced = named(
     "Members placed",
     g.inclusion(
-      "OwedMember_child_stage_package_path_in_MemberPlace_child_stage_package_path", g.hidden, g.on(OwedMember, (x) => [x.child, x.stage, x.package, x.path]),
+      "OwedMember_child_stage_package_path_in_MemberPlace", g.hidden, g.on(OwedMember, (x) => [x.child, x.stage, x.package, x.path]),
       g.on(MemberPlace, (x) => [x.child, x.stage, x.package, x.path]),
     ),
   );
   const placedOwed = named(
     "Members placed",
     g.inclusion(
-      "PlacedStatic_child_stage_package_path_in_OwedMember_child_stage_package_path", g.hidden, g.on(PlacedStatic, (x) => [x.child, x.stage, x.package, x.path]),
+      "PlacedStatic_child_stage_package_path_in_OwedMember", g.hidden, g.on(PlacedStatic, (x) => [x.child, x.stage, x.package, x.path]),
       g.on(OwedMember, (x) => [x.child, x.stage, x.package, x.path]),
     ),
   );
@@ -777,7 +777,7 @@ const RefStepsRules = g
   const poolPlacedPresented = named(
     "Adaptive members are presented",
     g.inclusion(
-      "PoolPlace_child_stage_package_path_in_PresentedMember_child_stage_package_path", g.hidden, g.on(PoolPlace, (x) => [x.child, x.stage, x.package, x.path]),
+      "PoolPlace_child_stage_package_path_in_PresentedMember", g.hidden, g.on(PoolPlace, (x) => [x.child, x.stage, x.package, x.path]),
       g.on(PresentedMember, (x) => [x.child, x.stage, x.package, x.path]),
     ),
   );
@@ -792,14 +792,14 @@ const RefStepsRules = g
   const placedAtRefDocument = named(
     "Placed at its item ref",
     g.inclusion(
-      "PlacedRef_testPackage_test_ref_package_path_in_TestMember_package_path_start_itemPackage_document", g.hidden, g.on(PlacedRef, (x) => [x.testPackage, x.test, x.ref, x.package, x.path]),
+      "PlacedRef_testPackage_test_ref_package_path_in_TestMember", g.hidden, g.on(PlacedRef, (x) => [x.testPackage, x.test, x.ref, x.package, x.path]),
       g.on(TestMember, (x) => [x.package, x.path, x.start, x.itemPackage, x.document]),
     ),
   );
   const placedAtRefSection = named(
     "Placed at its item ref",
     g.inclusion(
-      "PlacedRef_testPackage_test_ref_section_in_TestMember_package_path_start_section", g.hidden, g.on(PlacedRef, (x) => [x.testPackage, x.test, x.ref, x.section]),
+      "PlacedRef_testPackage_test_ref_section_in_TestMember", g.hidden, g.on(PlacedRef, (x) => [x.testPackage, x.test, x.ref, x.section]),
       g.on(TestMember, (x) => [x.package, x.path, x.start, x.section]),
     ),
   );
@@ -824,7 +824,7 @@ const RefStepsRules = g
   const shuffledRanked = named(
     "Shuffled members ranked",
     g.inclusion(
-      "ShuffledMember_child_stage_package_path_section_in_ShuffleRank_child_stage_package_path_section", g.hidden, g.on(ShuffledMember, (x) => [x.child, x.stage, x.package, x.path, x.section]),
+      "ShuffledMember_child_stage_package_path_section_in_ShuffleRank", g.hidden, g.on(ShuffledMember, (x) => [x.child, x.stage, x.package, x.path, x.section]),
       g.on(ShuffleRank, (x) => [x.child, x.stage, x.package, x.path, x.section]),
     ),
   );
@@ -837,7 +837,7 @@ const RefStepsRules = g
   const rankedOnlyShuffled = named(
     "Ranked members only",
     g.inclusion(
-      "RankedSection_package_test_section_in_SectionShuffle_package_path_section", g.hidden, g.on(RankedSection, (x) => [x.package, x.test, x.section]),
+      "RankedSection_package_test_section_in_SectionShuffle", g.hidden, g.on(RankedSection, (x) => [x.package, x.test, x.section]),
       g.on(SectionShuffle, (x) => [x.package, x.path, x.section]),
     ),
   );

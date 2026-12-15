@@ -55,7 +55,7 @@ export const rubricLaws = declared("Rubric facts", [
     g.on(Scope, (x) => [x.package, x.path, x.start]),
   ),
   g.inclusion(
-    "ScorerRubric_package_path_start_view_in_RubricBlockView_package_path_start_view", g.hidden, g.on(ScorerRubric, (x) => [x.package, x.path, x.start, x.view]),
+    "ScorerRubric_package_path_start_view_in_RubricBlockView", g.hidden, g.on(ScorerRubric, (x) => [x.package, x.path, x.start, x.view]),
     g.on(RubricBlockView, (x) => [x.package, x.path, x.start, x.view]),
   ),
   g.key("ScorerRubric_package_path_id_key", g.hidden, g.on(ScorerRubric, (x) => [x.package, x.path, x.id])),

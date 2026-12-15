@@ -1,10 +1,10 @@
 /**
- * `importPackages` splits a batch the transport refuses as too large (`#qti/import/package.ts`):
- * grizzle refuses a call's input on the host, before any SQL, where its Bind message would pass
- * PostgreSQL's bound (`input` of reason `tooLarge`), so a batch is written in halves, recursing,
- * every package stored and none refused, and a single package past the bound is refused with
+ * `importPackages` splits a batch grizzle refuses as too large (`#qti/import/package.ts`): grizzle
+ * admits a write by its footprint against its transaction's share of the lock table before anything
+ * is sent, and refuses a call past it (`R.OverShare`), so a batch is written in halves, recursing,
+ * every package stored and none refused, and a single package past the share is refused with
  * grizzle's error. The calls here (`ImportCalls`, the import's own seam) stand in for the
- * uploader workload's: they refuse as grizzle does past a bound of texts per call and found what
+ * uploader workload's: they refuse as grizzle does past a share of texts per call and found what
  * they are given; the oracle is the bound itself: every call it took
  * held at most the bound, and the calls together founded every package once.
  */
@@ -14,30 +14,25 @@ import { packageNameOf } from "#qti/import/extract.ts";
 import { admitPackage } from "#qti/import/program.ts";
 import { nameHexOf } from "#qti/qti/limits.ts";
 import type { QtiPackage } from "#qti/import/admit.ts";
-import type * as gRuntime from "@bjornpagen/grizzle/runtime";
+import * as R from "@bjornpagen/grizzle/run";
 import { importAdmittedThrough, importPackagesThrough } from "#qti/import/package.ts";
 import type { ImportCalls } from "#qti/import/package.ts";
 import { memoryMediaStore } from "#qti/package/media.ts";
 import { admitInMemory, base, item, packageOf } from "#qti/test/probe.ts";
 
 /**
- * The most texts the stand-in's transport carries in one call.
+ * The most texts the stand-in admits in one call, its share.
  */
 const bound = 3;
 
 /**
- * The refusal grizzle's transport makes of an input past its bound, before any SQL.
+ * The refusal grizzle makes of a call past its transaction's share, before anything is sent.
  */
-const tooLarge: gRuntime.CallError = {
-  _tag: "input",
-  message: "the flight would write past the bound one write carries; split the input across calls",
-  reason: { _tag: "tooLarge", bound: { bytes: bound + 1, kind: "flight", limit: bound } },
-  retry: "never",
-};
+const tooLarge = new R.OverShare({ share: bound, taking: bound + 1 });
 
 /**
- * Stand-in calls: each write refuses a call of more than {@link bound} texts as grizzle's transport
- * refuses an input past its bound, and otherwise founds the packages its rows state, recording each
+ * Stand-in calls: each write refuses a call of more than {@link bound} texts as grizzle refuses a
+ * call past its share, and otherwise founds the packages its rows state, recording each
  * call's texts; no text is stored and no item has traits.
  *
  * @param taken - Where each taken call's number of texts goes.
@@ -69,7 +64,7 @@ const packageAt = (at: number) =>
     packageOf({ ...base, "item.xml": item.replace("Pick one.", `Pick one, ${String(at)}.`) }),
   );
 
-describe("import/package.ts, a batch past the transport's bound", () => {
+describe("import/package.ts, a batch past its share", () => {
   it.effect("is split into calls each within the bound, every package founded once", () =>
     Effect.gen(function* split() {
       const packages = yield* Effect.forEach([1, 2, 3, 4, 5, 6, 7], packageAt);

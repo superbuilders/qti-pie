@@ -3,30 +3,28 @@
  * runbook), the one driver of every published write a load runs, pantry's own insert writes and a
  * level's above them (Timeback's `load*Published` on its loader login) alike, through the import's
  * seam (`ImportCalls` of `#qti/import/package.ts`), so the phases, the statistics, the split of
- * a batch the transport refuses as too large, the names and the resume are one implementation.
+ * a batch its call refuses as too large, the names and the resume are one implementation.
  *
  * - **Phases.** Stimuli, then items, then tests, each phase's batches committed by every writer
  *   before the next starts, since a test's `qti-package:` members name items stored before it.
- * - **Statistics.** Refreshed by grizzle's typed `vacuumAnalyze` as the installation's owner, early
- *   in each phase, once its writers have committed the caller's number of packages, and again once
- *   every writer of the phase has joined: without them PostgreSQL plans the phase's reads over a
- *   table's empty statistics, which can stick at 0, and PlanetScale plans without advice (grizzle,
- *   e03-6).
+ * - **Statistics.** Refreshed by the caller's refresh ({@link Refreshes}), early in each phase, once
+ *   its writers have committed the caller's number of packages, and again once every writer of the
+ *   phase has joined. grizzle Next has no `vacuumAnalyze` (its deploy verbs are its command
+ *   line's), so the refresh is the caller's, as the installation's owner.
  * - **Names.** Every package is stored under the name its content gives it, and a refusal names a
  *   document by its caller's label (`Loaded.label`), so a load re-run after a crash names each
  *   document as before, and each package it stored already is `unchanged`.
- * - **Split.** A batch grizzle's transport refuses as past its bound is written in halves
- *   (`importAdmittedThrough`), never restating the bound.
+ * - **Split.** A batch whose call grizzle refuses as past its transaction's share of the lock table
+ *   (`R.OverShare`, its program's footprint against `max_locks_per_transaction`, before anything is
+ *   sent) is written in halves, never restating the bound.
  * - **Admission.** On a pool of worker threads (`#qti/import/pool.ts`) each phase starts for itself,
  *   a worker per CPU the loader's process may run on as far as the process's heap holds them beside
  *   the phase's largest document, a lane's next batch while its current one is written: a loader on
  *   this host is bound by its own CPU, not by the database (BULK-LOAD).
- * - **Bounds.** Every batch is held to the bounds one call of its write keeps (`BatchPastBound`):
- *   before any SQL of the load, the keys of each bulk unit it borrows (grizzle's `bulkKeys`) and
- *   the lock table's entries, which its documents' count decides; and, once it is admitted and
- *   before its write, the bytes its call sends (its canonical texts, as the rate is measured)
- *   against what its login's sla carries at the measured rate and the wire's. The bind bound is
- *   grizzle's own: a flight past it is refused before any SQL (`InputTooLarge`).
+ * - **Bounds.** Every batch, once it is admitted and before its write, is held to the bytes its call
+ *   sends (its canonical texts, as the rate is measured) against what its login's sla carries at
+ *   the measured rate and the wire's (`BatchPastBound`). Its locks are grizzle's own: each call is
+ *   admitted by its program's lock footprint before it is sent (`R.OverShare`, the split above).
  * - **Refusals.** A document admission or the database refuses is recorded as its own refusal, its
  *   name, phase and cause, and the phase goes on with every other document; the phase's gate then
  *   requires none refused, so the load stops before the next phase with every refusal of this one
@@ -35,11 +33,7 @@
  *
  * @module
  */
-import type { FileSystem, Path } from "effect";
-import type * as g from "@bjornpagen/grizzle/schema";
-import * as gDeploy from "@bjornpagen/grizzle/deploy";
-import * as gLocks from "@bjornpagen/grizzle/locks";
-import { Array as Arr, Config, Effect, Fiber, Option, Ref, Schema } from "effect";
+import { Array as Arr, Effect, Fiber, Option, Ref, Schema } from "effect";
 import { importAdmittedThrough, PackagesRefused } from "#qti/import/package.ts";
 import { nameHexOf } from "#qti/qti/limits.ts";
 import type { Admitted, ImportCalls, Imported, UnrefusedCallError } from "#qti/import/package.ts";
@@ -70,12 +64,11 @@ const phaseNames = ["stimuli", "items", "tests"] as const;
 
 /**
  * The kinds of a call's error that are facts of the documents it writes, not of the run: a value
- * its codec or bound refuses (`input`, past its size bound among them), a parameter PostgreSQL
- * refuses as it binds it (`paramRejected`), and a fact outside the written world
- * (`outsideWorld`). Every other kind (the connection, the session, the database, the server) is
- * the run's, and ends the load.
+ * its input's codec refuses (`InputRefused`), and a call whose rows take more of the lock table
+ * than its transaction's share (`OverShare`), refused before anything is sent. Every other kind
+ * (the connection, the session, the server, a commit left unknown) is the run's, and ends the load.
  */
-const documentKinds = ["input", "outsideWorld", "paramRejected"] as const;
+const documentKinds = ["InputRefused", "OverShare"] as const;
 
 /**
  * A document's write rejected by the database for a fact of its own, a call's error of one of
@@ -147,11 +140,9 @@ export class PhaseRefused extends Schema.TaggedError<PhaseRefused>()("PhaseRefus
 }
 
 /**
- * The bounds a batch is held to before any SQL: the keys of each bulk unit one call borrows
- * (`bulkKeys`), the bytes its login's sla carries (`slaBytes`), and the documents the lock table
- * holds the locks of (`locks`).
+ * The bounds a batch is held to before its write: the bytes its login's sla carries (`slaBytes`).
  */
-const bounds = ["bulkKeys", "slaBytes", "locks"] as const;
+const bounds = ["slaBytes"] as const;
 
 /**
  * A batch past a bound one call of its write keeps, refused before any SQL: which bound, in which
@@ -178,10 +169,6 @@ export class BatchPastBound extends Schema.TaggedError<BatchPastBound>()("BatchP
  * What bounds one call of a load's write, as its caller knows them from its login and its
  * measures (Timeback's `timebackLoaderLimitsOf` builds its loader's from the served login):
  *
- * - `locks`, the write member's `locks` (its handle's, `CallLocks`): the entries its transaction
- *   holds beside its borrows (`reserve`, its served file's) and the bulk units it borrows;
- * - `locksPerDocument`, the lock table's entries each document of a call takes beside the reserve,
- *   its keys of every unit; `bulkKeysPerDocument`, its keys of each bulk unit among them;
  * - `sla`, the login's served sla; `rate`, the bytes a millisecond of the server's time ingests,
  *   measured; and `wireBytesPerMs`, the bytes a millisecond of the wire carries, declared. A call
  *   of b bytes takes the server b / rate and the wire b / wireBytesPerMs, and its sla is twice the
@@ -191,21 +178,11 @@ export class BatchPastBound extends Schema.TaggedError<BatchPastBound>()("BatchP
  *   ({@link contentBytesOf}) and every text the write's own level adds.
  */
 export interface CallLimits<P extends Loaded = Loaded> {
-  readonly bulkKeysPerDocument: number;
   readonly inputBytesOf: (admitted: Arr.NonEmptyReadonlyArray<Admitted<P>>) => number;
-  readonly locks: gLocks.CallLocks;
-  readonly locksPerDocument: number;
   readonly rate: number;
   readonly sla: { readonly millis: number };
   readonly wireBytesPerMs: number;
 }
-
-/**
- * The server's `max_locks_per_transaction`, which the load's lock bounds are taken against: a
- * required setting, `QTI_PIE_LOAD_MAX_LOCKS`, the server's own value (the PlanetScale stack
- * derives it; `SHOW max_locks_per_transaction` reads it), never a number of the code's.
- */
-export const maxLocksSetting = Config.Int("QTI_PIE_LOAD_MAX_LOCKS");
 
 /**
  * The UTF-8 bytes of an admitted batch's canonical texts, every `Content` text its programs write:
@@ -223,59 +200,6 @@ export const contentBytesOf = <P extends Loaded>(admitted: readonly Admitted<P>[
       program.insert.Content.reduce((part, row) => part + encoder.encode(row.text).length, sum),
     0,
   );
-};
-
-/**
- * The first bound its documents' count puts a batch past, or none: its keys of each bulk unit
- * against grizzle's `bulkKeys` at its other keys, then its documents against the lock table's
- * entries, `max_locks_per_transaction` less the reserve and each bulk unit's own lock, a document
- * taking `locksPerDocument`.
- *
- * @param limits - The write's limits.
- * @param maxLocks - The server's `max_locks_per_transaction`.
- * @param batch - The batch.
- * @returns The bound it is past, or none.
- */
-export const documentBoundOf = <P extends Loaded>(
-  limits: CallLimits<P>,
-  maxLocks: number,
-  batch: Arr.NonEmptyReadonlyArray<Loaded>,
-): Option.Option<BatchPastBound> => {
-  const ends = { first: batch[0].label, last: Arr.lastNonEmpty(batch).label };
-  const documents = batch.length;
-  const units = limits.locks.bulk.length;
-  const keys = documents * limits.bulkKeysPerDocument;
-  const plainKeys = documents * (limits.locksPerDocument - units * limits.bulkKeysPerDocument);
-  const escalating = [...gLocks.bulkKeys(limits.locks, maxLocks, plainKeys)].find(
-    ([, most]) => keys > most,
-  );
-  if (escalating !== undefined) {
-    const [unit, most] = escalating;
-
-    return Option.some(
-      new BatchPastBound({
-        ...ends,
-        bound: "bulkKeys",
-        limit: most,
-        measured: keys,
-        unit: `keys of ${unit}`,
-      }),
-    );
-  }
-
-  const lockable = Math.floor((maxLocks - limits.locks.reserve - units) / limits.locksPerDocument);
-
-  return documents > lockable
-    ? Option.some(
-        new BatchPastBound({
-          ...ends,
-          bound: "locks",
-          limit: lockable,
-          measured: documents,
-          unit: "documents",
-        }),
-      )
-    : Option.none();
 };
 
 /**
@@ -308,78 +232,16 @@ export const bytesBoundOf = <P extends Loaded>(
 };
 
 /**
- * Hold every batch of a load to the bounds its documents' count decides, before any SQL of the
- * load ({@link documentBoundOf}).
- *
- * @param limits - The write's limits.
- * @param maxLocks - The server's `max_locks_per_transaction`.
- * @param phases - The load's phases.
- * @returns Nothing. Fails with the first batch's `BatchPastBound`, in the phases' order.
- */
-export const boundedPhases = <P extends Loaded>(
-  limits: CallLimits<P>,
-  maxLocks: number,
-  phases: LoadPhases<P>,
-): Effect.Effect<void, BatchPastBound> =>
-  Effect.forEach(
-    phaseNames.flatMap((phase) => phases[phase].flat()),
-    (batch) =>
-      Option.match(documentBoundOf(limits, maxLocks, batch), {
-        onNone: () => Effect.void,
-        onSome: Effect.fail,
-      }),
-    { discard: true },
-  );
-
-/**
- * How a load refreshes the planner's statistics: grizzle's typed `vacuumAnalyze` of the
- * installation `key` over `deployment` (`@bjornpagen/grizzle/deploy`), which vacuums and
- * ANALYZEs every table (an immutable one frozen too) as the installation's owner, the role that
- * holds MAINTAIN on them (a login's `Db` or pool holds none and is refused 42501, so the type takes
- * a `Deployment`, which no login's handle is), and states any it counted empty of unknown size; and
- * `earlyAfter`, the number of packages a phase's writers commit before its early refresh, the
- * caller's (grizzle: "after the first few thousand").
- */
-export interface LoadStatistics {
-  readonly deployment: gDeploy.Deployment;
-  readonly earlyAfter: number;
-  readonly key: g.InstallationKey;
-}
-
-/**
  * A load's two statistics refreshes, by phase: `early`, while the phase's lanes still insert, which
  * corrects the planner's counts and must leave pages still being filled alone; and `end`, once
  * every lane has joined (the last of them the load's final refresh), which may also vacuum and
- * freeze the phase's settled tables. Two hooks, so each could take its own grizzle call; both take
- * `vacuumAnalyze`, which grizzle measured safe beside inserting lanes (F-XID, E3).
+ * freeze the phase's settled tables: the caller's, as the installation's owner, since grizzle Next
+ * states no refresh.
  */
 export interface Refreshes<E, R> {
   readonly early: (phase: keyof LoadPhases) => Effect.Effect<void, E, R>;
   readonly end: (phase: keyof LoadPhases) => Effect.Effect<void, E, R>;
 }
-
-/**
- * The statistics refresh a load runs, by phase: grizzle's `vacuumAnalyze` over the load's
- * deployment.
- *
- * @param statistics - How the load refreshes the statistics.
- * @returns The refresh.
- */
-const vacuumAnalyzeOf =
-  (statistics: LoadStatistics) =>
-  (
-    phase: keyof LoadPhases,
-  ): Effect.Effect<
-    void,
-    gDeploy.DeploymentError<gDeploy.VacuumAnalyzeReason>,
-    FileSystem.FileSystem | Path.Path
-  > =>
-    gDeploy
-      .vacuumAnalyze(statistics.deployment, statistics.key)
-      .pipe(
-        Effect.asVoid,
-        Effect.withSpan("import.bulkLoad.vacuumAnalyze", { attributes: { phase } }),
-      );
 
 /**
  * What one call of a part of a batch did: wrote it, or was refused or rejected for a fact of its
@@ -420,14 +282,23 @@ const writeAttributing = <P extends Loaded, C>(
             return Effect.succeed({ _tag: "Refused", refused: error });
           }
 
-          if (
-            error._tag === "input" ||
-            error._tag === "outsideWorld" ||
-            error._tag === "paramRejected"
-          ) {
+          if (error._tag === "InputRefused") {
             return Effect.succeed({
               _tag: "Rejected",
-              rejected: new DocumentRejected({ detail: error.message, kind: error._tag }),
+              rejected: new DocumentRejected({
+                detail: `${error.fault.path.join(".")}: ${error.fault.fault}`,
+                kind: error._tag,
+              }),
+            });
+          }
+
+          if (error._tag === "OverShare") {
+            return Effect.succeed({
+              _tag: "Rejected",
+              rejected: new DocumentRejected({
+                detail: `its call takes ${String(error.taking)} lock-table entries, past its transaction's share of ${String(error.share)}`,
+                kind: error._tag,
+              }),
             });
           }
 
@@ -485,8 +356,8 @@ const writeAttributing = <P extends Loaded, C>(
 /**
  * Write a lane's batches one after another, admitting each next batch on the pool while the one
  * before it is written, recording each refused document and writing the rest of its batch, and
- * refreshing the statistics once when the phase's committed packages reach
- * `statistics.earlyAfter` (`early`, the phase's own count and flag).
+ * refreshing the statistics once when the phase's committed packages reach `earlyAfter` (`early`,
+ * the phase's own count and flag).
  *
  * @param pool - The admission pool.
  * @param calls - The write's calls.
@@ -547,56 +418,26 @@ const laneOf = <P extends Loaded, E, R, C>(
  * document, a lane's next batch while its current one is written; in each phase, its lanes at once
  * and each lane's batches one after another, every document refused recorded as its own refusal and
  * every other one written; the statistics refreshed once early, in the lane whose batch brings the
- * phase's committed packages to `statistics.earlyAfter`, and again once every lane has joined,
- * whether the phase refused documents or failed, so no committed row is left to plans over empty
- * statistics; then the next phase, only where this one refused none. A phase with no batch
- * refreshes nothing.
+ * phase's committed packages to `earlyAfter`, and again once every lane has joined, whether the
+ * phase refused documents or failed, so no committed row is left to plans over empty statistics;
+ * then the next phase, only where this one refused none. A phase with no batch refreshes nothing.
  *
  * @param calls - The calls of the write the load drives: pantry's insert writes
  *   (`importCallsOf`), or a level's that unions its own rows with the batch's.
  * @param phases - The load's phases, every document's entries under its caller's name.
- * @param statistics - How the load refreshes the planner's statistics.
- * @param limits - What bounds one call of the write ({@link CallLimits}), against which every
- *   batch is held before any SQL, with the server's `max_locks_per_transaction`
- *   ({@link maxLocksSetting}).
- * @returns What each batch did with the documents it stored, phase by phase, lane by lane. Fails
- *   with `BatchPastBound` where a batch is past a bound of its call (before any SQL of the load for
- *   its documents' count, before its own write for its bytes), and with a
- *   missing or malformed `QTI_PIE_LOAD_MAX_LOCKS`, naming it. Otherwise fails
- *   with `PhaseRefused`, naming every document the first phase that refused any refused, once
- *   every other document of it is written and its statistics are refreshed; with a write's error
- *   other than a refusal; or with the refresh's own error.
- */
-export const bulkLoad = <P extends Loaded, C>(
-  calls: ImportCalls<P, C>,
-  phases: LoadPhases<P>,
-  statistics: LoadStatistics,
-  limits: CallLimits<P>,
-) =>
-  Effect.gen(function* boundedLoad() {
-    yield* boundedPhases(limits, yield* maxLocksSetting, phases);
-
-    return yield* loadRefreshing(
-      calls,
-      phases,
-      statistics.earlyAfter,
-      { early: vacuumAnalyzeOf(statistics), end: vacuumAnalyzeOf(statistics) },
-      limits,
-    );
-  });
-
-/**
- * {@link bulkLoad} with its refresh given: the driver itself, which a test of its order drives with
- * a refresh of its own.
- *
- * @param calls - The write's calls.
- * @param phases - The load's phases.
  * @param earlyAfter - The packages a phase commits before its early refresh.
- * @param refresh - The early and the end refresh, by phase.
- * @param limits - The write's limits, against which each admitted batch's bytes are held.
- * @returns What each batch did, as {@link bulkLoad}.
+ * @param refresh - The early and the end refresh, by phase, the caller's as the installation's
+ *   owner ({@link Refreshes}).
+ * @param limits - What bounds one call of the write ({@link CallLimits}), against which each
+ *   admitted batch's bytes are held before its write.
+ * @returns What each batch did with the documents it stored, phase by phase, lane by lane. Fails
+ *   with `BatchPastBound` where an admitted batch's bytes are past its call's bound, before its
+ *   write. Otherwise fails with `PhaseRefused`, naming every document the first phase that refused
+ *   any refused, once every other document of it is written and its statistics are refreshed;
+ *   with a write's error other than a refusal or a document's own rejection; or with the refresh's
+ *   own error.
  */
-export const loadRefreshing = <P extends Loaded, E, R, C>(
+export const bulkLoad = <P extends Loaded, E, R, C>(
   calls: ImportCalls<P, C>,
   phases: LoadPhases<P>,
   earlyAfter: number,

@@ -1,21 +1,23 @@
 /**
  * The one check scripts/db.sh makes of `QTI_PIE_PG_DATABASE` before it names it in any statement:
- * the database's name is its installation's role prefix, so it must be one grizzle admits
- * (`rolePrefixOf`). Run as `node scripts/role-prefix.ts <name>`: exit 0 where grizzle admits it,
- * else grizzle's words for the fault on standard error and exit 2.
+ * a database name pantry accepts (`DatabaseName` of `#qti/db/connection.ts`, PostgreSQL's rule for
+ * a name written unquoted and kept whole). grizzle Next installs each login role under its own
+ * name, so the database's name is no installation's role prefix. Run as
+ * `node scripts/role-prefix.ts <name>`: exit 0 where the name is accepted, else the rule's words on
+ * standard error and exit 2.
  *
  * @module
  */
-import * as gRuntime from "@bjornpagen/grizzle/runtime";
-import { Result } from "effect";
+import { Result, Schema } from "effect";
+import { DatabaseName } from "#qti/db/connection.ts";
 
 if (import.meta.main) {
   const [name = ""] = process.argv.slice(2);
-  const prefix = gRuntime.rolePrefixOf(name);
+  const judged = Schema.decodeUnknownResult(DatabaseName)(name);
 
-  if (Result.isFailure(prefix)) {
+  if (Result.isFailure(judged)) {
     process.stderr.write(
-      `QTI_PIE_PG_DATABASE is '${name}', which names the installation's role prefix; grizzle admits a role prefix only with ${gRuntime.rolePrefixFaultText(prefix.failure)}.\n`,
+      `QTI_PIE_PG_DATABASE is '${name}', which is no database name pantry accepts: ${judged.failure.message}.\n`,
     );
     process.exitCode = 2;
   }

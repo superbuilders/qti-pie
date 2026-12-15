@@ -34,8 +34,7 @@ import {
   Package,
   PackageManifest,
 } from "#qti/qti/package.schema.ts";
-import type { AtopQti, QtiRelations } from "#qti/qti/schema.schema.ts";
-import { itemTraitsOf } from "#qti/qti/traits.schema.ts";
+import type { AtopQti, ItemTraitsQuery, QtiRelations } from "#qti/qti/schema.schema.ts";
 
 /**
  * A relation a publish inserts: an insert-only relation of `Qti`, of any heading, so a publish over
@@ -498,20 +497,27 @@ export const uploaderSla = 49788;
 /**
  * The uploader application's login role over `level`, `uploader_app`, serving the principal
  * `uploader`, which runs the four publishes ({@link publishesOf}), {@link storedContentOf}, which
- * texts a publish need not send, and `itemTraitsOf` (`#qti/qti/traits.schema.ts`), the traits of
- * another package's items a test states: whoever holds its password publishes packages and reads
- * nothing else through it. Its policies reach every row of each relation a publish writes
- * ({@link publishPoliciesOf}), which holds every stored relation its reads read too (`Content`,
- * `Package` and the documents' relations `ItemTrait` is derived from); it takes no scope and opens
- * no level. Where the ledger is installed, its publisher's login role is the door instead.
+ * texts a publish need not send, and the `Qti` level's one `itemTraitsOf` (`qtiOf` of
+ * `#qti/qti/schema.schema.ts`), the traits of another package's items a test states: whoever holds
+ * its password publishes packages and reads nothing else through it. Its policies reach every row
+ * of each relation a publish writes ({@link publishPoliciesOf}), which holds every stored relation
+ * its reads read too (`Content`, `Package` and the documents' relations `ItemTrait` is derived
+ * from); it takes no scope and opens no level. Where the ledger is installed, its publisher's login
+ * role is the door instead.
  *
  * @param level - `Qti`, or a level above it.
+ * @param qti - The `Qti` level the installation builds, whose `itemTraitsOf` the uploader reads.
+ * @param qti.itemTraitsOf - Its query of the traits of a set of packages' items.
  * @param limit - The installation's connection limit for the login role.
  * @returns The programs, the principal and the login role.
  */
-export const uploaderAppOf = <Qs extends QtiRelations>(level: Level<Qs>, limit: LoginLimit) => {
+export const uploaderAppOf = <Qs extends QtiRelations>(
+  level: Level<Qs>,
+  qti: { readonly itemTraitsOf: ItemTraitsQuery },
+  limit: LoginLimit,
+) => {
   const publishes = publishesOf(level);
-  const reads = { itemTraitsOf: itemTraitsOf(level), storedContentOf: storedContentOf(level) };
+  const reads = { itemTraitsOf: qti.itemTraitsOf, storedContentOf: storedContentOf(level) };
   const uploader = g.principal(
     "uploader",
     level.layer,

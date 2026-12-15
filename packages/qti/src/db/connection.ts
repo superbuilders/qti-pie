@@ -22,7 +22,6 @@ import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import * as NodePath from "@effect/platform-node/NodePath";
 import {
   Config,
-  Context,
   Duration,
   Effect,
   FileSystem,
@@ -539,46 +538,10 @@ const primedPassword = Effect.fnUntraced(function* primedPassword(
 });
 
 /**
- * The name of a copy of the lane's database a test file takes (`#qti/test/file-database.ts`):
- * the lane's name ({@link DatabaseName}), `_` and the file's suffix. A copy is no installation of
- * its own (it keeps its template's roles), so its name keeps PostgreSQL's rule for a name written
- * unquoted and kept whole: lowercase letters, digits and `_`, led by a letter, at most 63 bytes,
- * past which PostgreSQL truncates it.
- *
- * @see https://www.postgresql.org/docs/current/sql-syntax-lexical.html#SQL-SYNTAX-IDENTIFIERS
- */
-export const DatabaseCopyName = Schema.String.check(
-  Schema.isPattern(regex("^[a-z][a-z0-9_]{0,62}$", "u"), {
-    message:
-      "Use a lowercase letter, then at most 62 lowercase letters, digits or underscores, so PostgreSQL keeps the copy's name whole",
-  }),
-).pipe(Schema.brand("DatabaseCopyName"));
-
-/**
- * A name {@link DatabaseCopyName} has judged.
- */
-export type DatabaseCopyName = typeof DatabaseCopyName.Type;
-
-/**
- * The database a test file's connections name in place of `QTI_PIE_PG_DATABASE`'s, a copy of it of
- * the file's own (`#qti/test/file-database.ts`), or none, the live default, for the database the
- * settings name. A copy keeps its template's roles, so only the database a connection names
- * changes. Every reach this module builds ({@link clusterReach}) reads it, so a layer, a command
- * line run in the test's process and a session the test opens all reach the file's database with
- * no builder of their own.
- */
-export const FileDatabase = Context.Reference<Option.Option<DatabaseCopyName>>(
-  "pantry/db/FileDatabase",
-  {
-    defaultValue: () => Option.none(),
-  },
-);
-
-/**
  * Read the server's CA and build from the settings where every session goes: grizzle's
  * `NetworkReach`, the host and port under grizzle's one TLS policy, verified full against the CA,
- * whose server certificate must name the host, at the settings' database or a test file's copy of
- * it ({@link FileDatabase}), each role named under the settings' routing.
+ * whose server certificate must name the host, at the settings' database, each role named under
+ * the settings' routing.
  *
  * The CA is read through Effect's `FileSystem`, whichever the caller provides. It fails with a
  * {@link ClusterConfigError} when the CA is unreadable.
@@ -591,7 +554,6 @@ const reachAt = (
 ): Effect.Effect<NetworkReach, ClusterConfigError, FileSystem.FileSystem> =>
   Effect.gen(function* reachedAt() {
     const fs = yield* FileSystem.FileSystem;
-    const fileDatabase = yield* FileDatabase;
     const ca = yield* fs
       .readFileString(settings.ca)
       .pipe(
@@ -601,7 +563,7 @@ const reachAt = (
       );
     const reach: NetworkReach = {
       ca: [ca],
-      database: Option.getOrElse(fileDatabase, () => settings.database),
+      database: settings.database,
       host: settings.host,
       port: settings.port,
       routing: settings.routing,

@@ -1,37 +1,71 @@
-import * as g from "@bjornpagen/grizzle";
-import { databaseCommand } from "@qti-pie/qti/db/lifecycle.ts";
-import { leaseNameBytes, grizzleConnection } from "@qti-pie/qti/db/connection.ts";
+import type * as g from "@bjornpagen/grizzle";
 
 /**
- * The grizzle configuration of Timeback's level (DRAFT, lane DOC-LEVEL): its one installation,
- * `Timeback` over pantry's `Qti`, with its five logins (`#qti-history/installations.ts`, loaded
- * only by the commands that compile them): `reader_app`, every GET whose cost its input bounds, by
- * key or by page; `scan_app`, every list read whose cost the store's data bounds, under upstream's
- * 110 s; `writer_app`, every write of one key; `metadata_app`, the bulk metadata call alone, one
- * atomic call of up to 850,000 keys, its own login so its `sla` and sessions are none of the
- * writer's; and `loader_app`, the bulk load until the freeze. Each login's connections are its
- * total across the QTI service's tasks (`timebackConnections`). With the committed migrations, and
- * the migration identity's connection to the server pantry's `QTI_PIE_PG_*` settings name (pantry's
- * `grizzleConnection`).
+ * The grizzle configuration of Timeback's level: its installation, `Timeback` over pantry's `Qti`,
+ * with its five logins (`reader_app`, `scan_app`, `writer_app`, `metadata_app` and `loader_app`,
+ * `#qti-history/logins.schema.ts`). `modules` is every schema module the level's own modules
+ * import, its own and those of the packages under it (qti's content level, the ledger's rubric
+ * versions and what they stand on, processing's operator and rubric scalars), each by its package's
+ * export, since grizzle runs only the modules listed and refuses an import of an unlisted one
+ * (GZ0010).
  */
-const config = g.defineConfig({
-  connection: grizzleConnection,
-  installations: { qti: () => import("#qti-history/installations.ts") },
-  migrations: "migrations",
+export default {
+  /**
+   * PlanetScale installs it, through its managed administrator.
+   */
+  installer: "managedAdministrator",
+  modules: [
+    "src/bounds.schema.ts",
+    "src/laws.schema.ts",
+    "src/logins.schema.ts",
+    "src/reads-facets.schema.ts",
+    "src/reads-filters.schema.ts",
+    "src/reads-keys.schema.ts",
+    "src/reads-lists.schema.ts",
+    "src/reads.schema.ts",
+    "src/relations.schema.ts",
+    "src/schema.schema.ts",
+    "src/source-bound.schema.ts",
+    "src/writes-facts.schema.ts",
+    "src/writes-feedback.schema.ts",
+    "src/writes-put.schema.ts",
+    "src/writes.schema.ts",
+    "@qti-pie/ledger/cat-sessions.schema.ts",
+    "@qti-pie/ledger/cat/registrations.schema.ts",
+    "@qti-pie/ledger/cat/rosters.schema.ts",
+    "@qti-pie/ledger/cat/seam.schema.ts",
+    "@qti-pie/ledger/credit.schema.ts",
+    "@qti-pie/ledger/evaluations.schema.ts",
+    "@qti-pie/ledger/keys.schema.ts",
+    "@qti-pie/ledger/laws.schema.ts",
+    "@qti-pie/ledger/ledger.schema.ts",
+    "@qti-pie/ledger/member-controls.schema.ts",
+    "@qti-pie/ledger/registry/contract.schema.ts",
+    "@qti-pie/ledger/registry/levels.schema.ts",
+    "@qti-pie/ledger/rubrics.schema.ts",
+    "@qti-pie/ledger/scalars.schema.ts",
+    "@qti-pie/ledger/sittings.schema.ts",
+    "@qti-pie/processing/operator.schema.ts",
+    "@qti-pie/processing/rubric.schema.ts",
+    "@qti-pie/qti/level.schema.ts",
+    "@qti-pie/qti/qti/declarations.schema.ts",
+    "@qti-pie/qti/qti/interactions.schema.ts",
+    "@qti-pie/qti/qti/law-entries.schema.ts",
+    "@qti-pie/qti/qti/limits.schema.ts",
+    "@qti-pie/qti/qti/logins.schema.ts",
+    "@qti-pie/qti/qti/operators.schema.ts",
+    "@qti-pie/qti/qti/package.schema.ts",
+    "@qti-pie/qti/qti/references.schema.ts",
+    "@qti-pie/qti/qti/rosters.schema.ts",
+    "@qti-pie/qti/qti/rubrics.schema.ts",
+    "@qti-pie/qti/qti/schema.schema.ts",
+    "@qti-pie/qti/qti/stored.schema.ts",
+    "@qti-pie/qti/qti/tests.schema.ts",
+    "@qti-pie/qti/qti/traits.schema.ts",
+  ],
   /**
    * No pg_plan_advice: the QTI service's installation runs on PlanetScale, which offers no such
-   * library, and its tests run the way it does, planned from ANALYZE'd statistics alone (grizzle's
-   * ruling, 2026-12-11).
+   * library (grizzle's ruling, 2026-12-11).
    */
-  planAdvice: "absent",
-  /**
-   * The longest role prefix an installation of this config runs under: a lane's lease name.
-   */
-  rolePrefixBytes: leaseNameBytes,
-});
-
-export default config;
-
-if (import.meta.main) {
-  void databaseCommand(config, import.meta.dirname);
-}
+  planAdvice: "off",
+} satisfies g.Config;

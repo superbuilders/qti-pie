@@ -249,7 +249,7 @@ export const servableOf = (ledger: SessionsLevel<string, AnyLearnerBinding>, poo
   const scoredByItsEngine = named(
     "Scored by its engine",
     g.inclusion(
-      "EngineScoredSession_child_stage_package_path_in_poolPlace_child_stage_package_path", g.hidden, g.on(EngineScoredSession, (x) => [x.child, x.stage, x.package, x.path]),
+      "EngineScoredSession_child_stage_package_path_in_poolPlace", g.hidden, g.on(EngineScoredSession, (x) => [x.child, x.stage, x.package, x.path]),
       g.on(poolPlace, (x) => [x.child, x.stage, x.package, x.path]),
     ),
   );

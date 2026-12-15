@@ -6,7 +6,8 @@
  * identity, its own layer among them. An application exports one array spreading every factory's `declarations` and
  * names no declaration on its own, and grizzle's descOf reaches a declaration only through a module's exports (GZ0105),
  * so a record value missing from the array is one the application's describe refuses. The queries an application reads
- * by name off a record (metis's `timedParts`, the traits' `itemTraits` and `scoredItems`) are checked to be the same
+ * by name off a record (metis's `timedParts`, the traits' one `itemTraitsOf`, which pantry's uploader, the ledger's
+ * publisher and Timeback's loader all read) are checked to be the same
  * object as the array's entry.
  *
  * The oracle is grizzle's own: a declaration value holds `decl`, whose `locus` is `layer` for a layer and `reads` for
@@ -22,7 +23,7 @@ import { qtiOf } from "@qti-pie/qti/qti/schema.schema.ts";
 import { qtiStoredOf } from "@qti-pie/qti/qti/stored.schema.ts";
 import { deliveryOf } from "#ledger/delivery.schema.ts";
 import { itemSessionsOf } from "#ledger/item-sessions.schema.ts";
-import { ledgerOf } from "#ledger/ledger.schema.ts";
+import { learnerTypeOf, ledgerOf } from "#ledger/ledger.schema.ts";
 import { registryOf } from "#ledger/registry/levels.schema.ts";
 import { customOperators } from "#ledger/registry/operators.schema.ts";
 import { rubricsOf } from "#ledger/rubrics.schema.ts";
@@ -39,8 +40,11 @@ const grader = {
   version: "rubric-score-1",
 } as const;
 
-/** The probe application's learner type: a named refinement, as an application's is (metis's TimebackUser). */
-const ProbeLearner = g.refinement("ProbeLearner", g.str.bytes(64));
+/**
+ * The probe application's learner type, declared as an application's is, metis's TimebackUser exactly: printable
+ * ASCII of 1 to 255 characters (a OneRoster sourcedId), within the ledger's key bound.
+ */
+const ProbeLearner = learnerTypeOf("ProbeLearner", g.regex("^[\\x20-\\x7E]{1,255}$"));
 /** A Clerk user's id, the stand-in's. */
 const ClerkUser = g.str.matchingWithin(g.regexDotAll("^.+$"), 255);
 /** The stand-in session: the verified Clerk user. */
@@ -68,6 +72,23 @@ const registry = registryOf("probe", rubrics, {
   operators: customOperators,
 });
 const ledger = ledgerOf("probe", registry, learner);
+
+/**
+ * A learner type not declared by learnerTypeOf, metis's Text255 as a bare refinement (up to 1,020 UTF-8 bytes, past
+ * the 803 the ledger's widest learner key leaves it): tsc refuses it at ledgerOf, since it lacks LearnerKeyFit's
+ * mark. Its binding is otherwise whole, its mapping's learner column of its own type, so the mark is the one refusal.
+ * Never called: the refusal is the type's.
+ */
+const BareLearner = g.refinement("BareLearner", g.str.matching(g.regexDotAll("^.{1,255}$")));
+const BareAccount = g.relation("BareAccount", { clerk: ClerkUser, person: BareLearner }, (r) => [r.clerk]);
+export const bareLearnerRefused = () =>
+  ledgerOf("bare", registry, {
+    ...learner,
+    columns: (a: typeof BareAccount.row) => [a.clerk, a.person] as const,
+    mapping: BareAccount,
+    // @ts-expect-error a learner type lacking LearnerKeyFit's mark: declare it by learnerTypeOf
+    type: BareLearner,
+  });
 const sessions = itemSessionsOf("probe", ledger);
 const delivery = deliveryOf("probe", ledger);
 
@@ -187,6 +208,13 @@ const consumerReads: ReadonlyArray<{
     name: "timedParts",
     path: "timedParts",
     value: delivery.timedParts,
+  },
+  {
+    declarations: traits.declarations,
+    factory: "qtiOf",
+    name: "itemTraitsOf",
+    path: "itemTraitsOf",
+    value: traits.itemTraitsOf,
   },
 ];
 

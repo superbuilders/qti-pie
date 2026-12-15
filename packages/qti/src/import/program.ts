@@ -14,12 +14,7 @@
 import type * as g from "@bjornpagen/grizzle/schema";
 import { Effect } from "effect";
 import type { DocumentRoot, MediaEntry, QtiPackage } from "#qti/import/admit.ts";
-import { lawBreachesOf } from "#qti/import/fact-laws.ts";
-import { judgeOriginOf } from "#qti/package/refusal-origin.ts";
-import { isLawName } from "#qti/import/refusal.ts";
-import { lawTable } from "#qti/vocab/laws.ts";
 import { factsOf, insertNamed } from "#qti/import/extract.ts";
-import { ImportRefused } from "#qti/import/rules.ts";
 import type { ForeignItemRef, Insert } from "#qti/import/extract.ts";
 import { nameHexOf } from "#qti/qti/limits.ts";
 import type { PackagePath } from "#qti/qti/limits.ts";
@@ -45,35 +40,21 @@ export interface PackageProgram {
 
 /**
  * Build what a package is written as ({@link PackageProgram}): the extractor's rows of every
- * document and entry (`factsOf` of `#qti/import/extract.ts`), held to the stored laws a
- * package's own rows decide (`#qti/import/fact-laws.ts`). It opens no database and loads no
- * compiler, so an admission worker runs it: the host judged the markup at admission, the batch's
- * write holds each value to its column's domain in the parent (`#qti/import/domains.ts`, by
- * `importAdmittedThrough` of `#qti/import/package.ts`), and the database judges the rest.
+ * document and entry (`factsOf` of `#qti/import/extract.ts`). It opens no database, so an
+ * admission worker runs it: the host judged the markup at admission, and the database is the one
+ * judge of the rows, every law and every column's domain, when the batch's write states them (its
+ * refusal is the import's, `#qti/import/package.ts`).
  *
  * @param pkg - The package, as admission kept it.
  * @param name - Its name: `packageNameOf` of `#qti/import/extract.ts` for a package pantry
  *   imports itself, or the digest a level above pantry names it by.
- * @returns The program. Fails with `ImportRefused` where its facts break a stored law, naming the
- *   first and counting the rest.
+ * @returns The program.
  */
 export const admitPackage = Effect.fn("import.admitPackage")(function* admitPackage(
   pkg: QtiPackage,
   name: g.Sha256,
-): Effect.fn.Return<PackageProgram, ImportRefused> {
+): Effect.fn.Return<PackageProgram> {
   const { foreign, insert } = factsOf(pkg, name);
-  const [lawBreach, ...moreBreaches] = lawBreachesOf(insert);
-  if (lawBreach !== undefined) {
-    const entry = lawBreach.path === "" ? nameHexOf(name) : lawBreach.path;
-    const { law } = lawBreach;
-
-    return yield* new ImportRefused({
-      detail: `${entry}: the ${lawBreach.relation} at (${lawBreach.terms.join(", ")}) = (${lawBreach.values.join(", ")}) breaks "${law}", which needs ${lawBreach.missing}. Change the document so the law holds${moreBreaches.length > 0 ? `; ${String(moreBreaches.length)} more fact(s) break a stored law` : ""}`,
-      origin: judgeOriginOf(entry, [law]),
-      rules: isLawName(law) ? [lawTable[law].rule] : [],
-    });
-  }
-
   yield* Effect.annotateCurrentSpan({ documents: pkg.documents.length, media: pkg.media.length });
 
   return {

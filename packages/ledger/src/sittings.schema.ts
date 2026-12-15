@@ -43,6 +43,19 @@ export const asMicros = <V extends string>(micros: NumericTerm<V>) =>
   g.cond(g.between(micros, -microsReach, microsReach), g.cast(Micros, g.cast(g.numericOf(20, 0), (micros))), Micros.of(g.Decimal.ofInteger(0n)));
 
 /**
+ * The natural before `n`, or zero where `n` is zero: a window's or a part's prior ordinal. The cast of `n − 1` to a
+ * natural is guarded by `n ≥ 1`, a comparison of the column with a literal, which is what grizzle's range guard
+ * narrows a column's interval by within a `cond`'s arm (README, "A partial operation is guarded"; GZ0520 proves no
+ * `greatest`, and no bound stated of a computed operand), so the cast is total there and the zero arm stands where `n`
+ * is zero and nowhere else.
+ *
+ * @param n - A natural, a column of the row.
+ * @returns `max(n − 1, 0)`, a natural.
+ */
+export const priorOrdinal = <V extends string>(n: g.Expr<g.Prim<"natural">, V>) =>
+  g.cond(g.ge(n, 1n), g.cast(g.natural, g.sub(n, 1n)), g.natural.of(0n));
+
+/**
  * The top of the database's clock as a presence window holds it, in microseconds since the Unix
  * epoch: 10000-01-01T00:00:00Z, the first microsecond past the last date grizzle holds, so every
  * microsecond of a window falls in a calendar day, which PresentTime credits it to as a `date`. A
@@ -332,11 +345,13 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, unit: g.LockGroup, l
         priorEnd: Moment,
         priorK: g.natural,
       }, (r) => ({
+        // PENDING(EMPTY-ENUMS g.boundedRange, cut 2): grizzle proves no precondition of range.upper/range.lower over
+        // `g.range(Moment)` (GZ0090); `during` becomes `g.boundedRange(Moment)`, whose bounds are total.
         end: g.computed(Moment, g.upper(r.during)),
         from: g.computed(Moment, g.lower(r.during)),
         prior: g.computed(
           g.natural,
-          g.cast(g.natural, g.greatest(g.cast(g.int8, g.sub(r.n, 1n)), g.int8.of(0n))),
+          priorOrdinal(r.n),
         ),
       })), (r) => [r.child, r.stage, r.n]),
   );
@@ -360,10 +375,7 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, unit: g.LockGroup, l
       }, (r) => ({
         prior: g.computed(
           g.natural,
-          g.cast(g.natural, g.greatest(
-              g.cast(g.int8, g.sub(r.n, 1n)),
-              g.int8.of(0n),
-            )),
+          priorOrdinal(r.n),
         ),
       })), (r) => [r.child, r.stage, r.part]),
   );
@@ -377,16 +389,20 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, unit: g.LockGroup, l
         part: g.natural,
         window: g.natural,
       }, (r) => ({
+        // PENDING(EMPTY-ENUMS g.boundedRange, cut 2): grizzle proves no precondition of range.upper/range.lower over
+        // `g.range(Moment)` (GZ0090); `during` becomes `g.boundedRange(Moment)`, whose bounds are total.
         end: g.computed(Moment, g.upper(r.during)),
         from: g.computed(Moment, g.lower(r.during)),
         prior: g.computed(
           g.natural,
-          g.cast(g.natural, g.greatest(g.cast(g.int8, g.sub(r.n, 1n)), g.int8.of(0n))),
+          priorOrdinal(r.n),
         ),
         priorWindow: g.computed(
           g.natural,
-          g.cast(g.natural, g.greatest(g.cast(g.int8, g.sub(r.window, 1n)), g.int8.of(0n))),
+          priorOrdinal(r.window),
         ),
+        // PENDING(SUM-DIGEST refinement literal, cut 2): asMicros's zero arm, `Micros.of(...)`, describes as its base,
+        // numeric(20,0), not as Micros (GZ0205), a grizzle finding: a refinement's own literal carries the refinement.
         reached: g.computed(
           Micros,
           asMicros(
@@ -475,7 +491,7 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, unit: g.LockGroup, l
   const placedPriors = named(
     "Placed from the first",
     g.inclusion(
-      "MemberPlace_where_child_stage_prior_in_MemberPlace_child_stage_place", g.hidden, g.on(
+      "MemberPlace_where_child_stage_prior_in_MemberPlace", g.hidden, g.on(
         g.select(MemberPlace, (p) => g.gt(p.place, 1n)), (x) => [x.child, x.stage, x.prior]),
       g.on(MemberPlace, (x) => [x.child, x.stage, x.place]),
     ),
@@ -556,7 +572,7 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, unit: g.LockGroup, l
     named(
       "Windows in turn",
       g.inclusion(
-        "Presence_where_child_stage_prior_priorEnd_priorK_in_Presence_child_stage_n_end_k", g.hidden, g.on(
+        "Presence_where_child_stage_prior_priorEnd_priorK_in_Presence", g.hidden, g.on(
           g.select(Presence, (p) => g.gt(p.n, 0n)), (x) => [x.child, x.stage, x.prior, x.priorEnd, x.priorK]),
         g.on(Presence, (x) => [x.child, x.stage, x.n, x.end, x.k]),
       ),
@@ -620,14 +636,14 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, unit: g.LockGroup, l
     named(
       "Latest window",
       g.inclusion(
-        "PresenceLatest_child_stage_k_n_in_PresenceSessionLast_child_stage_k_n", g.hidden, g.on(PresenceLatest, (x) => [x.child, x.stage, x.k, x.n]),
+        "PresenceLatest_child_stage_k_n_in_PresenceSessionLast", g.hidden, g.on(PresenceLatest, (x) => [x.child, x.stage, x.k, x.n]),
         g.on(PresenceSessionLast, (x) => [x.child, x.stage, x.k, x.n]),
       ),
     ),
     named(
       "Latest window",
       g.inclusion(
-        "Presence_where_child_stage_priorK_prior_in_PresenceSessionLast_child_stage_k_n", g.hidden, g.on(
+        "Presence_where_child_stage_priorK_prior_in_PresenceSessionLast", g.hidden, g.on(
           g.select(Presence, (p) => g.lt(p.priorK, p.k)), (x) => [x.child, x.stage, x.priorK, x.prior]),
         g.on(PresenceSessionLast, (x) => [x.child, x.stage, x.k, x.n]),
       ),
@@ -646,14 +662,14 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, unit: g.LockGroup, l
     named(
       "Clock on screen",
       g.inclusion(
-        "PartStretch_child_stage_window_end_in_Presence_child_stage_n_end", g.hidden, g.on(PartStretch, (x) => [x.child, x.stage, x.window, x.end]),
+        "PartStretch_child_stage_window_end_in_Presence", g.hidden, g.on(PartStretch, (x) => [x.child, x.stage, x.window, x.end]),
         g.on(Presence, (x) => [x.child, x.stage, x.n, x.end]),
       ),
     ),
     named(
       "Clock on screen",
       g.inclusion(
-        "PartStretch_where_child_stage_window_from_in_Presence_child_stage_n_from", g.hidden, g.on(
+        "PartStretch_where_child_stage_window_from_in_Presence", g.hidden, g.on(
           g.select(PartStretch, (p) => g.gt(p.n, 0n)), (x) => [x.child, x.stage, x.window, x.from]),
         g.on(Presence, (x) => [x.child, x.stage, x.n, x.from]),
       ),
@@ -661,7 +677,7 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, unit: g.LockGroup, l
     named(
       "Stretches in turn",
       g.inclusion(
-        "PartStretch_where_child_stage_part_prior_priorWindow_in_PartStretch_child_stage_part_n_window", g.hidden, g.on(
+        "PartStretch_where_in_PartStretch", g.hidden, g.on(
           g.select(PartStretch, (p) => g.gt(p.n, 0n)), (x) => [x.child, x.stage, x.part, x.prior, x.priorWindow]),
         g.on(PartStretch, (x) => [x.child, x.stage, x.part, x.n, x.window]),
       ),
@@ -669,7 +685,7 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, unit: g.LockGroup, l
     named(
       "Stretches in turn",
       g.inclusion(
-        "PartClock_child_stage_part_pred_n_in_PartStretch_child_stage_part_n", g.hidden, g.on(PartClock, (x) => [x.child, x.stage, x.part, g.pred(x.n)]),
+        "PartClock_child_stage_part_pred_n_in_PartStretch", g.hidden, g.on(PartClock, (x) => [x.child, x.stage, x.part, g.pred(x.n)]),
         g.on(PartStretch, (x) => [x.child, x.stage, x.part, x.n]),
       ),
     ),
@@ -683,7 +699,7 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, unit: g.LockGroup, l
     named(
       "Banked time",
       g.inclusion(
-        "PartStretch_where_child_stage_part_prior_before_in_PartStretch_child_stage_part_n_reached", g.hidden, g.on(
+        "PartStretch_where_child_stage_part_prior_before_in_PartStretch", g.hidden, g.on(
           g.select(PartStretch, (p) => g.gt(p.n, 0n)), (x) => [x.child, x.stage, x.part, x.prior, x.before]),
         g.on(PartStretch, (x) => [x.child, x.stage, x.part, x.n, x.reached]),
       ),
@@ -715,7 +731,7 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, unit: g.LockGroup, l
     named(
       "Ranked members only",
       g.inclusion(
-        "ShuffleRank_child_stage_package_path_ref_section_in_MemberPlace_child_stage_package_path_ref_section", g.hidden, g.on(ShuffleRank, (x) => [x.child, x.stage, x.package, x.path, x.ref, x.section]),
+        "ShuffleRank_in_MemberPlace", g.hidden, g.on(ShuffleRank, (x) => [x.child, x.stage, x.package, x.path, x.ref, x.section]),
         g.on(MemberPlace, (x) => [x.child, x.stage, x.package, x.path, x.ref, x.section]),
       ),
     ),

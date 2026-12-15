@@ -412,15 +412,12 @@ describe("the Checks level, pull after pull", () => {
 
         assert.deepStrictEqual(written, [
           {
-            gate: new Set(["Subject(digest, gated) in SubjectGateTally(digest, n)"]),
-            ran: new Set(["Subject(digest, ran) in SubjectRanTally(digest, n)"]),
-            refusal: new Set(["Subject(digest, refusals) in SubjectRefusalTally(digest, n)"]),
+            gate: new Set(["Subject_gated_held"]),
+            ran: new Set(["Subject_ran_held"]),
+            refusal: new Set(["Subject_refusals_held"]),
           },
         ]);
-        assert.deepStrictEqual(
-          unrun,
-          new Set(["Subject(digest, ran) in SubjectRanTally(digest, n)"]),
-        );
+        assert.deepStrictEqual(unrun, new Set(["SubjectRanOne"]));
         assert.deepStrictEqual(yield* currentOf("sealed"), before);
       }).pipe(bounded, Effect.provide(layer)),
   );
@@ -453,10 +450,8 @@ describe("the Checks level, pull after pull", () => {
             ),
             Effect.catch(() => Effect.succeed(new Set<string>())),
           );
-        const tally = new Set(["PullDone(store, source, tests) in TestTally(store, source, n)"]);
-        const keptTally = new Set([
-          "PullDone(store, source, refused) in RefusalTally(store, source, n)",
-        ]);
+        const tally = new Set(["PullDone_tests_held"]);
+        const keptTally = new Set(["PullDone_refused_held"]);
 
         yield* pulled({ kind: "whole-reading", name: nameOf("empty", 1n) }, [], "close");
         assert.deepStrictEqual(yield* testsOf("empty"), []);
