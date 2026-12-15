@@ -25,7 +25,7 @@
 import type * as g from "@bjornpagen/grizzle/schema";
 import * as gRun from "@bjornpagen/grizzle/run";
 import { isObject } from "@bjornpagen/grizzle-text/json";
-import { Array as Arr, Duration, Effect, Order, Schema } from "effect";
+import { Array as Arr, Duration, Effect, Order, Result, Schema } from "effect";
 import type { QtiPackage } from "#qti/import/admit.ts";
 import {
   appendAll,
@@ -54,20 +54,63 @@ export type ImportCallError = gRun.WriteError<gRun.RefusalKeys>;
 export type UnrefusedCallError = Exclude<ImportCallError, gRun.Refused | gRun.DomainRefused>;
 
 /**
- * A refusal of a batch by the database, or by the read of another package's item traits one of its
- * packages needs, with the packages it is of: the package of the row its witness keys; the packages
- * whose item refs name the package whose read was refused; and every package of the batch where it
- * names none. The batch is one transaction, so a refusal stores none of its packages; the caller
- * imports the rest again without the ones named.
+ * One name a batch states for content other than what holds it: the package's name, the digest of
+ * the stored entries that hold it (`held`, `Package.digest`), whether the store holds it (`store`)
+ * or another package of the batch states it (`batch`), and the digest this package states
+ * (`offered`), each as hex.
+ */
+const NameClash = Schema.Struct({
+  by: Schema.Literals(["batch", "store"]),
+  held: Schema.String,
+  offered: Schema.String,
+  package: Schema.String,
+});
+
+/**
+ * A batch refused before its write because it states a package's name for other content than the
+ * name holds: a package's name keys every row it is stored as and is never given to a second
+ * content (`Package`'s key), so the import refuses the name by itself rather than write a call the
+ * database must refuse. Nothing of the batch was written.
+ */
+export class PackageNameHeld extends Schema.TaggedError<PackageNameHeld>()("PackageNameHeld", {
+  clashes: Schema.NonEmptyArray(NameClash),
+}) {
+  /**
+   * Each name and the content that holds it, then the repair.
+   */
+  override get message(): string {
+    const clashes = this.clashes
+      .map(({ by, held, offered, package: name }) =>
+        by === "store"
+          ? `the name ${name} holds the stored content ${held}, not ${offered}`
+          : `the name ${name} is stated for ${held} and for ${offered} in one batch`,
+      )
+      .join("; ");
+
+    return `A package's name is given to one content only, and ${clashes}. Nothing of the batch was written; import each package under its own content's name, or the batch again without these.`;
+  }
+}
+
+/**
+ * A refusal of a batch with the packages it is of: by the database, the package of the row its
+ * witness keys, or every package of the batch where it names none; by the read of another
+ * package's item traits one of its packages needs, the packages whose item refs name the package
+ * whose read was refused; or before the write, the packages whose names the batch states for other
+ * content ({@link PackageNameHeld}). The batch is one transaction, so a refusal stores none of its
+ * packages; the caller imports the rest again without the ones named.
  */
 export class PackagesRefused extends Schema.TaggedError<PackagesRefused>()("PackagesRefused", {
   packages: Schema.NonEmptyArray(Schema.String),
-  refusal: ImportRefused,
+  refusal: Schema.Union([ImportRefused, PackageNameHeld]),
 }) {
   /**
    * The packages and the refusal, in one sentence.
    */
   override get message(): string {
+    if (this.refusal._tag === "PackageNameHeld") {
+      return `The packages ${this.packages.join(", ")} were refused: ${this.refusal.message}`;
+    }
+
     return this.packages.length === 1
       ? `The package ${this.packages[0]} was refused: ${this.refusal.message}`
       : `One of the packages ${this.packages.join(", ")} was refused, the database naming no one of them: ${this.refusal.message}`;
@@ -140,12 +183,30 @@ export interface StoredContentInput {
 export type StoredContentRows = ReadonlyArray<{ readonly digest: g.Sha256 }>;
 
 /**
- * The uploader's six programs an import calls, as a generated module of qti's content
- * installation exports them: the four insert writes of `publishesOf`, `storedContentOf` and the
- * `Qti` level's `itemTraitsOf` (`uploaderAppOf` of `#qti/qti/logins.schema.ts`), each served on
- * logins `L` to roles `R`, each write refused for its own constraints (`KItem`, `KPackage`,
- * `KStimulus`, `KTest`). This record is the one binding between the generated module and the
- * import: {@link importCallsOf} maps a batch onto it, and nothing else names a generated program.
+ * `storedPackagesOf`'s input (`#qti/qti/logins.schema.ts`): the packages' names asked, its relation
+ * parameter `packages`.
+ */
+export interface StoredPackagesInput {
+  readonly packages: ReadonlyArray<{ readonly package: g.Sha256 }>;
+}
+
+/**
+ * `storedPackagesOf`'s rows: each name asked that the database stores, with the digest of the
+ * stored entries that hold it (`Package`).
+ */
+export type StoredPackageRows = ReadonlyArray<{
+  readonly digest: g.Sha256;
+  readonly package: g.Sha256;
+}>;
+
+/**
+ * The uploader's seven programs an import calls, as a generated module of qti's content
+ * installation exports them: the four insert writes of `publishesOf`, `storedContentOf`,
+ * `storedPackagesOf` and the `Qti` level's `itemTraitsOf` (`uploaderAppOf` of
+ * `#qti/qti/logins.schema.ts`), each served on logins `L` to roles `R`, each write refused for its
+ * own constraints (`KItem`, `KPackage`, `KStimulus`, `KTest`). This record is the one binding
+ * between the generated module and the import: {@link importCallsOf} maps a batch onto it, and
+ * nothing else names a generated program.
  *
  * PENDING(qti generate): the generated module that supplies this record, whose export names are
  * the one thing it still waits on. qti's content installation does not generate at this pin:
@@ -166,6 +227,7 @@ export interface UploaderPrograms<
   readonly insertTestWrite: gRun.Write<TestRows, FoundedRows, KTest, L, R>;
   readonly itemTraitsOf: gRun.Read<ItemTraitsInput, ItemTraitRows, L, R>;
   readonly storedContentOf: gRun.Read<StoredContentInput, StoredContentRows, L, R>;
+  readonly storedPackagesOf: gRun.Read<StoredPackagesInput, StoredPackageRows, L, R>;
 }
 
 /**
@@ -176,12 +238,13 @@ export type UploaderServices<Login extends string> = gRun.QueryDb<Login> | gRun.
 /**
  * The calls an import makes ({@link importCallsOf} for the uploader's programs): write a batch's
  * rows, given the batch's packages they are of, naming the packages the write founded; read which
- * of some texts the database stores, by their digests' hex; and read another package's item
- * traits. The one seam every published write is driven through: a caller whose write unions the
- * batch's Qti rows with rows of its own level (Timeback's `load*Published`) builds them from the
- * packages it is handed, its own documents `P`, a split half handed only its own; and a test of the
- * batch's split drives it with calls of its own. The write names the packages it founded, which the
- * import keys by their names' hex ({@link nameHexOf}) itself.
+ * of some texts the database stores, by their digests' hex; read which of some packages' names it
+ * stores, and for which digests; and read another package's item traits. The one seam every
+ * published write is driven through: a caller whose write unions the batch's Qti rows with rows of
+ * its own level (Timeback's `load*Published`) builds them from the packages it is handed, its own
+ * documents `P`, a split half handed only its own; and a test of the batch's split drives it with
+ * calls of its own. The write names the packages it founded, which the import keys by their names'
+ * hex ({@link nameHexOf}) itself.
  */
 export interface ImportCalls<P, Rq> {
   readonly itemTraits: (
@@ -190,6 +253,9 @@ export interface ImportCalls<P, Rq> {
   readonly storedContent: (
     digests: readonly g.Sha256[],
   ) => Effect.Effect<ReadonlySet<string>, gRun.ReadError, Rq>;
+  readonly storedPackages: (
+    names: readonly g.Sha256[],
+  ) => Effect.Effect<StoredPackageRows, gRun.ReadError, Rq>;
   readonly write: (
     insert: Insert,
     packages: Arr.NonEmptyReadonlyArray<P>,
@@ -253,8 +319,9 @@ const writeRowsOf = <
 /**
  * The import's calls through the uploader's programs, each run as `who`: each write by the
  * narrowest write program that names every relation the batch fills ({@link writeRowsOf}),
- * `storedContentOf` and `itemTraitsOf`. They write the rows alone and read nothing of the
- * documents they are handed, so they serve any caller's documents `P`, `bulkLoad`'s among them.
+ * `storedContentOf`, `storedPackagesOf` and `itemTraitsOf`. They write the rows alone and read
+ * nothing of the documents they are handed, so they serve any caller's documents `P`, `bulkLoad`'s
+ * among them.
  *
  * @param programs - The uploader's programs, as its generated module exports them.
  * @param who - The uploader principal every call runs as, on its login.
@@ -283,6 +350,12 @@ export const importCallsOf = <
     Effect.map(
       gRun.read(programs.storedContentOf, { digests: digests.map((digest) => ({ digest })) }, who),
       (rows) => new Set(rows.map(({ digest }) => digest.toHex())),
+    ),
+  storedPackages: (names) =>
+    gRun.read(
+      programs.storedPackagesOf,
+      { packages: names.map((name) => ({ package: name })) },
+      who,
     ),
   write: (insert) => writeRowsOf(programs, who, insert),
 });
@@ -622,17 +695,23 @@ const orderedOf = <P>(
  * uploader's programs' ({@link importCallsOf}) or a caller's own. A package imported alone is a
  * batch of one.
  *
- * Builds every package's rows, reads the traits of each item of a package outside the batch that an
- * item ref names, all of them in one read across the batch (`itemTraitsOf`), states the traits of
- * the batch's own items for the batch's tests (`batchTraitsOf`), reads once which of its texts the
- * database stores, then writes the batch in one call ({@link writeSplit}), every package before a
- * test that names it and then by name. Each package is named by its content ({@link
- * packageNameOf}) and judged by the same laws as alone: a package no stored package has the content
- * of is `accepted`; the same content again is the same name, `unchanged`, and inserts nothing; a
- * batch holding one content twice writes it once and reports it twice. The call
- * is one transaction, so a refusal refuses it whole, `PackagesRefused` naming the package where the
- * database names it, unless grizzle refused it as past its share and it was written in halves,
- * each its own transaction ({@link writeSplit}).
+ * Builds every package's rows, reads which of the batch's names the database stores and for which
+ * digests (`storedPackagesOf`, {@link unchangedNamesOf}), reads the traits of each item of a package
+ * outside the batch that an item ref of a package to write names, all of them in one read across
+ * the batch (`itemTraitsOf`), states the traits of the batch's own items for the batch's tests
+ * (`batchTraitsOf`), reads once which of its texts the database stores, then writes the packages
+ * the database does not hold in one call ({@link writeSplit}), every package before a test that
+ * names it and then by name. Each package is named by its content ({@link packageNameOf}) and
+ * judged by the same laws as alone: a package no stored package has the content of is `accepted`;
+ * the same content again is the same name, stored for the same digest, `unchanged`, and reaches no
+ * write, so an import run again, or run after a commit no one answered, writes nothing it stored; a
+ * batch holding one content twice writes it once and reports it twice; a name the store or the
+ * batch holds for other content refuses the batch before any write. The call is one transaction, so
+ * a refusal refuses it whole, `PackagesRefused` naming the package where the database names it,
+ * unless grizzle refused it as past its share and it was written in halves, each its own
+ * transaction ({@link writeSplit}). A database refusal is never read as success: a package stored
+ * by a concurrent import between the read and the write is refused, and imported again is
+ * `unchanged`.
  *
  * A bulk load's contract, for its callers: a load runs in phases, stimuli and items before tests,
  * each phase committed whole by every writer before the next starts, and each phase ends by
@@ -641,8 +720,9 @@ const orderedOf = <P>(
  * @param calls - The import's calls, the uploader's programs' ({@link importCallsOf}).
  * @param packages - The packages, at least one.
  * @returns What the import did with each package, in the batch's order. Fails with
- *   `PackagesRefused` naming the package and the rules the database refused it under; and with
- *   grizzle's own error otherwise.
+ *   `PackagesRefused` naming the package and the rules the database refused it under, or the names
+ *   the batch states for other content ({@link PackageNameHeld}); and with grizzle's own error
+ *   otherwise.
  */
 export const importPackagesThrough = <P extends QtiPackage, R>(
   calls: ImportCalls<P, R>,
@@ -684,6 +764,67 @@ export interface Admitted<P> {
 }
 
 /**
+ * The names of a batch no write takes, decided before any write against what the store holds:
+ * each name the store holds for the digest the batch states, its package `unchanged` as it stands.
+ * A name the store holds for another digest, or one the batch states for two digests, refuses the
+ * batch, naming each such package; every other name is written, and the database judges it. A
+ * package's name keys every row it is stored as (`Package`), so a name is given to one content
+ * only, and a stored package written again would be refused by its founding, never answered as a
+ * no-op.
+ *
+ * @param claims - Every `Package` row the batch states, in its order: each name with the digest of
+ *   the stored entries it names.
+ * @param stored - The rows `storedPackagesOf` read for the batch's names.
+ * @returns The names no write takes, as hex. Fails with `PackagesRefused` naming every package
+ *   whose name the store or the batch holds for other content, in the batch's order
+ *   ({@link PackageNameHeld}).
+ */
+export const unchangedNamesOf = (
+  claims: ReadonlyArray<{ readonly digest: g.Sha256; readonly package: g.Sha256 }>,
+  stored: StoredPackageRows,
+): Result.Result<ReadonlySet<string>, PackagesRefused> => {
+  const held = new Map(
+    stored.map(({ digest, package: name }) => [nameHexOf(name), digest.toHex()] as const),
+  );
+  const stated = new Map<string, string>();
+  const clashes = new Map<string, typeof NameClash.Type>();
+  const unchanged = new Set<string>();
+  for (const { digest, package: name } of claims) {
+    const hex = nameHexOf(name);
+    const offered = digest.toHex();
+    const inStore = held.get(hex);
+    const inBatch = stated.get(hex) ?? offered;
+    stated.set(hex, inBatch);
+    const clash: typeof NameClash.Type | undefined =
+      inStore !== undefined && inStore !== offered
+        ? { by: "store", held: inStore, offered, package: hex }
+        : inBatch !== offered
+          ? { by: "batch", held: inBatch, offered, package: hex }
+          : undefined;
+    if (clash !== undefined) {
+      clashes.set(`${clash.by}\u0000${hex}\u0000${offered}`, clash);
+    } else if (inStore !== undefined) {
+      unchanged.add(hex);
+    }
+  }
+  const [first, ...rest] = clashes.values();
+
+  return first === undefined
+    ? Result.succeed(unchanged)
+    : Result.fail(
+        new PackagesRefused({
+          packages: [
+            first.package,
+            ...Arr.dedupe(rest.map(({ package: name }) => name)).filter(
+              (name) => name !== first.package,
+            ),
+          ],
+          refusal: new PackageNameHeld({ clashes: [first, ...rest] }),
+        }),
+      );
+};
+
+/**
  * Write a batch of admitted packages through a write's calls: {@link importPackagesThrough} past
  * admission, for a caller that built the programs itself, as `bulkLoad`'s admission workers do.
  *
@@ -691,7 +832,8 @@ export interface Admitted<P> {
  * @param admitted - The batch's programs, each with the caller's document. Two of one name are one
  *   package, written once.
  * @returns What the import did with each package, in the batch's order. Fails with
- *   `PackagesRefused` where the write's refusal names the packages it refused.
+ *   `PackagesRefused` where the write's refusal names the packages it refused, or where the batch
+ *   states a name for other content than holds it ({@link unchangedNamesOf}).
  */
 export const importAdmittedThrough = <P, R>(
   calls: ImportCalls<P, R>,
@@ -714,10 +856,20 @@ export const importAdmittedThrough = <P, R>(
     }
     const once: Arr.NonEmptyReadonlyArray<typeof oneName> = [oneName, ...moreNames];
     const programs = Arr.map(once, ({ program }) => program);
+    const names = Arr.map(programs, ({ package: name }) => nameHexOf(name));
+    const storedPackages = yield* calls
+      .storedPackages(Arr.map(programs, ({ package: name }) => name))
+      .pipe(Effect.catch(refusedAs(names)));
+    const unchanged = yield* Effect.fromResult(
+      unchangedNamesOf(
+        admitted.flatMap(({ program }) => program.insert.Package),
+        storedPackages,
+      ),
+    );
     const writtenAll = once.flatMap(({ program, sources }): Written<P>[] => {
       const [first, ...rest] = sources;
 
-      return first === undefined
+      return first === undefined || unchanged.has(nameHexOf(program.package))
         ? []
         : [
             {
@@ -730,20 +882,53 @@ export const importAdmittedThrough = <P, R>(
           ];
     });
     const [oneWritten, ...moreWritten] = writtenAll;
-    if (oneWritten === undefined) {
-      return yield* Effect.die(new Error("a batch of at least one package wrote none"));
-    }
-    const written: Arr.NonEmptyReadonlyArray<Written<P>> = [oneWritten, ...moreWritten];
+    const outcome =
+      oneWritten === undefined
+        ? { founded: new Set<string>() }
+        : yield* writeFresh(calls, programs, [oneWritten, ...moreWritten]);
+
+    yield* Effect.annotateCurrentSpan({
+      founded: outcome.founded.size,
+      media: programs.reduce((sum, program) => sum + program.media.length, 0),
+      packages: admitted.length,
+      unchanged: programs.length - writtenAll.length,
+    });
+
+    return Arr.map(admitted, ({ program }): Imported => ({
+      outcome: outcome.founded.has(nameHexOf(program.package)) ? "accepted" : "unchanged",
+      package: program.package,
+    }));
+  });
+
+/**
+ * Write the packages of a batch the store does not hold unchanged ({@link unchangedNamesOf}): the
+ * traits of each item of a package outside the batch that one of their item refs names, read in one
+ * call; the traits of the batch's own items, every program of the batch stating its own; which of
+ * their texts the database stores; then the packages, in halves where grizzle refuses the call as
+ * past its share ({@link writeSplit}).
+ *
+ * @param calls - The import's calls.
+ * @param programs - Every program of the batch, each name once, whose items' traits the batch's
+ *   tests may name.
+ * @param written - The programs to write, each name once.
+ * @returns The packages the writes founded.
+ */
+const writeFresh = <P, R>(
+  calls: ImportCalls<P, R>,
+  programs: Arr.NonEmptyReadonlyArray<PackageProgram>,
+  written: Arr.NonEmptyReadonlyArray<Written<P>>,
+) =>
+  Effect.gen(function* writeFreshPackages() {
     const batched = batchTraitsOf(programs);
     const outside = Map.groupBy(
-      programs.flatMap((program) =>
+      written.flatMap((program) =>
         program.foreign
           .filter(({ itemPackage }) => !batched.has(nameHexOf(itemPackage)))
           .map(({ itemPackage }) => ({ itemPackage, referrer: nameHexOf(program.package) })),
       ),
       ({ itemPackage }) => nameHexOf(itemPackage),
     );
-    const names = Arr.map(programs, ({ package: name }) => nameHexOf(name));
+    const names = Arr.map(written, ({ package: name }) => nameHexOf(name));
     const outsideNames = [...outside.values()].flatMap(([first]) =>
       first === undefined ? [] : [first.itemPackage],
     );
@@ -785,21 +970,13 @@ export const importAdmittedThrough = <P, R>(
       Effect.timed,
     );
 
-    yield* Effect.annotateCurrentSpan({
-      applyMillis: Duration.toMillis(elapsed),
-      founded: outcome.founded.size,
-      media: programs.reduce((sum, program) => sum + program.media.length, 0),
-      packages: admitted.length,
-    });
+    yield* Effect.annotateCurrentSpan({ applyMillis: Duration.toMillis(elapsed) });
     yield* Effect.logDebug("import applied", {
       applyMillis: Duration.toMillis(elapsed),
       founded: [...outcome.founded],
     });
 
-    return Arr.map(admitted, ({ program }): Imported => ({
-      outcome: outcome.founded.has(nameHexOf(program.package)) ? "accepted" : "unchanged",
-      package: program.package,
-    }));
+    return outcome;
   });
 
 /**

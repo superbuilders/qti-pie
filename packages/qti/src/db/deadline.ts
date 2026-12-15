@@ -56,5 +56,6 @@ export const boundImportCalls = <P, Rq>(
 ): ImportCalls<P, Exclude<Rq, gRun.Deadline>> => ({
   itemTraits: (itemPackages) => bound(calls.itemTraits(itemPackages)),
   storedContent: (digests) => bound(calls.storedContent(digests)),
+  storedPackages: (names) => bound(calls.storedPackages(names)),
   write: (insert, packages) => bound(calls.write(insert, packages)),
 });

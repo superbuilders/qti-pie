@@ -51,6 +51,7 @@ const callsOf = (events: string[], labels: Map<string, string>): ImportCalls<Loa
   return {
     itemTraits: () => Effect.succeed([]),
     storedContent: () => Effect.succeed(new Set()),
+    storedPackages: () => Effect.succeed([]),
     write: (insert, packages) =>
       Effect.sync(() => {
         events.push(
@@ -290,6 +291,7 @@ describe("import/bulk.ts", () => {
         const calls: ImportCalls<Loaded, never> = {
           itemTraits: () => Effect.succeed([]),
           storedContent: () => Effect.succeed(new Set()),
+          storedPackages: () => Effect.succeed([]),
           write: (insert, batch) =>
             Effect.gen(function* write() {
               const names = batch.map(({ label }): string => label);

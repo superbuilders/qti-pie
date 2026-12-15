@@ -73,9 +73,9 @@ const importOnce = Effect.fn("admission.importOnce")(function* importOnce<Rq>(
       PackagesRefused: ({ refusal }) =>
         Effect.succeed<typeof AdmissionVerdict.Type>({
           _tag: "Refused",
-          detail: refusal.detail,
+          detail: refusal._tag === "ImportRefused" ? refusal.detail : refusal.message,
           name,
-          rules: refusal.rules,
+          rules: refusal._tag === "ImportRefused" ? refusal.rules : [],
         }),
     }),
     Effect.catch((error) =>
