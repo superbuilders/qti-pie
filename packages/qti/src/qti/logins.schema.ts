@@ -23,7 +23,7 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema"
+import * as g from "@bjornpagen/grizzle/schema";
 import type { Level } from "#qti/level.schema.ts";
 import { EntryPath, PackageName } from "#qti/qti/limits.schema.ts";
 import {
@@ -164,8 +164,8 @@ export const publishPoliciesOf = (q: QtiRelations): readonly g.Policy[] =>
  * every fact, and the laws hold them. It reads back `founded`, the packages whose `Package` row the
  * call added, so a caller tells each package of a batch accepted from unchanged.
  *
- * Each insert reads its relation's own parameter of `g.tuplesOfEach(relations)` (`u.insertEach`), so no
- * parameter is read by a name the generic `Rs` defers.
+ * Each insert reads its relation's own parameter of `g.tuplesOfEach(relations)` (`u.insertEach`),
+ * so no parameter is read by a name the generic `Rs` defers.
  *
  * @param level - `Qti`, or a level above it.
  * @param relations - The relations it inserts.

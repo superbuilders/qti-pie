@@ -8,38 +8,7 @@
  * @module
  */
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-import { packageLawsByName } from "#qti/qti/package.schema.ts"
+import { packageLawsByName } from "#qti/qti/package.schema.ts";
 /**
  * Every law of this module, in one list.
  */

@@ -20,7 +20,11 @@ import { scannedRows } from "#ledger/test/scanned-rows.ts";
  * @param children - Its children.
  * @returns The node.
  */
-const executed = (nodeType: string, rows: number, children: readonly gRun.PlanNode[]): gRun.PlanNode => ({
+const executed = (
+  nodeType: string,
+  rows: number,
+  children: readonly gRun.PlanNode[],
+): gRun.PlanNode => ({
   children,
   loops: 1,
   nodeType,

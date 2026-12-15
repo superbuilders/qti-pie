@@ -1,10 +1,10 @@
 /**
- * The reads an item is opened from, `@qti-pie/ledger/served-reads.schema.ts`: an item document of the
- * database with what opening it reads ({@link itemRowsOf}), a test document with what opening its
- * rubric reads ({@link testRowsOf}), the files a document names that the application serves, a
+ * The reads an item is opened from, `@qti-pie/ledger/served-reads.schema.ts`: an item document of
+ * the database with what opening it reads ({@link itemRowsOf}), a test document with what opening
+ * its rubric reads ({@link testRowsOf}), the files a document names that the application serves, a
  * read-aloud recording among them, and the stimuli an item's refs name, each with its own. Each is
- * a nested relation's rules over pantry's relations, so every application's own reads nest the
- * same builders, whatever level of its own it reads over, and the rows they deliver are
+ * a nested relation's rules over pantry's relations, so every application's own reads nest the same
+ * builders, whatever level of its own it reads over, and the rows they deliver are
  * `#ledger/served-item.ts`'s `ItemRows` and `DocumentRead` as they are. A document is its stored
  * canonical text (pantry's `documentTextOf`), and every file a read delivers is a digest: the
  * application turns each into its address in memory, so nothing is looked up when a file is
@@ -12,7 +12,7 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema"
+import * as g from "@bjornpagen/grizzle/schema";
 import { documentTextOf } from "@qti-pie/qti/export/text.schema.ts";
 import type { EntryPath, PackageName } from "@qti-pie/qti/qti/limits.schema.ts";
 import { Document, Media, MediaReference } from "@qti-pie/qti/qti/package.schema.ts";

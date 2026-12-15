@@ -5,7 +5,7 @@
  * @module
  */
 
-import * as g from "@bjornpagen/grizzle/schema"
+import * as g from "@bjornpagen/grizzle/schema";
 import { Document, Package } from "@qti-pie/qti/qti/package.schema.ts";
 import { DocumentReference } from "@qti-pie/qti/qti/references.schema.ts";
 import { DocumentRoot, RefKindRoot, ScopeKind } from "@qti-pie/qti/qti/rosters.schema.ts";

@@ -22,7 +22,7 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema"
+import * as g from "@bjornpagen/grizzle/schema";
 import { declaring } from "#ledger/declaring.schema.ts";
 import { asMicros, Instant, Micros, PartEndBy, PartEndedBy } from "#ledger/sittings.schema.ts";
 import { TestPartTitle } from "@qti-pie/qti/qti/tests.schema.ts";
@@ -40,15 +40,23 @@ export const PartTitleKind = g.unorderedEnumeration("PartTitleKind", ["untitled"
  * `untitled` where it states none (the attribute is optional, Table 7.19.1), typed as pantry's
  * `TestPartTitle` holds it.
  */
-export const PartTitle = g.sum("PartTitle", PartTitleKind, {
-  titled: { title: TestPartTitle.heading.title },
-  untitled: {},
-}, { titled: g.noCheck, untitled: g.noCheck });
+export const PartTitle = g.sum(
+  "PartTitle",
+  PartTitleKind,
+  {
+    titled: { title: TestPartTitle.heading.title },
+    untitled: {},
+  },
+  { titled: g.noCheck, untitled: g.noCheck },
+);
 
 /**
  * The arms of {@link PartQuestions}.
  */
-export const PartQuestionsKind = g.unorderedEnumeration("PartQuestionsKind", ["memberless", "placed"]);
+export const PartQuestionsKind = g.unorderedEnumeration("PartQuestionsKind", [
+  "memberless",
+  "placed",
+]);
 
 /**
  * Where a part's members stand in the sitting's order (`PartRange`): `placed`, the first and last
@@ -56,10 +64,15 @@ export const PartQuestionsKind = g.unorderedEnumeration("PartQuestionsKind", ["m
  * so nothing is cast where a read makes it, or `memberless`, a part with no item ref, which takes
  * no place.
  */
-export const PartQuestions = g.sum("PartQuestions", PartQuestionsKind, {
-  memberless: {},
-  placed: { first: g.integral, last: g.natural },
-}, { memberless: g.noCheck, placed: g.noCheck });
+export const PartQuestions = g.sum(
+  "PartQuestions",
+  PartQuestionsKind,
+  {
+    memberless: {},
+    placed: { first: g.integral, last: g.natural },
+  },
+  { memberless: g.noCheck, placed: g.noCheck },
+);
 
 /**
  * The arms of {@link PartLimit}.
@@ -78,12 +91,17 @@ export const PartLimitKind = g.unorderedEnumeration("PartLimitKind", [
  * out; `ranOut`, that limit and the instant its time ran out (`PartRunOut`), in microseconds on
  * the database's clock. "One budget a part" keeps the four apart.
  */
-export const PartLimit = g.sum("PartLimit", PartLimitKind, {
-  budgeted: { micros: Micros },
-  ranOut: { at: g.numeric, micros: Micros },
-  unlimited: {},
-  untimed: {},
-}, { budgeted: g.noCheck, ranOut: g.noCheck, unlimited: g.noCheck, untimed: g.noCheck });
+export const PartLimit = g.sum(
+  "PartLimit",
+  PartLimitKind,
+  {
+    budgeted: { micros: Micros },
+    ranOut: { at: g.numeric, micros: Micros },
+    unlimited: {},
+    untimed: {},
+  },
+  { budgeted: g.noCheck, ranOut: g.noCheck, unlimited: g.noCheck, untimed: g.noCheck },
+);
 
 /**
  * The arms of {@link PartFloor}.
@@ -94,10 +112,15 @@ export const PartFloorKind = g.unorderedEnumeration("PartFloorKind", ["unfloored
  * A part's minimum time (`PartMinimum`, its `min-time`, Table 7.40.1): `floored` with its
  * microseconds, or `unfloored`, a part with no `min-time`, whether or not it is on screen yet.
  */
-export const PartFloor = g.sum("PartFloor", PartFloorKind, {
-  floored: { micros: g.numeric },
-  unfloored: {},
-}, { floored: g.noCheck, unfloored: g.noCheck });
+export const PartFloor = g.sum(
+  "PartFloor",
+  PartFloorKind,
+  {
+    floored: { micros: g.numeric },
+    unfloored: {},
+  },
+  { floored: g.noCheck, unfloored: g.noCheck },
+);
 
 /**
  * The arms of {@link PartStanding}.
@@ -133,14 +156,26 @@ export const PartStandingKind = g.enumeration("PartStandingKind", [
  * - `ended`, once it ended (`PartEnd`): `at`, its end's instant, and `by` ({@link PartEndedBy}),
  *   `time` where its time ran out by its end, else who ended it (`PartEnd.by`).
  */
-export const PartStanding = g.sum("PartStanding", PartStandingKind, {
-  ended: { at: Instant, by: PartEndedBy.one },
-  entry: {},
-  open: {},
-  openFloored: { unlockAt: g.numeric },
-  openTimed: { endsAt: g.numeric },
-  openTimedFloored: { endsAt: g.numeric, unlockAt: g.numeric },
-}, { ended: g.noCheck, entry: g.noCheck, open: g.noCheck, openFloored: g.noCheck, openTimed: g.noCheck, openTimedFloored: g.noCheck });
+export const PartStanding = g.sum(
+  "PartStanding",
+  PartStandingKind,
+  {
+    ended: { at: Instant, by: PartEndedBy.one },
+    entry: {},
+    open: {},
+    openFloored: { unlockAt: g.numeric },
+    openTimed: { endsAt: g.numeric },
+    openTimedFloored: { endsAt: g.numeric, unlockAt: g.numeric },
+  },
+  {
+    ended: g.noCheck,
+    entry: g.noCheck,
+    open: g.noCheck,
+    openFloored: g.noCheck,
+    openTimed: g.noCheck,
+    openTimedFloored: g.noCheck,
+  },
+);
 
 /**
  * The read a nested relation starts from, as a parent query's `.nest` hands it to each child with
@@ -153,9 +188,10 @@ type ChildRead<N extends string> = Parameters<
 
 /**
  * The parts of a sitting with their clocks, the read an application attaches under its own read of
- * a sitting, by the sitting's key its row carries (`#ledger/saved-rows.schema.ts` SittingTerms): one row a
- * part of the sitting's test, in its test's order, ordered by `part`, its element's place. Every
- * field is total, each a fact or a variant whose arms name what the part is, never a maybe:
+ * a sitting, by the sitting's key its row carries (`#ledger/saved-rows.schema.ts` SittingTerms):
+ * one row a part of the sitting's test, in its test's order, ordered by `part`, its element's
+ * place. Every field is total, each a fact or a variant whose arms name what the part is, never a
+ * maybe:
  *
  * - `identifier`, its `qti-test-part` identifier; `navigation` and `submission`, its modes.
  * - `standing` ({@link PartStanding}): `entry`, an `open` arm by what its clock projects, or `ended`
@@ -175,10 +211,12 @@ type ChildRead<N extends string> = Parameters<
  *
  * @param delivery The delivery level.
  * @returns The read of a sitting's parts, a nested relation of the parent's read of a sitting
- *   (`.nest({ parts: (child, sitting) => partsOf(child, sitting) }, g.many)`), by the sitting's key.
- *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
+ *   (`.nest({ parts: (child, sitting) => partsOf(child, sitting) }, g.many)`), by the sitting's
+ *   key. It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-export const partClockOf = <const Root extends string, const Learner extends AnyLearnerBinding>(delivery: DeliveryLevel<Root, Learner>) => {
+export const partClockOf = <const Root extends string, const Learner extends AnyLearnerBinding>(
+  delivery: DeliveryLevel<Root, Learner>,
+) => {
   const {
     PartBudget,
     PartClock,
@@ -192,7 +230,8 @@ export const partClockOf = <const Root extends string, const Learner extends Any
     TestPart,
     TestPartTitle: PartTitleRows,
     TestSession,
-    TestVisit,} = delivery.relations;
+    TestVisit,
+  } = delivery.relations;
 
   /**
    * Each part of each sitting's test, with the sitting and its test: what each read restricts to
@@ -200,7 +239,12 @@ export const partClockOf = <const Root extends string, const Learner extends Any
    */
   const sittingParts = g.query("sittingParts", delivery.layer).rule((r) => {
     const { child, stage, package: pkg, path } = r.vars({ clockTest: TestSession }).clockTest;
-    const { start: part, part: identifier, navigation, submission } = r.vars({ clockPart: TestPart }).clockPart;
+    const {
+      start: part,
+      part: identifier,
+      navigation,
+      submission,
+    } = r.vars({ clockPart: TestPart }).clockPart;
 
     return r
       .atom(TestSession, { child, package: pkg, path, stage })
@@ -223,7 +267,13 @@ export const partClockOf = <const Root extends string, const Learner extends Any
     .query("enteredParts", delivery.layer)
     .rule((r) => {
       const parts = sittingParts.bind({});
-      const { child, stage, package: pkg, path, part } = r.vars({ enteredFirst: parts }).enteredFirst;
+      const {
+        child,
+        stage,
+        package: pkg,
+        path,
+        part,
+      } = r.vars({ enteredFirst: parts }).enteredFirst;
 
       return r
         .atom(parts, { child, package: pkg, part, path, stage })
@@ -233,7 +283,13 @@ export const partClockOf = <const Root extends string, const Learner extends Any
     })
     .rule((r) => {
       const parts = sittingParts.bind({});
-      const { child, stage, package: pkg, path, part } = r.vars({ enteredLater: parts }).enteredLater;
+      const {
+        child,
+        stage,
+        package: pkg,
+        path,
+        part,
+      } = r.vars({ enteredLater: parts }).enteredLater;
       const { prior } = r.vars({ enteredAfter: PriorPart }).enteredAfter;
 
       return r
@@ -311,7 +367,9 @@ export const partClockOf = <const Root extends string, const Learner extends Any
         });
     })
     .rule((r) => {
-      const { child, part, stage } = r.vars({ unclockedOpenPart: sittingParts.bind({}) }).unclockedOpenPart;
+      const { child, part, stage } = r.vars({
+        unclockedOpenPart: sittingParts.bind({}),
+      }).unclockedOpenPart;
       const key = { child, part, stage };
 
       return r
@@ -325,30 +383,34 @@ export const partClockOf = <const Root extends string, const Learner extends Any
         });
     })
     .rule((r) => {
-      const { child, part, stage } = r.vars({ untimedOpenPart: sittingParts.bind({}) }).untimedOpenPart;
+      const { child, part, stage } = r.vars({
+        untimedOpenPart: sittingParts.bind({}),
+      }).untimedOpenPart;
       const key = { child, part, stage };
       const { banked, during } = r.vars({ untimedOpenClock: PartClock }).untimedOpenClock;
 
       return r
         .atom(sittingParts.bind({}), key)
         .atom(PartClock, { ...key, banked, during })
-        .select(g.and(r.antijoin(PartEnd, key), r.antijoin(PartBudget, key), r.antijoin(PartMinimum, key)))
+        .select(
+          g.and(
+            r.antijoin(PartEnd, key),
+            r.antijoin(PartBudget, key),
+            r.antijoin(PartMinimum, key),
+          ),
+        )
         .project({
           ...key,
           counted: asMicros(
-            g.add(
-              banked,
-              g.cast(g.numeric, g.sub(
-                  g.sub(g.upper(during), g.lower(during)),
-                  1n,
-                )),
-            ),
+            g.add(banked, g.cast(g.numeric, g.sub(g.sub(g.upper(during), g.lower(during)), 1n))),
           ),
           standing: PartStanding.make.open({}),
         });
     })
     .rule((r) => {
-      const { child, part, stage } = r.vars({ flooredOpenPart: sittingParts.bind({}) }).flooredOpenPart;
+      const { child, part, stage } = r.vars({
+        flooredOpenPart: sittingParts.bind({}),
+      }).flooredOpenPart;
       const key = { child, part, stage };
       const { banked, during } = r.vars({ flooredOpenClock: PartClock }).flooredOpenClock;
       const { micros: floor } = r.vars({ flooredOpenMinimum: PartMinimum }).flooredOpenMinimum;
@@ -361,19 +423,10 @@ export const partClockOf = <const Root extends string, const Learner extends Any
         .project({
           ...key,
           counted: asMicros(
-            g.add(
-              banked,
-              g.cast(g.numeric, g.sub(
-                  g.sub(g.upper(during), g.lower(during)),
-                  1n,
-                )),
-            ),
+            g.add(banked, g.cast(g.numeric, g.sub(g.sub(g.upper(during), g.lower(during)), 1n))),
           ),
           standing: PartStanding.make.openFloored({
-            unlockAt: g.add(
-              g.cast(g.numeric, g.lower(during)),
-              g.sub(floor, banked),
-            ),
+            unlockAt: g.add(g.cast(g.numeric, g.lower(during)), g.sub(floor, banked)),
           }),
         });
     })
@@ -392,33 +445,25 @@ export const partClockOf = <const Root extends string, const Learner extends Any
           ...key,
           counted: asMicros(
             g.least(
-              g.add(
-                banked,
-                g.cast(g.numeric, g.sub(
-                    g.sub(
-                      g.upper(during),
-                      g.lower(during),
-                    ),
-                    1n,
-                  )),
-              ),
+              g.add(banked, g.cast(g.numeric, g.sub(g.sub(g.upper(during), g.lower(during)), 1n))),
               g.cast(g.numeric, micros),
             ),
           ),
           standing: PartStanding.make.openTimed({
-            endsAt: g.add(
-              g.cast(g.numeric, g.lower(during)),
-              g.sub(micros, banked),
-            ),
+            endsAt: g.add(g.cast(g.numeric, g.lower(during)), g.sub(micros, banked)),
           }),
         });
     })
     .rule((r) => {
-      const { child, part, stage } = r.vars({ timedFlooredOpenPart: sittingParts.bind({}) }).timedFlooredOpenPart;
+      const { child, part, stage } = r.vars({
+        timedFlooredOpenPart: sittingParts.bind({}),
+      }).timedFlooredOpenPart;
       const key = { child, part, stage };
       const { banked, during } = r.vars({ timedFlooredOpenClock: PartClock }).timedFlooredOpenClock;
       const { micros } = r.vars({ timedFlooredOpenBudget: PartBudget }).timedFlooredOpenBudget;
-      const { micros: floor } = r.vars({ timedFlooredOpenMinimum: PartMinimum }).timedFlooredOpenMinimum;
+      const { micros: floor } = r.vars({
+        timedFlooredOpenMinimum: PartMinimum,
+      }).timedFlooredOpenMinimum;
 
       return r
         .atom(sittingParts.bind({}), key)
@@ -430,33 +475,20 @@ export const partClockOf = <const Root extends string, const Learner extends Any
           ...key,
           counted: asMicros(
             g.least(
-              g.add(
-                banked,
-                g.cast(g.numeric, g.sub(
-                    g.sub(
-                      g.upper(during),
-                      g.lower(during),
-                    ),
-                    1n,
-                  )),
-              ),
+              g.add(banked, g.cast(g.numeric, g.sub(g.sub(g.upper(during), g.lower(during)), 1n))),
               g.cast(g.numeric, micros),
             ),
           ),
           standing: PartStanding.make.openTimedFloored({
-            endsAt: g.add(
-              g.cast(g.numeric, g.lower(during)),
-              g.sub(micros, banked),
-            ),
-            unlockAt: g.add(
-              g.cast(g.numeric, g.lower(during)),
-              g.sub(floor, banked),
-            ),
+            endsAt: g.add(g.cast(g.numeric, g.lower(during)), g.sub(micros, banked)),
+            unlockAt: g.add(g.cast(g.numeric, g.lower(during)), g.sub(floor, banked)),
           }),
         });
     })
     .rule((r) => {
-      const { child, part, stage } = r.vars({ unclockedEndedPart: sittingParts.bind({}) }).unclockedEndedPart;
+      const { child, part, stage } = r.vars({
+        unclockedEndedPart: sittingParts.bind({}),
+      }).unclockedEndedPart;
       const key = { child, part, stage };
       const { at, by } = r.vars({ unclockedEnd: partEnds.bind({}) }).unclockedEnd;
 
@@ -471,7 +503,9 @@ export const partClockOf = <const Root extends string, const Learner extends Any
         });
     })
     .rule((r) => {
-      const { child, part, stage } = r.vars({ untimedEndedPart: sittingParts.bind({}) }).untimedEndedPart;
+      const { child, part, stage } = r.vars({
+        untimedEndedPart: sittingParts.bind({}),
+      }).untimedEndedPart;
       const key = { child, part, stage };
       const { at, by } = r.vars({ untimedEnd: partEnds.bind({}) }).untimedEnd;
       const { banked, during } = r.vars({ untimedEndedClock: PartClock }).untimedEndedClock;
@@ -484,19 +518,15 @@ export const partClockOf = <const Root extends string, const Learner extends Any
         .project({
           ...key,
           counted: asMicros(
-            g.add(
-              banked,
-              g.cast(g.numeric, g.sub(
-                  g.sub(g.upper(during), g.lower(during)),
-                  1n,
-                )),
-            ),
+            g.add(banked, g.cast(g.numeric, g.sub(g.sub(g.upper(during), g.lower(during)), 1n))),
           ),
           standing: PartStanding.make.ended({ at, by }),
         });
     })
     .rule((r) => {
-      const { child, part, stage } = r.vars({ timedEndedPart: sittingParts.bind({}) }).timedEndedPart;
+      const { child, part, stage } = r.vars({
+        timedEndedPart: sittingParts.bind({}),
+      }).timedEndedPart;
       const key = { child, part, stage };
       const { at, by } = r.vars({ timedEnd: partEnds.bind({}) }).timedEnd;
       const { banked, during } = r.vars({ timedEndedClock: PartClock }).timedEndedClock;
@@ -511,16 +541,7 @@ export const partClockOf = <const Root extends string, const Learner extends Any
           ...key,
           counted: asMicros(
             g.least(
-              g.add(
-                banked,
-                g.cast(g.numeric, g.sub(
-                    g.sub(
-                      g.upper(during),
-                      g.lower(during),
-                    ),
-                    1n,
-                  )),
-              ),
+              g.add(banked, g.cast(g.numeric, g.sub(g.sub(g.upper(during), g.lower(during)), 1n))),
               g.cast(g.numeric, micros),
             ),
           ),
@@ -572,7 +593,11 @@ export const partClockOf = <const Root extends string, const Learner extends Any
         });
     })
     .rule((r) => {
-      const { package: pkg, path, start: part } = r.vars({ memberlessPart: TestPart }).memberlessPart;
+      const {
+        package: pkg,
+        path,
+        start: part,
+      } = r.vars({ memberlessPart: TestPart }).memberlessPart;
 
       return r
         .atom(TestPart, { package: pkg, path, start: part })
@@ -653,7 +678,10 @@ export const partClockOf = <const Root extends string, const Learner extends Any
         .project({ ...key, minimum: PartFloor.make.unfloored({}) });
     });
 
-  const built = (child: ChildRead<DeliveryLevel<Root, Learner>["layer"]["relationNames"][number]>, sitting: SittingTerms) =>
+  const built = (
+    child: ChildRead<DeliveryLevel<Root, Learner>["layer"]["relationNames"][number]>,
+    sitting: SittingTerms,
+  ) =>
     child
       .rule((r) => {
         const row = r.vars({ clockSittingPart: sittingParts.bind({}) }).clockSittingPart;
@@ -669,7 +697,12 @@ export const partClockOf = <const Root extends string, const Learner extends Any
           .select(g.and(g.eq(row.child, sitting.child), g.eq(row.stage, sitting.stage)))
           .atom(standings.bind({}), { ...key, counted, standing })
           .atom(titles.bind({}), { package: row.package, part: row.part, path: row.path, title })
-          .atom(placements.bind({}), { package: row.package, part: row.part, path: row.path, questions })
+          .atom(placements.bind({}), {
+            package: row.package,
+            part: row.part,
+            path: row.path,
+            questions,
+          })
           .atom(limits.bind({}), { ...key, limit })
           .atom(floors.bind({}), { ...key, minimum })
           .project({ ...row, counted, limit, minimum, questions, standing, title });

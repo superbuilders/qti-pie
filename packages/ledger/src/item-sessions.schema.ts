@@ -25,11 +25,11 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema"
-import { catRegistrationViewsOf } from "#ledger/cat/registrations.schema.ts"
-import { named } from "#ledger/laws.schema.ts"
-import { type Declaration, layerName, levelOver } from "@qti-pie/qti/level.schema.ts"
-import type { LedgerLevel, AnyLearnerBinding } from "#ledger/ledger.schema.ts"
+import * as g from "@bjornpagen/grizzle/schema";
+import { catRegistrationViewsOf } from "#ledger/cat/registrations.schema.ts";
+import { named } from "#ledger/laws.schema.ts";
+import { type Declaration, layerName, levelOver } from "@qti-pie/qti/level.schema.ts";
+import type { LedgerLevel, AnyLearnerBinding } from "#ledger/ledger.schema.ts";
 
 /**
  * The Sessions level over the ledger's stored relations.
@@ -37,7 +37,7 @@ import type { LedgerLevel, AnyLearnerBinding } from "#ledger/ledger.schema.ts"
  * @param root - The installation's root, which names its layer (`${root}_sessions`).
  * @param ledger - The Ledger level.
  * @returns The level with ItemSession and the laws that hold each session's facts
- * to it, and `declarations`, every declaration the levels to it build, its own layer among them.
+ *   to it, and `declarations`, every declaration the levels to it build, its own layer among them.
  */
 export const itemSessionsOf = <const Root extends string, const Learner extends AnyLearnerBinding>(
   root: Root,
@@ -102,37 +102,42 @@ export const itemSessionsOf = <const Root extends string, const Learner extends 
         .project({ child, package: pkg, path, seed, stage });
     });
 
-  /** The rules of SittingStage, one per arm of its union. */
-const SittingStageRules = g
-      .query("SittingStageRules", ledger.layer)
-      .rule((r) => {
-        const { child, stage } = r.vars({ testStage: TestSession }).testStage;
+  /**
+   * The rules of SittingStage, one per arm of its union.
+   */
+  const SittingStageRules = g
+    .query("SittingStageRules", ledger.layer)
+    .rule((r) => {
+      const { child, stage } = r.vars({ testStage: TestSession }).testStage;
 
-        return r.atom(TestSession, { child, stage }).project({ child, stage, test: g.bool.of(true) });
-      })
-      .rule((r) => {
-        const { child, stage } = r.vars({ itemStage: ItemStage }).itemStage;
+      return r.atom(TestSession, { child, stage }).project({ child, stage, test: g.bool.of(true) });
+    })
+    .rule((r) => {
+      const { child, stage } = r.vars({ itemStage: ItemStage }).itemStage;
 
-        return r.atom(ItemStage, { child, stage }).project({ child, stage, test: g.bool.of(false) });
-      })
+      return r.atom(ItemStage, { child, stage }).project({ child, stage, test: g.bool.of(false) });
+    });
 
-/**
+  /**
    * Each stage by what it delivers: a test's sitting (`test` true) or an item stage (`test` false).
    * A stage is one of them, never both ("One sitting a stage"), so its item sessions are one
    * sitting's.
    */
-  const SittingStage = g.derivedRelation("SittingStage", (r) => { const source = SittingStageRules.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { child: row.child, stage: row.stage, test: row.test }).project({ child: row.child, stage: row.stage, test: row.test }) });
+  const SittingStage = g.derivedRelation("SittingStage", (r) => {
+    const source = SittingStageRules.bind({});
+    const { row } = r.vars({ row: source });
+    return r
+      .atom(source, { child: row.child, stage: row.stage, test: row.test })
+      .project({ child: row.child, stage: row.stage, test: row.test });
+  });
 
-  const ItemSession = g.derivedRelation(
-    "ItemSession",
-    (r) => {
-      const { child, stage, package: pkg, path } = r.vars({ session: stagedItems.bind({}) }).session;
+  const ItemSession = g.derivedRelation("ItemSession", (r) => {
+    const { child, stage, package: pkg, path } = r.vars({ session: stagedItems.bind({}) }).session;
 
-      return r
-        .atom(stagedItems.bind({}), { child, package: pkg, path, stage })
-        .project({ child, package: pkg, path, stage });
-    },
-  );
+    return r
+      .atom(stagedItems.bind({}), { child, package: pkg, path, stage })
+      .project({ child, package: pkg, path, stage });
+  });
 
   /**
    * CAT 1.0's registrations' derived relations and laws (`#ledger/cat/registrations.ts`).
@@ -140,29 +145,47 @@ const SittingStageRules = g
   const catRegistrations = catRegistrationViewsOf(ledger);
 
   /**
-   * The sessions level's own: its layer over the ledger's, and the record of its relations and its bases'.
+   * The sessions level's own: its layer over the ledger's, and the record of its relations and its
+   * bases'.
    */
-  const level = levelOver(layerName(root, "sessions"), [ledger], [SittingStage, ItemSession, ...catRegistrations.relations], [
-      named("One sitting a stage", g.key("SittingStage_child_stage_key", g.hidden, g.on(SittingStage, (x) => [x.child, x.stage]))),
+  const level = levelOver(
+    layerName(root, "sessions"),
+    [ledger],
+    [SittingStage, ItemSession, ...catRegistrations.relations],
+    [
+      named(
+        "One sitting a stage",
+        g.key(
+          "SittingStage_child_stage_key",
+          g.hidden,
+          g.on(SittingStage, (x) => [x.child, x.stage]),
+        ),
+      ),
       named(
         "Snapshot of its session",
         g.inclusion(
-          "ResponseSnapshot_child_stage_package_path_in_ItemSession", g.hidden, g.on(ResponseSnapshot, (x) => [x.child, x.stage, x.package, x.path]),
+          "ResponseSnapshot_child_stage_package_path_in_ItemSession",
+          g.hidden,
+          g.on(ResponseSnapshot, (x) => [x.child, x.stage, x.package, x.path]),
           g.on(ItemSession, (x) => [x.child, x.stage, x.package, x.path]),
         ),
       ),
       named(
         "Presented item session",
         g.inclusion(
-          "TestPresented_child_stage_package_path_in_ItemSession", g.hidden, g.on(TestPresented, (x) => [x.child, x.stage, x.package, x.path]),
+          "TestPresented_child_stage_package_path_in_ItemSession",
+          g.hidden,
+          g.on(TestPresented, (x) => [x.child, x.stage, x.package, x.path]),
           g.on(ItemSession, (x) => [x.child, x.stage, x.package, x.path]),
         ),
       ),
       ...catRegistrations.laws,
-    ]);
+    ],
+  );
 
   /**
-   * The declarations the level builds, its base's first: its own layer, and every query its relations and laws read.
+   * The declarations the level builds, its base's first: its own layer, and every query its
+   * relations and laws read.
    */
   const declarations: ReadonlyArray<Declaration> = [
     ...ledger.declarations,
@@ -175,9 +198,14 @@ const SittingStageRules = g
   return {
     ...level,
     declarations,
-    /** The registry's roster enumerations, carried up so a level built on this one reads them. */
+    /**
+     * The registry's roster enumerations, carried up so a level built on this one reads them.
+     */
     enumerations: ledger.enumerations,
-    /** The application's type of a learner, carried up so a level built on this one types its learners by it. */
+    /**
+     * The application's type of a learner, carried up so a level built on this one types its
+     * learners by it.
+     */
     learner: ledger.learner,
   };
 };

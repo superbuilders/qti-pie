@@ -14,7 +14,7 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema"
+import * as g from "@bjornpagen/grizzle/schema";
 import {
   readerBoundReads,
   readerReads,

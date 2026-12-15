@@ -20,10 +20,10 @@
  *   of max-attempts is ignored as the number of attempts is limited by the value of the
  *   completion-status built-in outcome variable" (Table 7.19.1).
  */
-import * as g from "@bjornpagen/grizzle/schema"
+import * as g from "@bjornpagen/grizzle/schema";
 import type { SessionsLevel } from "#ledger/item-sessions.schema.ts";
-import { QtiValue } from "#ledger/scalars.schema.ts"
-import type { Declaration } from "@qti-pie/qti/level.schema.ts"
+import { QtiValue } from "#ledger/scalars.schema.ts";
+import type { Declaration } from "@qti-pie/qti/level.schema.ts";
 import type { AnyLearnerBinding } from "#ledger/ledger.schema.ts";
 
 /**
@@ -39,11 +39,19 @@ import type { AnyLearnerBinding } from "#ledger/ledger.schema.ts";
  * @param ledger - The ledger level.
  * @returns The query.
  */
-export const uncountingResponsesOf = (queryName: string, ledger: SessionsLevel<string, AnyLearnerBinding>) => {
+export const uncountingResponsesOf = (
+  queryName: string,
+  ledger: SessionsLevel<string, AnyLearnerBinding>,
+) => {
   const { Interaction, UncountingEndAttempt } = ledger.relations;
 
   return g.query(queryName, ledger.layer).rule((r) => {
-    const { package: pkg, path, start, responseIdentifier } = r.vars({ endAttempt: Interaction }).endAttempt;
+    const {
+      package: pkg,
+      path,
+      start,
+      responseIdentifier,
+    } = r.vars({ endAttempt: Interaction }).endAttempt;
 
     return r
       .atom(UncountingEndAttempt, { package: pkg, path, start })
@@ -61,13 +69,22 @@ export const uncountingResponsesOf = (queryName: string, ledger: SessionsLevel<s
  * @param ledger - The ledger level.
  * @returns The query (`query`), and it with every query it reads (`declarations`).
  */
-export const countedAttemptsOf = (queryName: string, ledger: SessionsLevel<string, AnyLearnerBinding>) => {
+export const countedAttemptsOf = (
+  queryName: string,
+  ledger: SessionsLevel<string, AnyLearnerBinding>,
+) => {
   const { ResponseSnapshot, SnapshotSingle } = ledger.relations;
   const uncountingQuery = uncountingResponsesOf(`${queryName}Uncounting`, ledger);
   const uncountingResponses = uncountingQuery.bind({});
 
   const uncountedAttempts = g.query(`${queryName}Uncounted`, ledger.layer).rule((r) => {
-    const { child, package: pkg, path, stage, at } = r.vars({ uncounted: ResponseSnapshot }).uncounted;
+    const {
+      child,
+      package: pkg,
+      path,
+      stage,
+      at,
+    } = r.vars({ uncounted: ResponseSnapshot }).uncounted;
     const { identifier } = r.vars({ uncounting: uncountingResponses }).uncounting;
 
     return r
@@ -106,11 +123,19 @@ export const countedAttemptsOf = (queryName: string, ledger: SessionsLevel<strin
  * @param ledger - The ledger level.
  * @returns The query.
  */
-export const completedSessionsOf = (queryName: string, ledger: SessionsLevel<string, AnyLearnerBinding>) => {
+export const completedSessionsOf = (
+  queryName: string,
+  ledger: SessionsLevel<string, AnyLearnerBinding>,
+) => {
   const { ItemMode, ProcessedAttempt } = ledger.relations;
 
   return g.query(queryName, ledger.layer).rule((r) => {
-    const { child, package: pkg, path, stage } = r.vars({ completing: ProcessedAttempt }).completing;
+    const {
+      child,
+      package: pkg,
+      path,
+      stage,
+    } = r.vars({ completing: ProcessedAttempt }).completing;
 
     return r
       .atom(ProcessedAttempt, { child, completionStatus: "completed", package: pkg, path, stage })
@@ -137,8 +162,20 @@ export const sessionAttemptsOf = (ledger: SessionsLevel<string, AnyLearnerBindin
     const { row } = r.vars({ row: source });
 
     return r
-      .atom(source, { at: row.at, child: row.child, package: row.package, path: row.path, stage: row.stage })
-      .project({ at: row.at, child: row.child, package: row.package, path: row.path, stage: row.stage });
+      .atom(source, {
+        at: row.at,
+        child: row.child,
+        package: row.package,
+        path: row.path,
+        stage: row.stage,
+      })
+      .project({
+        at: row.at,
+        child: row.child,
+        package: row.package,
+        path: row.path,
+        stage: row.stage,
+      });
   });
 
   /**
@@ -155,8 +192,14 @@ export const sessionAttemptsOf = (ledger: SessionsLevel<string, AnyLearnerBindin
       .project({ child: row.child, package: row.package, path: row.path, stage: row.stage });
   });
 
-  /** Every query built here, for the level to carry up to the module that exports it (descOf reaches none other). */
-  const declarations: ReadonlyArray<Declaration> = [...countedAttempts.declarations, completedSessions];
+  /**
+   * Every query built here, for the level to carry up to the module that exports it (descOf reaches
+   * none other).
+   */
+  const declarations: ReadonlyArray<Declaration> = [
+    ...countedAttempts.declarations,
+    completedSessions,
+  ];
 
   return { declarations, relations: [CountedAttempt, CompletedSession] } as const;
 };

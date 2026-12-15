@@ -55,7 +55,7 @@
  */
 import * as gRun from "@bjornpagen/grizzle/run";
 
-import { rubricMisfit, rubricsOf } from "@qti-pie/processing"
+import { rubricMisfit, rubricsOf } from "@qti-pie/processing";
 import type {
   Cap,
   Combine,
@@ -67,47 +67,10 @@ import type {
 } from "@qti-pie/processing";
 import { Array as Arr, Effect, Schema } from "effect";
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 /**
  * The rubric versions' level, the level the registry is built over.
  */
-import { CombineKind } from "#ledger/rubrics.schema.ts"
+import { CombineKind } from "#ledger/rubrics.schema.ts";
 /**
  * The relations a publication writes of the rubric versions it carries, by name and by the mode a
  * role writes each by, each closed, so the publisher's insert list names them.

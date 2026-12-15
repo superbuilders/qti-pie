@@ -34,11 +34,7 @@ import {
   sessionStatusTerms,
   viewTerms,
 } from "#ledger/cat/seam.ts";
-import {
-  codeMajorTerms,
-  codeMinorTerms,
-  severityTerms,
-} from "#ledger/cat/seam.schema.ts";
+import { codeMajorTerms, codeMinorTerms, severityTerms } from "#ledger/cat/seam.schema.ts";
 import type {
   AssessmentResult,
   CatInvalidRuleTerm,

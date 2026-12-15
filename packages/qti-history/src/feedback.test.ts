@@ -22,7 +22,7 @@ import { dictionary, word } from "@bjornpagen/testing/dictionary";
 import { followed, int, map, option } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, it } from "@effect/vitest";
-import * as g from "@bjornpagen/grizzle/schema"
+import * as g from "@bjornpagen/grizzle/schema";
 import { Duration, Effect, Option } from "effect";
 import type { TimebackFeedbackRow, WithdrawalRead } from "#qti-history/feedback.ts";
 import { feedbackFactsOf, withdrawalOf } from "#qti-history/feedback.ts";

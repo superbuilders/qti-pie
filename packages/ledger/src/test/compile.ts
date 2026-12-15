@@ -1,8 +1,9 @@
 /**
- * Compiles schema values with grizzle's compiler, as `grizzle generate` does, and answers its refusals: descOf over the
- * values, then a fresh `generate` request to the built engine, with no database. The engine is the one built at the
- * grizzle the harness pins (`QTI_PIE_GRIZZLE_ENGINE`, by default grizzle's read-only build at de552d84); its request
- * and answer lines are grizzle-engine's protocol (`requestLine`, `readAnswer`), the ones grizzle's command line
+ * Compiles schema values with grizzle's compiler, as `grizzle generate` does, and answers its
+ * refusals: descOf over the values, then a fresh `generate` request to the built engine, with no
+ * database. The engine is the one built at the grizzle the harness pins (`QTI_PIE_GRIZZLE_ENGINE`,
+ * by default grizzle's read-only build at de552d84); its request and answer lines are
+ * grizzle-engine's protocol (`requestLine`, `readAnswer`), the ones grizzle's command line
  * exchanges with it.
  *
  * @module
@@ -11,15 +12,26 @@ import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { type At, type Installed, readAnswer, requestLine } from "@bjornpagen/grizzle-engine/protocol";
+import {
+  type At,
+  type Installed,
+  readAnswer,
+  requestLine,
+} from "@bjornpagen/grizzle-engine/protocol";
 import { descOf, type ModuleExport } from "@bjornpagen/grizzle-schema/desc-of";
 import { encodeInput } from "@bjornpagen/grizzle-schema/wire";
 
-/** The built grizzle-compile the cases run. */
+/**
+ * The built grizzle-compile the cases run.
+ */
 export const engine: string =
-  process.env["QTI_PIE_GRIZZLE_ENGINE"] ?? join(homedir(), ".cache/grizzle-reset/engines/de552d84/grizzle-compile");
+  process.env["QTI_PIE_GRIZZLE_ENGINE"] ??
+  join(homedir(), ".cache/grizzle-reset/engines/de552d84/grizzle-compile");
 
-/** Where a described node was built: its file (a path from the repository's root), and a 1-based line and column. */
+/**
+ * Where a described node was built: its file (a path from the repository's root), and a 1-based
+ * line and column.
+ */
 export interface Span {
   readonly file: string;
   readonly line: number;
@@ -27,10 +39,11 @@ export interface Span {
 }
 
 /**
- * Where a refusal stands: the described node the engine names, by its preorder index over the described input, with that
- * node itself, the names of the objects enclosing it, outermost first (its relation, query or law, then its
- * attribute), and the span of the nearest spanned node from it up (its own, where descOf spanned it), as the input's
- * span table states it; descOf's own refusal, at the source place descOf answers; or none.
+ * Where a refusal stands: the described node the engine names, by its preorder index over the
+ * described input, with that node itself, the names of the objects enclosing it, outermost first
+ * (its relation, query or law, then its attribute), and the span of the nearest spanned node from
+ * it up (its own, where descOf spanned it), as the input's span table states it; descOf's own
+ * refusal, at the source place descOf answers; or none.
  */
 export type RefusedAt =
   | {
@@ -40,37 +53,56 @@ export type RefusedAt =
       readonly node: unknown;
       readonly span: Span | undefined;
     }
-  | { readonly kind: "described"; readonly file: string; readonly line: number; readonly column: number }
+  | {
+      readonly kind: "described";
+      readonly file: string;
+      readonly line: number;
+      readonly column: number;
+    }
   | { readonly kind: "none" };
 
-/** One refusal the engine or descOf answered: its code, its message and where it stands. */
+/**
+ * One refusal the engine or descOf answered: its code, its message and where it stands.
+ */
 export interface Refused {
   readonly code: string;
   readonly message: string;
   readonly at: RefusedAt;
 }
 
-/** What a compile answered: generated, or its refusals. */
-export type Compiled = { readonly kind: "generated" } | { readonly kind: "refused"; readonly refusals: ReadonlyArray<Refused> };
+/**
+ * What a compile answered: generated, or its refusals.
+ */
+export type Compiled =
+  | { readonly kind: "generated" }
+  | { readonly kind: "refused"; readonly refusals: ReadonlyArray<Refused> };
 
-/** What grizzle's descOf answers for a probe module: the compile inputs of its installations, or its refusals. */
+/**
+ * What grizzle's descOf answers for a probe module: the compile inputs of its installations, or its
+ * refusals.
+ */
 export type Described = ReturnType<typeof descOf>;
 
-/** One update program of a described installation, as descOf describes it. */
+/**
+ * One update program of a described installation, as descOf describes it.
+ */
 export type DescribedProgram = Extract<
   Described,
   { readonly kind: "described" }
 >["inputs"][number]["description"]["schemas"][number]["updatePrograms"][number];
 
 /**
- * Describes every value of `values` (a module's exports, by name) as grizzle's descOf does for `grizzle generate`, from
- * one probe module, with no engine: the compile inputs of the installations they declare, or descOf's refusals.
+ * Describes every value of `values` (a module's exports, by name) as grizzle's descOf does for
+ * `grizzle generate`, from one probe module, with no engine: the compile inputs of the
+ * installations they declare, or descOf's refusals.
  *
  * @param values - The exports.
- * @returns descOf's answer.
+ * @returns DescOf's answer.
  */
 export const describeValues = (values: Readonly<Record<string, unknown>>): Described => {
-  /** The repository's root, which every span's file is a path from. */
+  /**
+   * The repository's root, which every span's file is a path from.
+   */
   const root = resolve(import.meta.dirname, "../../../..");
   const exports: Array<ModuleExport> = Object.entries(values).map(([name, value]) => ({
     export: name,
@@ -86,11 +118,14 @@ export const describeValues = (values: Readonly<Record<string, unknown>>): Descr
  *
  * @param values - The exports.
  * @returns Generated, or the refusals of descOf or of the engine.
- * @throws Error The engine is absent, answered nothing, or answered what is neither generated nor refused.
+ * @throws Error The engine is absent, answered nothing, or answered what is neither generated nor
+ *   refused.
  */
 export const compile = async (values: Readonly<Record<string, unknown>>): Promise<Compiled> => {
   if (!existsSync(engine)) {
-    throw new Error(`No grizzle-compile at ${engine}: build one at the harness's grizzle, or set QTI_PIE_GRIZZLE_ENGINE`);
+    throw new Error(
+      `No grizzle-compile at ${engine}: build one at the harness's grizzle, or set QTI_PIE_GRIZZLE_ENGINE`,
+    );
   }
   const described = describeValues(values);
   if (described.kind === "refused") {
@@ -109,7 +144,12 @@ export const compile = async (values: Readonly<Record<string, unknown>>): Promis
       throw new Error(`the description does not encode: ${JSON.stringify(wire.refusal)}`);
     }
 
-    return { history: { kind: "fresh" }, input: wire.text, installer: "bootstrapSuperuser", planAdvice: "off" };
+    return {
+      history: { kind: "fresh" },
+      input: wire.text,
+      installer: "bootstrapSuperuser",
+      planAdvice: "off",
+    };
   });
   const [first, ...rest] = installations;
   if (first === undefined) {
@@ -119,11 +159,15 @@ export const compile = async (values: Readonly<Record<string, unknown>>): Promis
   const out = spawnSync(engine, [], { env: {}, input: `${line}\n`, maxBuffer: 1 << 30 });
   const text = out.stdout.toString("utf8").trim();
   if (text === "") {
-    throw new Error(`grizzle-compile answered nothing: ${out.stderr.toString("utf8").slice(0, 2000)}`);
+    throw new Error(
+      `grizzle-compile answered nothing: ${out.stderr.toString("utf8").slice(0, 2000)}`,
+    );
   }
   const read = readAnswer(text);
   if (read.kind === "malformed") {
-    throw new Error(`grizzle-compile answered no protocol line (${read.detail}): ${text.slice(0, 2000)}`);
+    throw new Error(
+      `grizzle-compile answered no protocol line (${read.detail}): ${text.slice(0, 2000)}`,
+    );
   }
   const answer = read.value;
   if (answer.kind === "generated") {
@@ -134,13 +178,20 @@ export const compile = async (values: Readonly<Record<string, unknown>>): Promis
 
     return {
       kind: "refused",
-      refusals: answer.refusals.map((r) => ({ at: atOf(inputs, r.at), code: r.code, message: r.message })),
+      refusals: answer.refusals.map((r) => ({
+        at: atOf(inputs, r.at),
+        code: r.code,
+        message: r.message,
+      })),
     };
   }
   throw new Error(`grizzle-compile answered neither generated nor refused: ${text.slice(0, 2000)}`);
 };
 
-/** One spanned node of a described input: its preorder index, its file's index in the span table's files, its place. */
+/**
+ * One spanned node of a described input: its preorder index, its file's index in the span table's
+ * files, its place.
+ */
 interface NodeSpan {
   readonly node: number;
   readonly file: number;
@@ -148,7 +199,10 @@ interface NodeSpan {
   readonly column: number;
 }
 
-/** A compile input's canonical text, parsed, as far as a refusal's place reads it: its description and its span table. */
+/**
+ * A compile input's canonical text, parsed, as far as a refusal's place reads it: its description
+ * and its span table.
+ */
 interface DescribedInput {
   readonly description: unknown;
   readonly files: ReadonlyArray<string>;
@@ -174,17 +228,23 @@ const isNodeSpan = (v: unknown): v is NodeSpan =>
   typeof v.column === "number";
 
 /**
- * The description and span table of a compile input's canonical text, parsed: its members in the canonical (name)
- * order the engine's preorder index counts, and each spanned node's place by its index.
+ * The description and span table of a compile input's canonical text, parsed: its members in the
+ * canonical (name) order the engine's preorder index counts, and each spanned node's place by its
+ * index.
  *
  * @param parsed - The parsed text.
  * @returns Its description (undefined where it holds none) and its spans.
  */
 const describedOf = (parsed: unknown): DescribedInput => {
   const input = parsed !== null && typeof parsed === "object" ? parsed : {};
-  const table = "spans" in input && input.spans !== null && typeof input.spans === "object" ? input.spans : {};
-  const files = "files" in table && Array.isArray(table.files) ? table.files.filter((f) => typeof f === "string") : [];
-  const entries = "spans" in table && Array.isArray(table.spans) ? table.spans.filter(isNodeSpan) : [];
+  const table =
+    "spans" in input && input.spans !== null && typeof input.spans === "object" ? input.spans : {};
+  const files =
+    "files" in table && Array.isArray(table.files)
+      ? table.files.filter((f) => typeof f === "string")
+      : [];
+  const entries =
+    "spans" in table && Array.isArray(table.spans) ? table.spans.filter(isNodeSpan) : [];
 
   return {
     description: "description" in input ? input.description : undefined,
@@ -194,10 +254,11 @@ const describedOf = (parsed: unknown): DescribedInput => {
 };
 
 /**
- * The object at a preorder index of a described input (the index of its `{` among every object's in the description's
- * canonical text, as the engine's `at: {kind: "node", node}` counts it), with the names of the objects enclosing it,
- * itself among them, outermost first: the relation, query or law the node stands in, then its attribute; and the
- * preorder indexes of the objects enclosing it, itself first, outermost last.
+ * The object at a preorder index of a described input (the index of its `{` among every object's in
+ * the description's canonical text, as the engine's `at: {kind: "node", node}` counts it), with the
+ * names of the objects enclosing it, itself among them, outermost first: the relation, query or law
+ * the node stands in, then its attribute; and the preorder indexes of the objects enclosing it,
+ * itself first, outermost last.
  *
  * @param description - The described input's `description`.
  * @param index - The preorder index.
@@ -206,13 +267,25 @@ const describedOf = (parsed: unknown): DescribedInput => {
 const nodeAt = (
   description: unknown,
   index: number,
-): { readonly node: unknown; readonly names: ReadonlyArray<string>; readonly up: ReadonlyArray<number> } | undefined => {
+):
+  | {
+      readonly node: unknown;
+      readonly names: ReadonlyArray<string>;
+      readonly up: ReadonlyArray<number>;
+    }
+  | undefined => {
   let seen = -1;
   const walk = (
     v: unknown,
     enclosing: ReadonlyArray<string>,
     above: ReadonlyArray<number>,
-  ): { readonly node: unknown; readonly names: ReadonlyArray<string>; readonly up: ReadonlyArray<number> } | undefined => {
+  ):
+    | {
+        readonly node: unknown;
+        readonly names: ReadonlyArray<string>;
+        readonly up: ReadonlyArray<number>;
+      }
+    | undefined => {
     if (Array.isArray(v)) {
       for (const x of v) {
         const found = walk(x, enclosing, above);
@@ -243,9 +316,9 @@ const nodeAt = (
 };
 
 /**
- * A refusal's place, resolved over the described input it names (the first, the one installation a probe compiles): the
- * node, the names it stands in, and the span of the nearest spanned node from it up, as grizzle's own refusal locator
- * reads the input's span table.
+ * A refusal's place, resolved over the described input it names (the first, the one installation a
+ * probe compiles): the node, the names it stands in, and the span of the nearest spanned node from
+ * it up, as grizzle's own refusal locator reads the input's span table.
  *
  * @param inputs - Each installation's described input, in request order.
  * @param at - The engine's `at`.
@@ -259,7 +332,10 @@ const atOf = (inputs: ReadonlyArray<DescribedInput>, at: At): RefusedAt => {
   const found = input === undefined ? undefined : nodeAt(input.description, at.node);
   const spanned = (found?.up ?? []).map((i) => input?.spans.get(i)).find((s) => s !== undefined);
   const file = spanned === undefined ? undefined : input?.files[spanned.file];
-  const span = spanned === undefined || file === undefined ? undefined : { column: spanned.column, file, line: spanned.line };
+  const span =
+    spanned === undefined || file === undefined
+      ? undefined
+      : { column: spanned.column, file, line: spanned.line };
 
   return { index: at.node, kind: "node", names: found?.names ?? [], node: found?.node, span };
 };

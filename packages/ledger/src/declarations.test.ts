@@ -1,22 +1,24 @@
 /**
- * Every level factory's `declarations` carry what its record reaches: over the real level chain an application composes
- * (qtiStoredOf → qtiOf → rubricsOf → registryOf → ledgerOf → itemSessionsOf, and deliveryOf over the ledger, with a
- * roster, under a probe root and a probe learner), each factory's returned record is walked at run time, and every
- * grizzle layer and reader (query, program, snapshot, flow) it holds must be in that factory's `declarations`, by
- * identity, its own layer among them. An application exports one array spreading every factory's `declarations` and
- * names no declaration on its own, and grizzle's descOf reaches a declaration only through a module's exports (GZ0105),
- * so a record value missing from the array is one the application's describe refuses. The queries an application reads
- * by name off a record (metis's `timedParts`, the traits' one `itemTraitsOf`, which pantry's uploader, the ledger's
- * publisher and Timeback's loader all read) are checked to be the same
- * object as the array's entry.
+ * Every level factory's `declarations` carry what its record reaches: over the real level chain an
+ * application composes (qtiStoredOf → qtiOf → rubricsOf → registryOf → ledgerOf → itemSessionsOf,
+ * and deliveryOf over the ledger, with a roster, under a probe root and a probe learner), each
+ * factory's returned record is walked at run time, and every grizzle layer and reader (query,
+ * program, snapshot, flow) it holds must be in that factory's `declarations`, by identity, its own
+ * layer among them. An application exports one array spreading every factory's `declarations` and
+ * names no declaration on its own, and grizzle's descOf reaches a declaration only through a
+ * module's exports (GZ0105), so a record value missing from the array is one the application's
+ * describe refuses. The queries an application reads by name off a record (metis's `timedParts`,
+ * the traits' one `itemTraitsOf`, which pantry's uploader, the ledger's publisher and Timeback's
+ * loader all read) are checked to be the same object as the array's entry.
  *
- * The oracle is grizzle's own: a declaration value holds `decl`, whose `locus` is `layer` for a layer and `reads` for
- * every reader (`value.ts`'s `Locus`); relations, enumerations and the other members a layer lists are `member`, and
- * reach through the layer, so they are not required. No database.
+ * The oracle is grizzle's own: a declaration value holds `decl`, whose `locus` is `layer` for a
+ * layer and `reads` for every reader (`value.ts`'s `Locus`); relations, enumerations and the other
+ * members a layer lists are `member`, and reach through the layer, so they are not required. No
+ * database.
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema"
+import * as g from "@bjornpagen/grizzle/schema";
 import { assert, describe, it } from "@effect/vitest";
 import { rootLevel } from "@qti-pie/qti/level.schema.ts";
 import { qtiOf } from "@qti-pie/qti/qti/schema.schema.ts";
@@ -28,7 +30,9 @@ import { registryOf } from "#ledger/registry/levels.schema.ts";
 import { customOperators } from "#ledger/registry/operators.schema.ts";
 import { rubricsOf } from "#ledger/rubrics.schema.ts";
 
-/** One rubric grader of the roster, as an application's would name one. */
+/**
+ * One rubric grader of the roster, as an application's would name one.
+ */
 const grader = {
   class: "rubric-score",
   criteria: "{{rubric}}",
@@ -41,19 +45,35 @@ const grader = {
 } as const;
 
 /**
- * The probe application's learner type, declared as an application's is, metis's TimebackUser exactly: printable
- * ASCII of 1 to 255 characters (a OneRoster sourcedId), within the ledger's key bound.
+ * The probe application's learner type, declared as an application's is, metis's TimebackUser
+ * exactly: printable ASCII of 1 to 255 characters (a OneRoster sourcedId), within the ledger's key
+ * bound.
  */
-const ProbeLearner = g.refinement("ProbeLearner", g.str.matchingWithin(g.regex("^[\\x20-\\x7E]{1,255}$"), 255));
-/** A Clerk user's id, the stand-in's. */
+const ProbeLearner = g.refinement(
+  "ProbeLearner",
+  g.str.matchingWithin(g.regex("^[\\x20-\\x7E]{1,255}$"), 255),
+);
+/**
+ * A Clerk user's id, the stand-in's.
+ */
 const ClerkUser = g.str.matchingWithin(g.regexDotAll("^.+$"), 255);
-/** The stand-in session: the verified Clerk user. */
+/**
+ * The stand-in session: the verified Clerk user.
+ */
 const Session = g.claims("Session", { sub: ClerkUser }, g.fromToken);
-/** The stand-in account: a Clerk user beside the learner they sign in as. */
-const ClerkAccount = g.relation("ClerkAccount", { clerk: ClerkUser, person: ProbeLearner }, (r) => [r.clerk]);
-/** The stand-in's access level, a root below the ledger as metis's Access and Auth layers are. */
+/**
+ * The stand-in account: a Clerk user beside the learner they sign in as.
+ */
+const ClerkAccount = g.relation("ClerkAccount", { clerk: ClerkUser, person: ProbeLearner }, (r) => [
+  r.clerk,
+]);
+/**
+ * The stand-in's access level, a root below the ledger as metis's Access and Auth layers are.
+ */
 const access = rootLevel("probe_access", [ClerkAccount], [Session]);
-/** The stand-in's learner: its type, and the session's `sub` through the account to its `person`. */
+/**
+ * The stand-in's learner: its type, and the session's `sub` through the account to its `person`.
+ */
 const learner = {
   claimKey: "sub",
   claims: Session,
@@ -76,13 +96,18 @@ const ledger = ledgerOf("probe", registry, learner);
 const sessions = itemSessionsOf("probe", ledger);
 const delivery = deliveryOf("probe", ledger);
 
-/** A factory's result as the walk reads it: its own layer, its declarations, and the rest of its record. */
+/**
+ * A factory's result as the walk reads it: its own layer, its declarations, and the rest of its
+ * record.
+ */
 interface Factory {
   readonly name: string;
   readonly result: { readonly layer: unknown; readonly declarations: ReadonlyArray<unknown> };
 }
 
-/** Every factory of the chain, by name. */
+/**
+ * Every factory of the chain, by name.
+ */
 const factories: ReadonlyArray<Factory> = [
   { name: "qtiStoredOf", result: documents },
   { name: "qtiOf", result: traits },
@@ -93,7 +118,9 @@ const factories: ReadonlyArray<Factory> = [
   { name: "deliveryOf", result: delivery },
 ];
 
-/** A grizzle declaration value's `decl`, as far as the walk reads it: its name and its locus's kind. */
+/**
+ * A grizzle declaration value's `decl`, as far as the walk reads it: its name and its locus's kind.
+ */
 interface DeclView {
   readonly name: string;
   readonly kind: string;
@@ -115,14 +142,17 @@ const declOf = (value: unknown): DeclView | undefined => {
   }
   const locus: unknown = decl.locus;
 
-  return typeof locus === "object" && locus !== null && "kind" in locus && typeof locus.kind === "string"
+  return typeof locus === "object" &&
+    locus !== null &&
+    "kind" in locus &&
+    typeof locus.kind === "string"
     ? { kind: locus.kind, name: String(decl.name) }
     : undefined;
 };
 
 /**
- * Whether a value is a plain object or an array, the containers the walk recurses into: a grizzle value is neither
- * walked into nor counted unless it is a declaration value.
+ * Whether a value is a plain object or an array, the containers the walk recurses into: a grizzle
+ * value is neither walked into nor counted unless it is a declaration value.
  *
  * @param value - Any record value.
  * @returns Whether to recurse into it.
@@ -140,8 +170,8 @@ const isContainer = (value: unknown): value is object => {
 };
 
 /**
- * Every layer and reader a record holds, each with the path it was found at: the record's values but `declarations`,
- * recursing into plain objects and arrays, never into a grizzle value.
+ * Every layer and reader a record holds, each with the path it was found at: the record's values
+ * but `declarations`, recursing into plain objects and arrays, never into a grizzle value.
  *
  * @param record - A factory's result.
  * @returns Each declaration value found, its path and its declaration.
@@ -149,7 +179,8 @@ const isContainer = (value: unknown): value is object => {
 const reachedOf = (
   record: object,
 ): ReadonlyArray<{ readonly path: string; readonly value: unknown; readonly decl: DeclView }> => {
-  const found: Array<{ readonly path: string; readonly value: unknown; readonly decl: DeclView }> = [];
+  const found: Array<{ readonly path: string; readonly value: unknown; readonly decl: DeclView }> =
+    [];
   const seen = new Set<unknown>();
   const walk = (value: unknown, path: string): void => {
     if (seen.has(value)) {
@@ -178,7 +209,10 @@ const reachedOf = (
   return found;
 };
 
-/** The names an application reads off a record, by factory and the path it reads, with the declaration's name. */
+/**
+ * The names an application reads off a record, by factory and the path it reads, with the
+ * declaration's name.
+ */
 const consumerReads: ReadonlyArray<{
   readonly factory: string;
   readonly path: string;
@@ -210,7 +244,9 @@ describe("every level factory's declarations", () => {
 
       return absent.length === 0
         ? []
-        : [`${name}: missing from declarations: ${absent.map((r) => `${r.decl.name} (at ${r.path})`).join(", ")}`];
+        : [
+            `${name}: missing from declarations: ${absent.map((r) => `${r.decl.name} (at ${r.path})`).join(", ")}`,
+          ];
     });
     assert.isAbove(reachedOf(delivery).length, 1);
     assert.deepStrictEqual(missing, []);
@@ -220,7 +256,9 @@ describe("every level factory's declarations", () => {
     const missing = factories.flatMap(({ name, result }) =>
       result.declarations.includes(result.layer)
         ? []
-        : [`${name}: missing from declarations: its own layer ${declOf(result.layer)?.name ?? "(none)"}`],
+        : [
+            `${name}: missing from declarations: its own layer ${declOf(result.layer)?.name ?? "(none)"}`,
+          ],
     );
     assert.deepStrictEqual(missing, []);
   });

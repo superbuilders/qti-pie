@@ -1,6 +1,5 @@
 import type { CatOperationTerm } from "#ledger/cat/seam.ts";
 
-
 /**
  * The six operations between qti-pie and an engine (IM §5.2, §5.3), in the IM's order: the
  * `CatOperation` roster's terms (`#ledger/cat/rosters.ts`).

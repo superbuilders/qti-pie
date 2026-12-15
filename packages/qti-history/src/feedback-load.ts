@@ -189,9 +189,9 @@ export const loadFeedback = (files: ReadonlyArray<string>) =>
       if (shard.length === 0) {
         continue;
       }
-      yield* gRun.write(feedbackLoad, feedbackFactsOf(shard), loader).pipe(
-        gRun.Deadline.within(Duration.millis(timebackLoaderSla)),
-      );
+      yield* gRun
+        .write(feedbackLoad, feedbackFactsOf(shard), loader)
+        .pipe(gRun.Deadline.within(Duration.millis(timebackLoaderSla)));
       rows += shard.length;
       calls += 1;
       for (const { id } of shard) {

@@ -26,7 +26,7 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema"
+import * as g from "@bjornpagen/grizzle/schema";
 import { rubricsOf } from "@qti-pie/ledger/rubrics.schema.ts";
 import { levelOver } from "@qti-pie/qti/level.schema.ts";
 import { DocumentReference } from "@qti-pie/qti/qti/references.schema.ts";
@@ -125,10 +125,11 @@ export const Qti = qtiOf(timebackRoot, QtiStored);
 export const Rubrics = rubricsOf(timebackRoot, Qti);
 
 /**
- * The lock group of a document's key, bulk at the grain of its kind: a write of single keys holds its kind shared
- * beside its key, so no such write waits on another key's; a batch write (a metadata patch over up to every key of a
- * kind) holds its kind exclusively in place of its rows' keys, one lock a kind (DocumentRoot's three values) whatever
- * its row count. Every relation under it leads its key with `identifier`, then `kind`.
+ * The lock group of a document's key, bulk at the grain of its kind: a write of single keys holds
+ * its kind shared beside its key, so no such write waits on another key's; a batch write (a
+ * metadata patch over up to every key of a kind) holds its kind exclusively in place of its rows'
+ * keys, one lock a kind (DocumentRoot's three values) whatever its row count. Every relation under
+ * it leads its key with `identifier`, then `kind`.
  */
 const TimebackKey = g.lockGroup(
   "TimebackKey",

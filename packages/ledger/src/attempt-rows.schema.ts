@@ -21,12 +21,12 @@
  *   one derivation every reader of it shares, the Delivery level's `LatestAttempt`.
  * - **Its evaluation** (`evaluations`, a read of its own beside `sitting`): `unscored`
  *   (`AttemptUnscored`, a row where its grade found it unscored), the applications it `demands` and
- *   the `replies` and `declines` recorded of them, which `evaluationOf` (`#ledger/attempt-rows.ts`) reads as an
- *   `AttemptEvaluation`, as a delivery shows it.
+ *   the `replies` and `declines` recorded of them, which `evaluationOf` (`#ledger/attempt-rows.ts`)
+ *   reads as an `AttemptEvaluation`, as a delivery shows it.
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema"
+import * as g from "@bjornpagen/grizzle/schema";
 import { declaring, perLevel, perLevelNamed } from "#ledger/declaring.schema.ts";
 import { AttemptProcessing } from "#ledger/ledger.schema.ts";
 import type { SittingTerms } from "#ledger/saved-rows.schema.ts";

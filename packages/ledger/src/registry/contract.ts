@@ -25,24 +25,21 @@
  */
 import type { Array as Arr } from "effect";
 
-
-
-import { baseTypes, operandBases, operandCardinalities, operandForms } from "#ledger/registry/contract.schema.ts"
+import {
+  baseTypes,
+  operandBases,
+  operandCardinalities,
+  operandForms,
+} from "#ledger/registry/contract.schema.ts";
 export type BaseTypeName = (typeof baseTypes)[number];
 
 export const cardinalities = ["single", "multiple", "ordered", "record"] as const;
 
 export type CardinalityName = (typeof cardinalities)[number];
 
-
-
 export type OperandBase = (typeof operandBases)[number];
 
-
-
 export type OperandCardinality = (typeof operandCardinalities)[number];
-
-
 
 export type OperandForm = (typeof operandForms)[number];
 
@@ -144,5 +141,3 @@ export interface Roster {
   readonly graders: readonly GraderVersion[];
   readonly catEngines: readonly CatEngineEntry[];
 }
-
-

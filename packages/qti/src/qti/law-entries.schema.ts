@@ -7,8 +7,8 @@
  *
  * @module
  */
-import type * as g from "@bjornpagen/grizzle/schema"
-import type { lawTable } from "#qti/vocab/laws.ts"
+import type * as g from "@bjornpagen/grizzle/schema";
+import type { lawTable } from "#qti/vocab/laws.ts";
 
 /**
  * The statements a module files under one law: a constraint of the schema states a law of its own.
@@ -20,20 +20,23 @@ import type { lawTable } from "#qti/vocab/laws.ts"
  * grizzle hashes, cuts or derives none (GZ0106 refuses a longer name). Every name of qti's and the
  * ledger chain's constraints follows grizzle's codemod rule (`scripts/codemod/law-names.ts` in
  * grizzle's N-CODEMOD workspace, which metis's ports follow too). The name is read off the
- * constraint, `From_a_b_in_To_c_d` for an inclusion and `R_a_b_key` for a key. Where it does not fit,
- * the target's attributes are dropped (`From_a_b_in_To`), then the source's (`From_in_To`, `R_key`),
- * then every word of its relations is cut to the most letters that fit (`OperanLitera_in_CustomOperatOperan`).
- * A repeated name is numbered `_2`, `_3`. The renames of the v1 names past 63 bytes are grizzle's list,
- * `law-renames-LEDGER-NEXT.tsv` in that workspace's `out/`.
+ * constraint, `From_a_b_in_To_c_d` for an inclusion and `R_a_b_key` for a key. Where it does not
+ * fit, the target's attributes are dropped (`From_a_b_in_To`), then the source's (`From_in_To`,
+ * `R_key`), then every word of its relations is cut to the most letters that fit
+ * (`OperanLitera_in_CustomOperatOperan`). A repeated name is numbered `_2`, `_3`. The renames of
+ * the v1 names past 63 bytes are grizzle's list, `law-renames-LEDGER-NEXT.tsv` in that workspace's
+ * `out/`.
  *
- * "Fits" means every name grizzle derives from the constraint's name fits, as well as the name itself:
- * - a key names its UNIQUE index `<Relation>__<name>__key` (GZ0112);
- * - an inclusion between plain sides of insert-only relations names its parent's UNIQUE
+ * "Fits" means every name grizzle derives from the constraint's name fits, as well as the name
+ * itself:
+ *
+ * - A key names its UNIQUE index `<Relation>__<name>__key` (GZ0112);
+ * - An inclusion between plain sides of insert-only relations names its parent's UNIQUE
  *   `<Parent>__<name>__key` when its target holds a key without being one.
  *
- * So a name is held to 56 bytes less its relation's name wherever one of these applies. `#ledger/law-names.test.ts`
- * checks every name of both installations against all three bounds, and that no name is used twice
- * in one installation.
+ * So a name is held to 56 bytes less its relation's name wherever one of these applies.
+ * `#ledger/law-names.test.ts` checks every name of both installations against all three bounds, and
+ * that no name is used twice in one installation.
  *
  * @param _name - The law's name, its row of the law table.
  * @param statements - The statements that state it, each a constraint.
@@ -42,4 +45,4 @@ import type { lawTable } from "#qti/vocab/laws.ts"
 export const declared = <S extends g.Constraint>(
   _name: keyof typeof lawTable,
   statements: readonly S[],
-): readonly S[] => statements
+): readonly S[] => statements;

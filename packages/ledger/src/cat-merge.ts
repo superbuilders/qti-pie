@@ -1,13 +1,13 @@
 /**
  * How a CAT 1.0 engine's reported outcome merges into the variables of its scope, its item or the
- * test (reading `cat-outcome-merge`, reading `cat-engine-outcomes`): a pure function of the
- * scope's declarations, the report's name and type, and at test level the engines that own the
- * names already fed, whose answer the step stores as facts beside the outcome
- * (`#ledger/cat-step.ts`): the variables it feeds (`CatOutcomeFeeds`), or why it feeds none
- * (`CatOutcomeIgnored`), and the report that last fed each variable (`CatTestOutcomeLatest`,
- * `CatItemOutcomeLatest`), whose value every processing run starts the variable at (reading
- * `cat-engine-value-in-force`). The database holds the facts to their keys and containments and to
- * what a merge's answer must be of them (`#ledger/cat-session-laws.schema.ts`), never the merge itself.
+ * test (reading `cat-outcome-merge`, reading `cat-engine-outcomes`): a pure function of the scope's
+ * declarations, the report's name and type, and at test level the engines that own the names
+ * already fed, whose answer the step stores as facts beside the outcome (`#ledger/cat-step.ts`):
+ * the variables it feeds (`CatOutcomeFeeds`), or why it feeds none (`CatOutcomeIgnored`), and the
+ * report that last fed each variable (`CatTestOutcomeLatest`, `CatItemOutcomeLatest`), whose value
+ * every processing run starts the variable at (reading `cat-engine-value-in-force`). The database
+ * holds the facts to their keys and containments and to what a merge's answer must be of them
+ * (`#ledger/cat-session-laws.schema.ts`), never the merge itself.
  *
  * A scope's declarations are its compiled program's (`@qti-pie/processing` CompiledItem and
  * CompiledTest `declarations`), the built-in variables among them: an item's `numAttempts`,

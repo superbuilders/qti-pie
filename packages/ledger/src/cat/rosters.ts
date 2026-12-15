@@ -6,37 +6,22 @@
  * @module
  */
 
-
-
-
-
-
-
-
-import { catSessionEndByTerms, catSectionEndByTerms, catOutcomeIgnoreCauseTerms } from "#ledger/cat/rosters.schema.ts"
+import {
+  catSessionEndByTerms,
+  catSectionEndByTerms,
+  catOutcomeIgnoreCauseTerms,
+} from "#ledger/cat/rosters.schema.ts";
 /**
  * A `CatSectionEndBy` term.
  */
 export type CatSectionEndByTerm = (typeof catSectionEndByTerms)[number];
-
-
-
-
 
 /**
  * A `CatSessionEndBy` term.
  */
 export type CatSessionEndByTerm = (typeof catSessionEndByTerms)[number];
 
-
-
-
-
 /**
  * A `CatOutcomeIgnoreCause` term.
  */
 export type CatOutcomeIgnoreCauseTerm = (typeof catOutcomeIgnoreCauseTerms)[number];
-
-
-
-

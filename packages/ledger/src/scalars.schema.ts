@@ -1,6 +1,6 @@
-import * as g from "@bjornpagen/grizzle/schema"
-import { BaseType } from "@qti-pie/qti/qti/rosters.schema.ts"
-import { someText } from "#ledger/keys.schema.ts"
+import * as g from "@bjornpagen/grizzle/schema";
+import { BaseType } from "@qti-pie/qti/qti/rosters.schema.ts";
+import { someText } from "#ledger/keys.schema.ts";
 
 /**
  * QTI's float and duration, an IEEE double as plate holds one: NaN, the infinities and `-0` as
@@ -36,36 +36,42 @@ export const QtiFloat = g.float8;
  * tag and its fields' images, every float by its IEEE 754 bits with every NaN one) keys: a multiple
  * holds `-0` and `0` as two values, as plate's does, and a string of any length by 32 bytes.
  *
- * A host value is its tag and its arm's fields: `{ tag: "integer", value: 3n }`. An integer of any size is
- * Next's `g.integral` (numeric with no typmod holding only integers, its values bigints), v1's `exactInteger`.
+ * A host value is its tag and its arm's fields: `{ tag: "integer", value: 3n }`. An integer of any
+ * size is Next's `g.integral` (numeric with no typmod holding only integers, its values bigints),
+ * v1's `exactInteger`.
  */
-export const QtiValue = g.sum("QtiValue", BaseType, {
-  boolean: { value: g.bool },
-  directedPair: { source: someText, target: someText },
-  duration: { value: QtiFloat },
-  file: { contentType: someText, digest: g.sha256, name: someText },
-  float: { value: QtiFloat },
-  identifier: { value: someText },
-  integer: { value: g.integral },
-  pair: { greatest: someText, least: someText },
-  point: { x: g.integral, y: g.integral },
-  string: { value: someText },
-  uri: { value: someText },
-}, {
-  boolean: g.noCheck,
-  directedPair: g.noCheck,
-  duration: g.noCheck,
-  file: g.noCheck,
-  float: g.noCheck,
-  identifier: g.noCheck,
-  integer: g.noCheck,
-  /**
-   * A pair's two identifiers in code-point order, `least` first, so the two orders of one pair are one value
-   * (§8.14, BaseTypeEnum: "pair - The association is undirected so (A,B) and (B,A) are equivalent"), judged by
-   * the cell's own CHECK wherever a cell stands ("Least first").
-   */
-  pair: g.armCheck((a) => g.le(a.least, a.greatest)),
-  point: g.noCheck,
-  string: g.noCheck,
-  uri: g.noCheck,
-});
+export const QtiValue = g.sum(
+  "QtiValue",
+  BaseType,
+  {
+    boolean: { value: g.bool },
+    directedPair: { source: someText, target: someText },
+    duration: { value: QtiFloat },
+    file: { contentType: someText, digest: g.sha256, name: someText },
+    float: { value: QtiFloat },
+    identifier: { value: someText },
+    integer: { value: g.integral },
+    pair: { greatest: someText, least: someText },
+    point: { x: g.integral, y: g.integral },
+    string: { value: someText },
+    uri: { value: someText },
+  },
+  {
+    boolean: g.noCheck,
+    directedPair: g.noCheck,
+    duration: g.noCheck,
+    file: g.noCheck,
+    float: g.noCheck,
+    identifier: g.noCheck,
+    integer: g.noCheck,
+    /**
+     * A pair's two identifiers in code-point order, `least` first, so the two orders of one pair
+     * are one value (§8.14, BaseTypeEnum: "pair - The association is undirected so (A,B) and (B,A)
+     * are equivalent"), judged by the cell's own CHECK wherever a cell stands ("Least first").
+     */
+    pair: g.armCheck((a) => g.le(a.least, a.greatest)),
+    point: g.noCheck,
+    string: g.noCheck,
+    uri: g.noCheck,
+  },
+);

@@ -1,4 +1,3 @@
-
 /**
  * The base types and cardinalities a contract names, as QTI 3.0.1 spells them (ASI §4.5.3,
  * BaseType; §4.5.2, Cardinality), each a handle of pantry's `BaseType` and `Cardinality` rosters,

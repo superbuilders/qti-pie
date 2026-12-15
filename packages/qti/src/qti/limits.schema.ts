@@ -1,17 +1,19 @@
-import * as g from "@bjornpagen/grizzle/schema"
-import { CharsPattern } from "#qti/qti/rosters.schema.ts"
+import * as g from "@bjornpagen/grizzle/schema";
+import { CharsPattern } from "#qti/qti/rosters.schema.ts";
 
 /**
  * The byte bound each bounded text field of the schema declares, by its descriptor: what
  * {@link boundedText} registers where a field is declared, so a host reads the bound the database
- * holds the column to from the declaration itself (`textBoundOf` of `#qti/qti/limits.ts`), never a copy of it.
+ * holds the column to from the declaration itself (`textBoundOf` of `#qti/qti/limits.ts`), never a
+ * copy of it.
  */
 export const textBounds = new WeakMap<object, number>();
 
 /**
  * Declare a text field of at most `bytes` UTF-8 bytes and register its bound: `declare` builds the
  * field from the bound (`g.str.bytes(bytes)` in it), so the bound is written once, where the
- * database's domain CHECK and the host's judgment (`textBoundOf` of `#qti/qti/limits.ts`) both read it.
+ * database's domain CHECK and the host's judgment (`textBoundOf` of `#qti/qti/limits.ts`) both read
+ * it.
  *
  * @param bytes - The field's bound, in UTF-8 bytes.
  * @param declare - Build the field's descriptor from the bound.
@@ -87,19 +89,20 @@ export const firstSegment =
 
 /**
  * The language of an entry path, one pattern the database holds {@link EntryPath} to and a host
- * parses a `PackagePath` (`#qti/qti/limits.ts`) by: `/`-separated segments, each nonempty and neither `.` nor `..`,
- * none holding a backslash, the first beginning with no drive prefix. So a path is relative to the
- * package root, names one file and is the only spelling of it (`a/./b`, `a//b` and `a/b/` are no
- * spellings of `a/b`), and stays inside the folder an export writes it under.
+ * parses a `PackagePath` (`#qti/qti/limits.ts`) by: `/`-separated segments, each nonempty and
+ * neither `.` nor `..`, none holding a backslash, the first beginning with no drive prefix. So a
+ * path is relative to the package root, names one file and is the only spelling of it (`a/./b`,
+ * `a//b` and `a/b/` are no spellings of `a/b`), and stays inside the folder an export writes it
+ * under.
  */
 export const entryPathSource = `^${firstSegment}(?:/${laterSegment})*$`;
 
 /**
  * A package entry's path, relative to the package root, the one form every path of a package takes
- * ({@link entryPathSource}): what the package reader admits as an entry's name (`PackagePath`
- * of `#qti/qti/limits.ts`) and every resolved reference names its target by, of at most {@link entryPathBytes}
- * UTF-8 bytes, so every key holds it as itself. A row's path that breaks the form is refused, so no
- * stored path leaves the folder an export writes it under (`writePackage` of
+ * ({@link entryPathSource}): what the package reader admits as an entry's name (`PackagePath` of
+ * `#qti/qti/limits.ts`) and every resolved reference names its target by, of at most
+ * {@link entryPathBytes} UTF-8 bytes, so every key holds it as itself. A row's path that breaks the
+ * form is refused, so no stored path leaves the folder an export writes it under (`writePackage` of
  * `#qti/export/package.ts` joins it to that folder). IMS Content Packaging puts no bound on an
  * entry's path, so a longer one is refused at import under "Key text bound": a known deviation from
  * the specification until the path's digest re-key ({@link entryPathBytes}), not a limit of QTI. No
@@ -149,8 +152,10 @@ export const QtiIdentifier = boundedText(identifierBytes, (bytes) =>
 );
 
 /**
- * The largest finite double, (2 − 2⁻⁵²) × 2¹⁰²³ = 2¹⁰²⁴ − 2⁹⁷¹, as exact decimal text: grizzle Next's float literal
- * is `g.float8.of(text)` with the value's exact decimal text (N-SURFACE, 15 Dec), so a bound written as JavaScript's
- * `String(Number.MAX_VALUE)` (`1.7976931348623157e+308`, an exponent form) is no float literal of the bound.
+ * The largest finite double, (2 − 2⁻⁵²) × 2¹⁰²³ = 2¹⁰²⁴ − 2⁹⁷¹, as exact decimal text: grizzle
+ * Next's float literal is `g.float8.of(text)` with the value's exact decimal text (N-SURFACE, 15
+ * Dec), so a bound written as JavaScript's `String(Number.MAX_VALUE)` (`1.7976931348623157e+308`,
+ * an exponent form) is no float literal of the bound.
  */
-export const maxFloat8 = "179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368.0";
+export const maxFloat8 =
+  "179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368.0";

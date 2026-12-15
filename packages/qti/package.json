@@ -1,153 +1,153 @@
 {
-	"name": "@qti-pie/qti",
-	"private": true,
-	"license": "MIT",
-	"type": "module",
-	"sideEffects": false,
-	"imports": {
-		"#qti/*": "./src/*",
-		"#migrations/*": "./migrations/*"
-	},
-	"exports": {
-		"./db/connection.ts": "./src/db/connection.ts",
-		"./db/deadline.ts": "./src/db/deadline.ts",
-		"./export/text.ts": "./src/export/text.ts",
-		"./export/text.schema.ts": "./src/export/text.schema.ts",
-		"./grammar/domains.ts": "./src/grammar/domains.ts",
-		"./grammar/judge-rules.ts": "./src/grammar/judge-rules.ts",
-		"./grammar/judge.ts": "./src/grammar/judge.ts",
-		"./grammar/kinds.ts": "./src/grammar/kinds.ts",
-		"./grammar/production.ts": "./src/grammar/production.ts",
-		"./import/admit.ts": "./src/import/admit.ts",
-		"./import/bulk.ts": "./src/import/bulk.ts",
-		"./import/extract.ts": "./src/import/extract.ts",
-		"./import/package.ts": "./src/import/package.ts",
-		"./import/pool.ts": "./src/import/pool.ts",
-		"./import/program.ts": "./src/import/program.ts",
-		"./import/reference-attributes.ts": "./src/import/reference-attributes.ts",
-		"./import/refusal.ts": "./src/import/refusal.ts",
-		"./import/srcset.ts": "./src/import/srcset.ts",
-		"./package/admission.ts": "./src/package/admission.ts",
-		"./package/media-laws.ts": "./src/package/media-laws.ts",
-		"./package/media.ts": "./src/package/media.ts",
-		"./package/read.ts": "./src/package/read.ts",
-		"./qti/configuration-media-policy.ts": "./src/qti/configuration-media-policy.ts",
-		"./qti/kinded-media-policy.ts": "./src/qti/kinded-media-policy.ts",
-		"./qti/limits.ts": "./src/qti/limits.ts",
-		"./qti/logins.schema.ts": "./src/qti/logins.schema.ts",
-		"./qti/logins.schema.g.js": {
-			"types": "./src/qti/logins.schema.g.d.ts",
-			"default": "./src/qti/logins.schema.g.js"
-		},
-		"./qti/media-policy.ts": "./src/qti/media-policy.ts",
-		"./qti/media-type-extensions.ts": "./src/qti/media-type-extensions.ts",
-		"./qti/package.ts": "./src/qti/package.ts",
-		"./qti/rosters.ts": "./src/qti/rosters.ts",
-		"./qti/schema.ts": "./src/qti/schema.ts",
-		"./test/admission.ts": "./src/test/admission.ts",
-		"./test/alignment.ts": "./src/test/alignment.ts",
-		"./test/deadline.ts": "./src/test/deadline.ts",
-		"./test/fixtures.ts": "./src/test/fixtures.ts",
-		"./test/live-readings.ts": "./src/test/live-readings.ts",
-		"./vocab/laws.ts": "./src/vocab/laws.ts",
-		"./qti/limits.schema.ts": "./src/qti/limits.schema.ts",
-		"./qti/limits.schema.g.js": {
-			"types": "./src/qti/limits.schema.g.d.ts",
-			"default": "./src/qti/limits.schema.g.js"
-		},
-		"./qti/rosters.schema.ts": "./src/qti/rosters.schema.ts",
-		"./qti/rosters.schema.g.js": {
-			"types": "./src/qti/rosters.schema.g.d.ts",
-			"default": "./src/qti/rosters.schema.g.js"
-		},
-		"./qti/schema.schema.ts": "./src/qti/schema.schema.ts",
-		"./qti/schema.schema.g.js": {
-			"types": "./src/qti/schema.schema.g.d.ts",
-			"default": "./src/qti/schema.schema.g.js"
-		},
-		"./qti/package.schema.ts": "./src/qti/package.schema.ts",
-		"./qti/package.schema.g.js": {
-			"types": "./src/qti/package.schema.g.d.ts",
-			"default": "./src/qti/package.schema.g.js"
-		},
-		"./qti/declarations.schema.ts": "./src/qti/declarations.schema.ts",
-		"./qti/declarations.schema.g.js": {
-			"types": "./src/qti/declarations.schema.g.d.ts",
-			"default": "./src/qti/declarations.schema.g.js"
-		},
-		"./qti/interactions.schema.ts": "./src/qti/interactions.schema.ts",
-		"./qti/interactions.schema.g.js": {
-			"types": "./src/qti/interactions.schema.g.d.ts",
-			"default": "./src/qti/interactions.schema.g.js"
-		},
-		"./qti/tests.schema.ts": "./src/qti/tests.schema.ts",
-		"./qti/tests.schema.g.js": {
-			"types": "./src/qti/tests.schema.g.d.ts",
-			"default": "./src/qti/tests.schema.g.js"
-		},
-		"./qti/operators.schema.ts": "./src/qti/operators.schema.ts",
-		"./qti/operators.schema.g.js": {
-			"types": "./src/qti/operators.schema.g.d.ts",
-			"default": "./src/qti/operators.schema.g.js"
-		},
-		"./qti/rubrics.schema.ts": "./src/qti/rubrics.schema.ts",
-		"./qti/rubrics.schema.g.js": {
-			"types": "./src/qti/rubrics.schema.g.d.ts",
-			"default": "./src/qti/rubrics.schema.g.js"
-		},
-		"./qti/references.schema.ts": "./src/qti/references.schema.ts",
-		"./qti/references.schema.g.js": {
-			"types": "./src/qti/references.schema.g.d.ts",
-			"default": "./src/qti/references.schema.g.js"
-		},
-		"./qti/stored.schema.ts": "./src/qti/stored.schema.ts",
-		"./qti/stored.schema.g.js": {
-			"types": "./src/qti/stored.schema.g.d.ts",
-			"default": "./src/qti/stored.schema.g.js"
-		},
-		"./qti/law-entries.schema.ts": "./src/qti/law-entries.schema.ts",
-		"./qti/law-entries.schema.g.js": {
-			"types": "./src/qti/law-entries.schema.g.d.ts",
-			"default": "./src/qti/law-entries.schema.g.js"
-		},
-		"./qti/traits.schema.ts": "./src/qti/traits.schema.ts",
-		"./qti/traits.schema.g.js": {
-			"types": "./src/qti/traits.schema.g.d.ts",
-			"default": "./src/qti/traits.schema.g.js"
-		},
-		"./level.schema.ts": "./src/level.schema.ts",
-		"./level.schema.g.js": {
-			"types": "./src/level.schema.g.d.ts",
-			"default": "./src/level.schema.g.js"
-		}
-	},
-	"scripts": {
-		"typecheck": "toolchain-typecheck",
-		"db": "scripts/db.sh",
-		"generate:grammar": "node src/grammar/production.generate.ts",
-		"grizzle": "grizzle",
-		"test": "mkdir -p work/.vp-tmp && TMPDIR=\"$PWD/work/.vp-tmp\" NODE_OPTIONS=\"$NODE_OPTIONS --disable-proto=delete --disable-sigusr1\" vitest run",
-		"plan-budget": "plan-budget"
-	},
-	"dependencies": {
-		"@bjornpagen/grizzle": "workspace:*",
-		"@bjornpagen/grizzle-text": "workspace:*",
-		"@bjornpagen/testing": "workspace:*",
-		"@effect/platform-node": "catalog:",
-		"@qti-pie/crust": "workspace:*",
-		"@qti-pie/plate": "workspace:*",
-		"@qti-pie/processing": "workspace:*",
-		"arkregex": "catalog:",
-		"effect": "catalog:",
-		"pg": "catalog:"
-	},
-	"devDependencies": {
-		"@bjornpagen/devtools": "workspace:*",
-		"@effect/vitest": "catalog:",
-		"@qti-pie/inputs": "workspace:*",
-		"@qti-pie/plan-budget": "workspace:*",
-		"@types/pg": "catalog:",
-		"oxfmt": "catalog:",
-		"vitest": "catalog:"
-	}
+  "name": "@qti-pie/qti",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "imports": {
+    "#qti/*": "./src/*",
+    "#migrations/*": "./migrations/*"
+  },
+  "exports": {
+    "./db/connection.ts": "./src/db/connection.ts",
+    "./db/deadline.ts": "./src/db/deadline.ts",
+    "./export/text.ts": "./src/export/text.ts",
+    "./export/text.schema.ts": "./src/export/text.schema.ts",
+    "./grammar/domains.ts": "./src/grammar/domains.ts",
+    "./grammar/judge-rules.ts": "./src/grammar/judge-rules.ts",
+    "./grammar/judge.ts": "./src/grammar/judge.ts",
+    "./grammar/kinds.ts": "./src/grammar/kinds.ts",
+    "./grammar/production.ts": "./src/grammar/production.ts",
+    "./import/admit.ts": "./src/import/admit.ts",
+    "./import/bulk.ts": "./src/import/bulk.ts",
+    "./import/extract.ts": "./src/import/extract.ts",
+    "./import/package.ts": "./src/import/package.ts",
+    "./import/pool.ts": "./src/import/pool.ts",
+    "./import/program.ts": "./src/import/program.ts",
+    "./import/reference-attributes.ts": "./src/import/reference-attributes.ts",
+    "./import/refusal.ts": "./src/import/refusal.ts",
+    "./import/srcset.ts": "./src/import/srcset.ts",
+    "./package/admission.ts": "./src/package/admission.ts",
+    "./package/media-laws.ts": "./src/package/media-laws.ts",
+    "./package/media.ts": "./src/package/media.ts",
+    "./package/read.ts": "./src/package/read.ts",
+    "./qti/configuration-media-policy.ts": "./src/qti/configuration-media-policy.ts",
+    "./qti/kinded-media-policy.ts": "./src/qti/kinded-media-policy.ts",
+    "./qti/limits.ts": "./src/qti/limits.ts",
+    "./qti/logins.schema.ts": "./src/qti/logins.schema.ts",
+    "./qti/logins.schema.g.js": {
+      "types": "./src/qti/logins.schema.g.d.ts",
+      "default": "./src/qti/logins.schema.g.js"
+    },
+    "./qti/media-policy.ts": "./src/qti/media-policy.ts",
+    "./qti/media-type-extensions.ts": "./src/qti/media-type-extensions.ts",
+    "./qti/package.ts": "./src/qti/package.ts",
+    "./qti/rosters.ts": "./src/qti/rosters.ts",
+    "./qti/schema.ts": "./src/qti/schema.ts",
+    "./test/admission.ts": "./src/test/admission.ts",
+    "./test/alignment.ts": "./src/test/alignment.ts",
+    "./test/deadline.ts": "./src/test/deadline.ts",
+    "./test/fixtures.ts": "./src/test/fixtures.ts",
+    "./test/live-readings.ts": "./src/test/live-readings.ts",
+    "./vocab/laws.ts": "./src/vocab/laws.ts",
+    "./qti/limits.schema.ts": "./src/qti/limits.schema.ts",
+    "./qti/limits.schema.g.js": {
+      "types": "./src/qti/limits.schema.g.d.ts",
+      "default": "./src/qti/limits.schema.g.js"
+    },
+    "./qti/rosters.schema.ts": "./src/qti/rosters.schema.ts",
+    "./qti/rosters.schema.g.js": {
+      "types": "./src/qti/rosters.schema.g.d.ts",
+      "default": "./src/qti/rosters.schema.g.js"
+    },
+    "./qti/schema.schema.ts": "./src/qti/schema.schema.ts",
+    "./qti/schema.schema.g.js": {
+      "types": "./src/qti/schema.schema.g.d.ts",
+      "default": "./src/qti/schema.schema.g.js"
+    },
+    "./qti/package.schema.ts": "./src/qti/package.schema.ts",
+    "./qti/package.schema.g.js": {
+      "types": "./src/qti/package.schema.g.d.ts",
+      "default": "./src/qti/package.schema.g.js"
+    },
+    "./qti/declarations.schema.ts": "./src/qti/declarations.schema.ts",
+    "./qti/declarations.schema.g.js": {
+      "types": "./src/qti/declarations.schema.g.d.ts",
+      "default": "./src/qti/declarations.schema.g.js"
+    },
+    "./qti/interactions.schema.ts": "./src/qti/interactions.schema.ts",
+    "./qti/interactions.schema.g.js": {
+      "types": "./src/qti/interactions.schema.g.d.ts",
+      "default": "./src/qti/interactions.schema.g.js"
+    },
+    "./qti/tests.schema.ts": "./src/qti/tests.schema.ts",
+    "./qti/tests.schema.g.js": {
+      "types": "./src/qti/tests.schema.g.d.ts",
+      "default": "./src/qti/tests.schema.g.js"
+    },
+    "./qti/operators.schema.ts": "./src/qti/operators.schema.ts",
+    "./qti/operators.schema.g.js": {
+      "types": "./src/qti/operators.schema.g.d.ts",
+      "default": "./src/qti/operators.schema.g.js"
+    },
+    "./qti/rubrics.schema.ts": "./src/qti/rubrics.schema.ts",
+    "./qti/rubrics.schema.g.js": {
+      "types": "./src/qti/rubrics.schema.g.d.ts",
+      "default": "./src/qti/rubrics.schema.g.js"
+    },
+    "./qti/references.schema.ts": "./src/qti/references.schema.ts",
+    "./qti/references.schema.g.js": {
+      "types": "./src/qti/references.schema.g.d.ts",
+      "default": "./src/qti/references.schema.g.js"
+    },
+    "./qti/stored.schema.ts": "./src/qti/stored.schema.ts",
+    "./qti/stored.schema.g.js": {
+      "types": "./src/qti/stored.schema.g.d.ts",
+      "default": "./src/qti/stored.schema.g.js"
+    },
+    "./qti/law-entries.schema.ts": "./src/qti/law-entries.schema.ts",
+    "./qti/law-entries.schema.g.js": {
+      "types": "./src/qti/law-entries.schema.g.d.ts",
+      "default": "./src/qti/law-entries.schema.g.js"
+    },
+    "./qti/traits.schema.ts": "./src/qti/traits.schema.ts",
+    "./qti/traits.schema.g.js": {
+      "types": "./src/qti/traits.schema.g.d.ts",
+      "default": "./src/qti/traits.schema.g.js"
+    },
+    "./level.schema.ts": "./src/level.schema.ts",
+    "./level.schema.g.js": {
+      "types": "./src/level.schema.g.d.ts",
+      "default": "./src/level.schema.g.js"
+    }
+  },
+  "scripts": {
+    "typecheck": "toolchain-typecheck",
+    "db": "scripts/db.sh",
+    "generate:grammar": "node src/grammar/production.generate.ts",
+    "grizzle": "grizzle",
+    "test": "mkdir -p work/.vp-tmp && TMPDIR=\"$PWD/work/.vp-tmp\" NODE_OPTIONS=\"$NODE_OPTIONS --disable-proto=delete --disable-sigusr1\" vitest run",
+    "plan-budget": "plan-budget"
+  },
+  "dependencies": {
+    "@bjornpagen/grizzle": "workspace:*",
+    "@bjornpagen/grizzle-text": "workspace:*",
+    "@bjornpagen/testing": "workspace:*",
+    "@effect/platform-node": "catalog:",
+    "@qti-pie/crust": "workspace:*",
+    "@qti-pie/plate": "workspace:*",
+    "@qti-pie/processing": "workspace:*",
+    "arkregex": "catalog:",
+    "effect": "catalog:",
+    "pg": "catalog:"
+  },
+  "devDependencies": {
+    "@bjornpagen/devtools": "workspace:*",
+    "@effect/vitest": "catalog:",
+    "@qti-pie/inputs": "workspace:*",
+    "@qti-pie/plan-budget": "workspace:*",
+    "@types/pg": "catalog:",
+    "oxfmt": "catalog:",
+    "vitest": "catalog:"
+  }
 }

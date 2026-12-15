@@ -1,6 +1,7 @@
 /**
- * Where an attempt's evaluation stands, read from the rows of its read ({@link evaluationOf}): the host side of the
- * attempt rows, whose reads are `#ledger/attempt-rows.schema.ts`'s, re-exported here.
+ * Where an attempt's evaluation stands, read from the rows of its read ({@link evaluationOf}): the
+ * host side of the attempt rows, whose reads are `#ledger/attempt-rows.schema.ts`'s, re-exported
+ * here.
  *
  * @module
  */

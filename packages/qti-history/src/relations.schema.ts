@@ -5,7 +5,7 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema"
+import * as g from "@bjornpagen/grizzle/schema";
 import { EntryPath, PackageName, QtiIdentifier } from "@qti-pie/qti/qti/limits.schema.ts";
 import { DocumentReference } from "@qti-pie/qti/qti/references.schema.ts";
 import {

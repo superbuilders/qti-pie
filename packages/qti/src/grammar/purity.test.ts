@@ -203,9 +203,7 @@ const oracleDataModules: ReadonlySet<string> = new Set([
  *   grammar's `TypeAvailable` rows, so both judges share them. It is owed an oracle-side
  *   derivation.
  */
-const oracleStatementReads: readonly string[] = [
-  "test/oracle.ts: #qti/vocab/open.ts",
-];
+const oracleStatementReads: readonly string[] = ["test/oracle.ts: #qti/vocab/open.ts"];
 
 /**
  * Read a module's text by its path relative to `src`.

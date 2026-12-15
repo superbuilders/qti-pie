@@ -52,7 +52,7 @@
  * @module
  */
 
-import * as g from "@bjornpagen/grizzle/schema"
+import * as g from "@bjornpagen/grizzle/schema";
 import { DocumentRoot } from "@qti-pie/qti/qti/rosters.schema.ts";
 import { identifierSortedBy, sortedBy } from "#qti-history/reads-lists.schema.ts";
 import {
@@ -1871,10 +1871,11 @@ type RangeField = "createdAt" | "updatedAt";
  * one range of `LiveEntry`'s `(kind, <field>, ordinal, identifier)` index, each tested at its own
  * key by {@link matching}'s rows when the call sent a clause besides ({@link noClauseOf}). A page
  * in the field's own order reads the range in that order and stops at its window: O(log n + offset
- * + size / s), s the share of the range the other clauses keep; a page in any other order reads the
- * range whole, index-only, and sorts its top window: O(log n + w) and a sort of the w, w the
- * range's live keys, the same at any cursor; a count reads the w. Never the kind's keys outside the
- * range. The range is the call's own parameters, not sent again among the clauses.
+ *
+ * - Size / s), s the share of the range the other clauses keep; a page in any other order reads the
+ *   range whole, index-only, and sorts its top window: O(log n + w) and a sort of the w, w the
+ *   range's live keys, the same at any cursor; a count reads the w. Never the kind's keys outside
+ *   the range. The range is the call's own parameters, not sent again among the clauses.
  */
 const rangeDrivenNamed = (name: string, field: RangeField) =>
   g

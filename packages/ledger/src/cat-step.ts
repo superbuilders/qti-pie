@@ -13,8 +13,8 @@
  *   `unknownobject` `section` (reading `cat-unknownobject`), each with its incident, and the
  *   candidate moves past the section (reading `cat-engine-failure`). The step writes no
  *   registration's row: the registration an `unknownobject` finds the engine holds no more is the
- *   application's to retire after the write (`#ledger/cat-reads.schema.ts` catUnknownSectionsOf; ruling
- *   B8).
+ *   application's to retire after the write (`#ledger/cat-reads.schema.ts` catUnknownSectionsOf;
+ *   ruling B8).
  * - **An answer in a section** ({@link catAnswerStep}): the stage's next effective item while the
  *   stage has presented fewer than its count (readings `cat-repeats`, `cat-stage-length`); after
  *   its last, the submission (reading `cat-flow`), every item it reports processed (a delivered
@@ -49,11 +49,11 @@
  *   3.0.1 §2.5: "in response to some expected event, such as the end of a test"), graded as any end
  *   of the test's last part, the sitting's, with the step's answer as the write grades it
  *   (`#ledger/grading/end.ts` endGradesWith), so the sitting settles and turns final in that write
- *   (`#ledger/grading/writes.schema.ts` finishEndOf). Nobody is left to submit it: a `candidate` end would
- *   claim a submission the candidate never made and hold the end to the part's minimum time
- *   (`#ledger/delivery.ts` "Ended past its minimum"), which binds the candidate alone. No session
- *   lives at it, so it withdraws none, unlike an administration's end of a sitting nobody finished
- *   (`#ledger/cat-session-laws.schema.ts`).
+ *   (`#ledger/grading/writes.schema.ts` finishEndOf). Nobody is left to submit it: a `candidate`
+ *   end would claim a submission the candidate never made and hold the end to the part's minimum
+ *   time (`#ledger/delivery.ts` "Ended past its minimum"), which binds the candidate alone. No
+ *   session lives at it, so it withdraws none, unlike an administration's end of a sitting nobody
+ *   finished (`#ledger/cat-session-laws.schema.ts`).
  *
  * Nothing is sent twice (reading `cat-not-idempotent`): a call's write commits its claim with its
  * answer, or neither. A read the step finds inconsistent with the sitting's laws is a defect
@@ -142,10 +142,11 @@ import type { ItemOf } from "#ledger/item-of.ts";
 type EndBy = keyof typeof CatSessionEndBy.value;
 
 /**
- * A variable an engine fed, at its latest feed, as the CAT read gives it (`#ledger/cat-reads.schema.ts`
- * keptTest, keptItems): its identifier (`target`) and its feed's values, and the outcome that fed
- * it, by its section, submission and number, with its name (`identifier`, the target's or the name
- * a `variable-identifier-ref` maps), its cardinality and what else the engine gave it.
+ * A variable an engine fed, at its latest feed, as the CAT read gives it
+ * (`#ledger/cat-reads.schema.ts` keptTest, keptItems): its identifier (`target`) and its feed's
+ * values, and the outcome that fed it, by its section, submission and number, with its name
+ * (`identifier`, the target's or the name a `variable-identifier-ref` maps), its cardinality and
+ * what else the engine gave it.
  */
 export interface KeptRows extends FedRows {
   readonly baseType: SumValueOf<typeof OutcomeBaseType.arms>;
@@ -163,11 +164,11 @@ export interface KeptRows extends FedRows {
 }
 
 /**
- * The CAT read's row (`#ledger/cat-reads.schema.ts` catInputsOf), as a step reads it: the sitting, its
- * seed, its test's members, parts and shape, its parts ended, its places and ranks, its sections'
- * registrations, its candidate sessions' rows, each by its section's place, its item sessions'
- * latest attempts, its context values, its pending attempts and its start, the variables its
- * engines fed at their latest feeds, the prior data the application gives each section, the
+ * The CAT read's row (`#ledger/cat-reads.schema.ts` catInputsOf), as a step reads it: the sitting,
+ * its seed, its test's members, parts and shape, its parts ended, its places and ranks, its
+ * sections' registrations, its candidate sessions' rows, each by its section's place, its item
+ * sessions' latest attempts, its context values, its pending attempts and its start, the variables
+ * its engines fed at their latest feeds, the prior data the application gives each section, the
  * instant of the read each item session's latest attempt was graded on (`graded`), and the read's
  * instant.
  */
@@ -256,8 +257,8 @@ export interface SectionRef {
 }
 
 /**
- * What a step reads beside its row, each a call of the application's: whether an engine returned
- * an identifier before (`#ledger/cat-reads.schema.ts` catLuidOf), the child's PNP ({@link ChildPnp}:
+ * What a step reads beside its row, each a call of the application's: whether an engine returned an
+ * identifier before (`#ledger/cat-reads.schema.ts` catLuidOf), the child's PNP ({@link ChildPnp}:
  * `stated`, one profile, AfA PNP IM §3.1, or `unstated` where the application holds none for the
  * child, reading `cat-pnp-demographics-prior`), the compiled programs, and the `Section` a
  * registration sent (`#ledger/cat/registrations.ts` catSectionOf of its files).
@@ -273,9 +274,9 @@ export type ChildPnp =
 
 export interface CatEnv<E, R> {
   /**
-   * Whether the session's own learner already holds a CAT session under this engine's identifier: the read is
-   * learner-scoped (`#ledger/cat-reads.schema.ts` catLuidOf), and reuse across learners is refused at the write by
-   * CatSession's (engine, identifier) key, whatever the read saw.
+   * Whether the session's own learner already holds a CAT session under this engine's identifier:
+   * the read is learner-scoped (`#ledger/cat-reads.schema.ts` catLuidOf), and reuse across learners
+   * is refused at the write by CatSession's (engine, identifier) key, whatever the read saw.
    */
   readonly luidTaken: (child: string, engine: string, luid: string) => Effect.Effect<boolean, E, R>;
   readonly pnpOf: (child: string) => Effect.Effect<ChildPnp, E, R>;
@@ -346,8 +347,8 @@ export type NextMember =
   | { readonly kind: "last" };
 
 /**
- * A write's `next` relation, the rows its served statement takes (`#ledger/grading/writes.schema.ts`):
- * the member's one row, or none where it is the last.
+ * A write's `next` relation, the rows its served statement takes
+ * (`#ledger/grading/writes.schema.ts`): the member's one row, or none where it is the last.
  *
  * @param next - The next member.
  * @returns The rows.
@@ -453,9 +454,9 @@ export class ClaimRunFailed extends Schema.TaggedError<ClaimRunFailed>()("ClaimR
 type StepParams = { -readonly [K in keyof CatParams]: CatParams[K][number][] };
 
 /**
- * A finish's parameters (`#ledger/grading/writes.schema.ts` finishEndOf): the end strata's rows of the
- * parts it ends, as its grade builds them (`#ledger/grading/end.ts` EndParams), each part's end's
- * read, each stored attempt that grade read as pending, each member's presented time and the
+ * A finish's parameters (`#ledger/grading/writes.schema.ts` finishEndOf): the end strata's rows of
+ * the parts it ends, as its grade builds them (`#ledger/grading/end.ts` EndParams), each part's
+ * end's read, each stored attempt that grade read as pending, each member's presented time and the
  * test's outcome run; `finish`, the section past which nothing follows, one row where the step
  * finished the test, none else; and `finishPending`, the write's own attempt, where that grade read
  * it as pending, by the part's place, its instant the write's.
@@ -492,10 +493,10 @@ export const noFinish: FinishParams = {
 };
 
 /**
- * A start's parameters (`#ledger/grading/writes.schema.ts` catStartGradedOf): the rows of its CAT strata,
- * its finish's ({@link FinishParams}), and the member it presents, by its item ref, none where it
- * presents the member the take places first, which no step decides, or where nothing follows the
- * section it failed to enter.
+ * A start's parameters (`#ledger/grading/writes.schema.ts` catStartGradedOf): the rows of its CAT
+ * strata, its finish's ({@link FinishParams}), and the member it presents, by its item ref, none
+ * where it presents the member the take places first, which no step decides, or where nothing
+ * follows the section it failed to enter.
  */
 export type CatStartParams = CatParams &
   FinishParams & { readonly next: readonly { readonly item: string }[] };
@@ -714,8 +715,9 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
   const poolOf = (section: bigint) => rows.members.filter((member) => member.section === section);
 
   /**
-   * The order the take places static members in (`#ledger/sitting-programs.schema.ts` takenCounts): by
-   * item ref, but a shuffling section's members at the section's place, by rank among themselves.
+   * The order the take places static members in (`#ledger/sitting-programs.schema.ts` takenCounts):
+   * by item ref, but a shuffling section's members at the section's place, by rank among
+   * themselves.
    *
    * @param a - The one.
    * @param b - The other.
@@ -2218,8 +2220,8 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
 
   /**
    * The step a start makes, if any: the entry of the test's first adaptive section where no member
-   * stands before it, so the take placed none (`#ledger/sitting-programs.schema.ts` pastAdaptive), read
-   * from the test's members, which a read before the take holds as one after it does.
+   * stands before it, so the take placed none (`#ledger/sitting-programs.schema.ts` pastAdaptive),
+   * read from the test's members, which a read before the take holds as one after it does.
    *
    * @returns The next member, or none where the start presents the take's first member.
    */
@@ -2364,16 +2366,15 @@ type EndBuilt =
  * an adaptive section, the CAT step of the end ({@link catEndStep}) over the members it closes, its
  * engines called in process, the grades again where the step fed a variable, at the values the
  * write leaves fed ({@link withFed}; the members' grades are the same, since what an engine feeds
- * reaches the test's outcome processing, never an item's own; reading `cat-processing-order`),
- * and the write, the end's alone or with the step's strata
- * (`#ledger/grading/writes.schema.ts` catEndPartGradedOf), once, a stale read answered as its own arm
- * (`#ledger/grading/shell.ts` gradedWrite).
+ * reaches the test's outcome processing, never an item's own; reading `cat-processing-order`), and
+ * the write, the end's alone or with the step's strata (`#ledger/grading/writes.schema.ts`
+ * catEndPartGradedOf), once, a stale read answered as its own arm (`#ledger/grading/shell.ts`
+ * gradedWrite).
  *
  * @param call - The application's reads and writes: who ends the part (`PartEnd.by`), its CAT read
  *   of the sitting, its one row `found`, or `absent` where its test has no adaptive section, its
- *   end read (`#ledger/grading/reads.schema.ts` endInputsOf), its one row `found` or `absent`, and its
- *   writes, the end's and the end's with a CAT
- *   step's, over the parameters.
+ *   end read (`#ledger/grading/reads.schema.ts` endInputsOf), its one row `found` or `absent`, and
+ *   its writes, the end's and the end's with a CAT step's, over the parameters.
  * @param env - What the step reads beside its row.
  * @returns The write's outcome.
  */
@@ -2495,9 +2496,9 @@ const staticStart: StaticStart = { _tag: "static" };
  * A start of a sitting, written in one statement: its CAT read, the step's entry of the test's
  * first adaptive section where the take placed nothing before it ({@link catStartStep}), and the
  * start's write at the member the step presents, with the step's rows and, where it finished the
- * test, its finish's ({@link startParamsOf}; `#ledger/grading/writes.schema.ts` catStartGradedOf), once,
- * a stale read answered as its own arm (`#ledger/grading/shell.ts` gradedWrite). Where no step
- * decides the start it writes nothing and answers {@link StaticStart}.
+ * test, its finish's ({@link startParamsOf}; `#ledger/grading/writes.schema.ts` catStartGradedOf),
+ * once, a stale read answered as its own arm (`#ledger/grading/shell.ts` gradedWrite). Where no
+ * step decides the start it writes nothing and answers {@link StaticStart}.
  *
  * @param call - The application's CAT read of the sitting, its one row `found`, or `absent` where
  *   its test has no adaptive section, and its write of the start, over the step's parameters.
@@ -2538,11 +2539,11 @@ export const catStart = <Outcome, E, W extends WriteFailure, RR, WR, PR>(
 /**
  * The parameters of a start written after its take in one write (metis's open, SERVE D46: its pin,
  * the take and the start), built before that write from the sitting's CAT read there
- * (`#ledger/cat-reads.schema.ts` catOpenInputsOf, under the seed the take is given): where the test begins
- * with an adaptive section, the step's entry of it, its engine called in process
- * ({@link catStartStep}), with its finish's where nothing follows a section it failed to enter
- * ({@link startParamsOf}); else no CAT row and no `next`, so the start presents the member the
- * take places first (`#ledger/grading/writes.schema.ts` catStartGradedOf).
+ * (`#ledger/cat-reads.schema.ts` catOpenInputsOf, under the seed the take is given): where the test
+ * begins with an adaptive section, the step's entry of it, its engine called in process ({@link
+ * catStartStep}), with its finish's where nothing follows a section it failed to enter ({@link
+ * startParamsOf}); else no CAT row and no `next`, so the start presents the member the take places
+ * first (`#ledger/grading/writes.schema.ts` catStartGradedOf).
  *
  * @param env - What the step reads beside its row.
  * @param rows - The CAT read's row before the take, `found`, or `absent` where the test has no
@@ -2560,10 +2561,10 @@ export const catOpenParamsOf = <E, R>(env: CatEnv<E, R>, rows: Found<CatRows>) =
 
 /**
  * A sitting taken and started in one write (SERVE D46): its CAT read before the write
- * (`#ledger/cat-reads.schema.ts` catOpenInputsOf), the start's parameters ({@link catOpenParamsOf}), and
- * the application's write of its take with the start sequenced after it
- * (`#ledger/grading/writes.schema.ts` catStartGradedOf), once, a stale write answered as its own arm
- * (`#ledger/grading/shell.ts` gradedWrite).
+ * (`#ledger/cat-reads.schema.ts` catOpenInputsOf), the start's parameters ({@link
+ * catOpenParamsOf}), and the application's write of its take with the start sequenced after it
+ * (`#ledger/grading/writes.schema.ts` catStartGradedOf), once, a stale write answered as its own
+ * arm (`#ledger/grading/shell.ts` gradedWrite).
  *
  * @param call - The application's CAT read of the sitting before its take, its one row `found`
  *   or `absent`, and its write of the take and the start, over the start's parameters.

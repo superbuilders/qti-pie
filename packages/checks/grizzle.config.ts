@@ -1,4 +1,4 @@
-import * as gConfig from "@bjornpagen/grizzle"
+import * as gConfig from "@bjornpagen/grizzle";
 import { databaseCommand } from "@qti-pie/qti/db/lifecycle.ts";
 import { leaseNameBytes, grizzleConnection } from "@qti-pie/qti/db/connection.ts";
 import { checksSuffix } from "#checks/database.ts";
@@ -26,7 +26,8 @@ const config = gConfig.defineConfig({
    */
   rolePrefixBytes: leaseNameBytes + checksSuffix.length,
   /**
-   * No installation declares a retirement of its committed generation: every advance serves beside it.
+   * No installation declares a retirement of its committed generation: every advance serves beside
+   * it.
    */
   retirements: [],
 });

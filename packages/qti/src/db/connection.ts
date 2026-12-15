@@ -497,9 +497,9 @@ const attemptPassword = (
 
 /**
  * A credential's secret where the password command's first run for one role, `primed`, has been
- * made already: the first sign-in as that role reads the password that run printed, and every
- * other sign-in, as that role again or as another, runs the command again ({@link attemptPassword}),
- * so a credential that expires, such as an RDS IAM token, is new for each session.
+ * made already: the first sign-in as that role reads the password that run printed, and every other
+ * sign-in, as that role again or as another, runs the command again ({@link attemptPassword}), so a
+ * credential that expires, such as an RDS IAM token, is new for each session.
  *
  * The run made first is the one the caller waits for, outside every sign-in, so a sign-in it runs
  * by hand is bounded by the command's bound alone, and its failure is this package's own error as
@@ -610,9 +610,9 @@ export const filePassword = (fs: FileSystem.FileSystem, secrets: string, role: s
  * How every login role signs in: grizzle's password `Credential`, its secret each role's password
  * at each sign-in, for whichever role a generated login names: from the password command where
  * `QTI_PIE_PG_PASSWORD_COMMAND` names one, run for the role, else the one scripts/db.sh gave the
- * role, read from `<QTI_PIE_PG_SECRETS>/<role>.password` ({@link filePassword}). A missing password,
- * a password file absent or a command that fails, is not found here: it fails each sign-in with
- * grizzle's `SecretUnavailable`, its detail this package's error's message.
+ * role, read from `<QTI_PIE_PG_SECRETS>/<role>.password` ({@link filePassword}). A missing
+ * password, a password file absent or a command that fails, is not found here: it fails each
+ * sign-in with grizzle's `SecretUnavailable`, its detail this package's error's message.
  * {@link primedCredential} finds a failing command before any sign-in.
  *
  * It fails with Effect's `ConfigError` for a missing or malformed setting.

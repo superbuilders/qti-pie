@@ -21,7 +21,7 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema"
+import * as g from "@bjornpagen/grizzle/schema";
 import { readXml } from "@qti-pie/crust/read.ts";
 import type { Element } from "@qti-pie/crust/tree.ts";
 import { regex } from "arkregex";
@@ -399,13 +399,8 @@ const servedExtensions: ReadonlySet<string> = new Set([
  */
 const mediaFilesOf = (
   media: readonly MungedMedia[],
-): Option.Option<
-  readonly { readonly extension: string; readonly mediaDigest: g.Sha256 }[]
-> => {
-  const files = new Map<
-    string,
-    { readonly extension: string; readonly mediaDigest: g.Sha256 }
-  >();
+): Option.Option<readonly { readonly extension: string; readonly mediaDigest: g.Sha256 }[]> => {
+  const files = new Map<string, { readonly extension: string; readonly mediaDigest: g.Sha256 }>();
   for (const file of media) {
     const hex = g.Sha256.toHex(file.digest);
     const extension = extensionOf(file.path);
@@ -414,10 +409,7 @@ const mediaFilesOf = (
       !servedExtensions.has(extension) ||
       (named !== undefined && named !== hex) ||
       (files.get(hex)?.extension ?? extension) !== extension ||
-      Option.exists(
-        file.put,
-        (bytes) => g.Sha256.toHex(g.Sha256.ofBytes(bytes)) !== hex,
-      )
+      Option.exists(file.put, (bytes) => g.Sha256.toHex(g.Sha256.ofBytes(bytes)) !== hex)
     ) {
       return Option.none();
     }
@@ -1284,8 +1276,7 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
       MediaFile: [
         ...new Map(
           [...files, ...verdictRows.MediaFile].map(
-            (file) =>
-              [`${g.Sha256.toHex(file.mediaDigest)} ${file.extension}`, file] as const,
+            (file) => [`${g.Sha256.toHex(file.mediaDigest)} ${file.extension}`, file] as const,
           ),
         ).values(),
       ],
@@ -1458,10 +1449,7 @@ export type PublishedFacts = Effect.Success<ReturnType<typeof publishFactsOf>>;
  * @param insert - The package's facts.
  * @returns The facts of the relations it writes.
  */
-const pantryFactsOf = <P extends g.ParamSpecs>(
-  publish: g.Transition<string, P>,
-  insert: Insert,
-) =>
+const pantryFactsOf = <P extends g.ParamSpecs>(publish: g.Transition<string, P>, insert: Insert) =>
   Struct.pick(
     insert,
     Struct.keys(publish.params).filter((name): name is keyof P & keyof Insert => name in insert),

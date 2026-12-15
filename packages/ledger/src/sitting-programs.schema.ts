@@ -13,23 +13,24 @@
  *   once. The take places and ranks the members before the test's first adaptive section alone: a
  *   place past one follows its engine's order, a pool item's written by the write that presents it
  *   and a later static member's by the write that ends the section's candidate session
- *   (`#ledger/test-laws.schema.ts` "Members placed"). It reads no registration: an adaptive section's is
- *   the one usable when the candidate reaches it (`#ledger/cat-sessions.schema.ts` CatSessionRequest). Its
- *   template processing is the TypeScript grade's and render's (`@qti-pie/processing` takeItem),
- *   under the seed it draws from the sitting's decision seed, and nothing of it is stored. The
- *   application binds `taken` to its query of what its decision wrote, in the stratum after it, its
- *   guard in that query (`g.sequential(appDecide, take.bind({ taken: appTaken }))`). Every program
- *   below that the candidate's screen makes (a start, a resumption, a presentation, a save, an
- *   answer) is also a sign of presence at `now`, the database's clock, which the program reads
- *   itself (`g.transactionTimestamp`), never a caller's parameter, one rule for every sign, the beacon's (`presenceAt`; QTI 3.0.1 §2.8.5: a
- *   part's time is "the durations of all the item sessions plus any other time spent navigating
- *   that part of the test"; the ruling of 2026-12-01), so a client that saves and sends no beacon
- *   is on screen as one that beacons, and its part runs out at its `max-time`.
- * - `enterTest` { sittings }: a sitting's candidate session (§1.5, §2.2.1), a start or a
- *   resumption, one transition whose two arms are disjoint by construction: a start opens a sitting
- *   never entered, its first session (`k` 0), which starts its first part's clock, presenting the
- *   member its sitting places first (`firstEntries`); a resumption opens a suspended sitting's
- *   next, its `k` the count of the sessions before it, presenting where its candidate left it
+ *   (`#ledger/test-laws.schema.ts` "Members placed"). It reads no registration: an adaptive
+ *   section's is the one usable when the candidate reaches it (`#ledger/cat-sessions.schema.ts`
+ *   CatSessionRequest). Its template processing is the TypeScript grade's and render's
+ *   (`@qti-pie/processing` takeItem), under the seed it draws from the sitting's decision seed, and
+ *   nothing of it is stored. The application binds `taken` to its query of what its decision wrote,
+ *   in the stratum after it, its guard in that query (`g.sequential(appDecide, take.bind({ taken:
+ *   appTaken }))`). Every program below that the candidate's screen makes (a start, a resumption, a
+ *   presentation, a save, an answer) is also a sign of presence at `now`, the database's clock,
+ *   which the program reads itself (`g.transactionTimestamp`), never a caller's parameter, one rule
+ *   for every sign, the beacon's (`presenceAt`; QTI 3.0.1 §2.8.5: a part's time is "the durations
+ *   of all the item sessions plus any other time spent navigating that part of the test"; the
+ *   ruling of 2026-12-01), so a client that saves and sends no beacon is on screen as one that
+ *   beacons, and its part runs out at its `max-time`.
+ * - `enterTest` { sittings }: a sitting's candidate session (§1.5, §2.2.1), a start or a resumption,
+ *   one transition whose two arms are disjoint by construction: a start opens a sitting never
+ *   entered, its first session (`k` 0), which starts its first part's clock, presenting the member
+ *   its sitting places first (`firstEntries`); a resumption opens a suspended sitting's next, its
+ *   `k` the count of the sessions before it, presenting where its candidate left it
  *   (`lastEntries`). The arms' guards are one fact, the sitting's first candidate session, negated
  *   and held, so a call plans both in one statement per relation and no sitting is both's. In a
  *   nonlinear part "the candidate is free to navigate to any item in the test at any time" (the
@@ -38,12 +39,12 @@
  *   individual part, to the member the candidate is on ("In turn"). A timed part's applied limit is
  *   the application's, stated at the take (`PartBudget`), and its clock reads its presence alone
  *   (`presenceAt`). A resumption into a part whose time ran out presents nothing of it, so the
- *   application ends it. It answers the member it presented (`entered`), so the application's
- *   first show of it presents it no second time, and each sitting's `standing`, each once.
+ *   application ends it. It answers the member it presented (`entered`), so the application's first
+ *   show of it presents it no second time, and each sitting's `standing`, each once.
  * - `startTest` { sittings, entries }: a start alone, presenting the member its entry names by its
- *   item document, the application binding `entries` to the entries its call makes
- *   (`namedEntries`, the member a call names by its item ref's identifier; a CAT step's, the start
- *   of its graded write, `#ledger/grading/writes.ts`).
+ *   item document, the application binding `entries` to the entries its call makes (`namedEntries`,
+ *   the member a call names by its item ref's identifier; a CAT step's, the start of its graded
+ *   write, `#ledger/grading/writes.ts`).
  * - `showTest` { sittings, item }: a page's show of the member `item` names, one transition whose two
  *   arms are disjoint by construction: a suspended sitting's resumption presenting it
  *   (`namedEntries`), or, in an open candidate session, the candidate's move to it, ending every
@@ -52,10 +53,10 @@
  *   showGradedOf), never served alone, since a part it ends is closed and graded in that write
  *   ("Ended on a read"). It answers each member presented (`presented`) and each sitting's
  *   `standing`, each once.
- * - `presentItem` { sittings, item }: the candidate moves to the member whose item ref is
- *   `item`, ending every part the move leaves: the first stratum of the graded presentation
- *   (`#ledger/grading/writes.schema.ts` presentGradedOf), every presentation's one path, never served
- *   alone, since a part it ends is closed and graded in that write ("Ended on a read").
+ * - `presentItem` { sittings, item }: the candidate moves to the member whose item ref is `item`,
+ *   ending every part the move leaves: the first stratum of the graded presentation
+ *   (`#ledger/grading/writes.schema.ts` presentGradedOf), every presentation's one path, never
+ *   served alone, since a part it ends is closed and graded in that write ("Ended on a read").
  * - `saveTestItem` { sittings, item, given, …values }: a response given and not submitted, QTI's
  *   suspended values (§2.2.4). Its values are four lists, one a cardinality, each row a cell
  *   (`QtiValue`) with its variable and where it stands: `singles` { variable, value }, `multiples`
@@ -65,13 +66,13 @@
  *   part's attempt (Table 7.19.1: one attempt for a non-adaptive item, any number for an item ref
  *   whose `max-attempts` is 0) with its values, and the member `next` names presented where it
  *   names one: the rows of an answer and of a skip, which the graded answer write
- *   (`#ledger/grading/writes.schema.ts` answerGradedOf) writes once its TypeScript grade admitted it, with
- *   its sign of presence at `now`.
- * - `beaconTest` { sittings }: the open candidate session's presence beacon at `now`, the
- *   database's clock as the program reads it, the application's sign that its
- *   candidate is there: a sign of presence alone (`presenceAt`), one put of the sitting's presence
- *   window, grown or opened (`Presence`), and of its part clocks, which the session's time is
- *   charged up to (`#delivery.ts`, H10) and time credit is read from.
+ *   (`#ledger/grading/writes.schema.ts` answerGradedOf) writes once its TypeScript grade admitted
+ *   it, with its sign of presence at `now`.
+ * - `beaconTest` { sittings }: the open candidate session's presence beacon at `now`, the database's
+ *   clock as the program reads it, the application's sign that its candidate is there: a sign of
+ *   presence alone (`presenceAt`), one put of the sitting's presence window, grown or opened
+ *   (`Presence`), and of its part clocks, which the session's time is charged up to
+ *   (`#delivery.ts`, H10) and time credit is read from.
  * - `suspendTest` { sittings }: the open candidate session suspended. A pause the candidate makes is
  *   `beaconTest`, then `suspendTest`, in one transaction, charged to the pause; an application that
  *   finds a session abandoned suspends it alone, charged to its last sign of presence.
@@ -92,23 +93,24 @@
  *   `skipTestItem` with `next`) ends every part it leaves itself, at its instant: parts are one
  *   sequence (§5.98), with nothing between them. No part's end is ever stored ungraded ("Ended on a
  *   read"): each program that may end a part is written only inside a graded write
- *   (`#ledger/grading/writes.schema.ts` endPartGradedOf, presentGradedOf, answerGradedOf), which closes
- *   what each end submits, grades it, and settles the sitting once its last part has ended.
+ *   (`#ledger/grading/writes.schema.ts` endPartGradedOf, presentGradedOf, answerGradedOf), which
+ *   closes what each end submits, grades it, and settles the sitting once its last part has ended.
  *
  * `sittings` is the relation parameter every builder but the take reads
- * (`#ledger/sitting-queries.schema.ts` sittingHeading, `{ stage }`, no learner: each rule's learner is the
- * session's, pinned through the application's binding, `learnerPinOf`), which the application binds once per program to
- * its own query of the sittings it may act on, edullm's the authenticated child's, so a sitting it
- * names nothing of is unreachable, and every rule matches each with its test session. An item is
- * named by its `qti-assessment-item-ref`'s identifier, resolved through the sitting's test to its
- * document and item session; a candidate session's `k` is read in the statement, never passed. A
- * move of a sitting's candidate sessions (entering, presenting, suspending, ending) whose sitting
- * is not in the state it needs writes nothing and answers `unchanged`: a second tab, a double
- * start. A response is the delivery level's to judge: one outside a candidate session, or arriving
- * past its part's run-out and the in-flight grace, is refused, naming "Inside a candidate session"
- * or "Response in time" (`#delivery.ts`), whoever writes it. Each program reads back what it wrote,
- * and `standing`, each of its sittings' standing after it (`#ledger/sitting-queries.schema.ts`
- * sittingStandingOf), so a caller maps an `unchanged` outcome in the call's own transaction.
+ * (`#ledger/sitting-queries.schema.ts` sittingHeading, `{ stage }`, no learner: each rule's learner
+ * is the session's, pinned through the application's binding, `learnerPinOf`), which the
+ * application binds once per program to its own query of the sittings it may act on, edullm's the
+ * authenticated child's, so a sitting it names nothing of is unreachable, and every rule matches
+ * each with its test session. An item is named by its `qti-assessment-item-ref`'s identifier,
+ * resolved through the sitting's test to its document and item session; a candidate session's `k`
+ * is read in the statement, never passed. A move of a sitting's candidate sessions (entering,
+ * presenting, suspending, ending) whose sitting is not in the state it needs writes nothing and
+ * answers `unchanged`: a second tab, a double start. A response is the delivery level's to judge:
+ * one outside a candidate session, or arriving past its part's run-out and the in-flight grace, is
+ * refused, naming "Inside a candidate session" or "Response in time" (`#delivery.ts`), whoever
+ * writes it. Each program reads back what it wrote, and `standing`, each of its sittings' standing
+ * after it (`#ledger/sitting-queries.schema.ts` sittingStandingOf), so a caller maps an `unchanged`
+ * outcome in the call's own transaction.
  *
  * Builders over the delivery level: each builds a transition over the delivery level's layer,
  * which an application serves as an update program over its own level (`g.updateProgram`), its
@@ -123,7 +125,7 @@
  * admitting one: what arrives by a timed part's run-out and the in-flight grace, by the database's
  * stamp, is admitted, the latest save winning.
  */
-import * as g from "@bjornpagen/grizzle/schema"
+import * as g from "@bjornpagen/grizzle/schema";
 import { declaring, perLevel } from "#ledger/declaring.schema.ts";
 import { presenceGraceMicros } from "#ledger/delivery.schema.ts";
 import type { DeliveryLevel as DeliveryLevelOf } from "#ledger/delivery.schema.ts";
@@ -136,7 +138,12 @@ import {
   sittingStandingOf,
   takenHeading,
 } from "#ledger/sitting-queries.schema.ts";
-import { type RowsOf, sittingRowsAt, type SittingRows, type SittingsSource } from "#ledger/sittings-query.schema.ts";
+import {
+  type RowsOf,
+  sittingRowsAt,
+  type SittingRows,
+  type SittingsSource,
+} from "#ledger/sittings-query.schema.ts";
 import {
   asMicros,
   BrowserReading,
@@ -155,21 +162,21 @@ import { learnerPinOf, type AnyLearnerBinding } from "#ledger/ledger.schema.ts";
  * suspensions, budgets, presentations and end, a snapshot's given reading, the close's
  * `DefaultSubmission` of a presented member with no save, and its take's ranks of a shuffling
  * section's members, each closed, so a role's insert list names it; and its presence, since a
- * start, a resumption, a presentation, a save and an answer are each a sign of presence
- * ({@link presenceWrites}): the window, the sitting's and its session's latest window and the part
- * clocks a sign puts, `Presence`, `PresenceLatest`, `PresenceSessionLast` and `PartClock` its
- * write list names, and the stretch a roll banks. A save is its snapshot alone, of kind `save`; a
- * snapshot, a default submission and a grade's predecessor are the graded writes'
- * (`#ledger/grading/writes.schema.ts` gradeWrites), which every role that writes a sitting's programs
- * holds beside these, since every attempt is graded in the write that records it. A sign updates
- * those open relations in place, under the child's exclusive borrow (the learner's unit), so a
- * save, a presentation or an answer that overlaps a beacon of its sitting waits for it and reads
- * what it committed: no sign aborts, and a sign whose reading the beacon's window already reaches
- * adds nothing. That is why the open decision on that abort (spec reading `part-time-on-screen`)
- * is moot here; the decision itself is still open. An application's close
- * (`suspendTest`) that began before a beacon committed first, the beacon's reading past the
- * close's stamp, is refused by "Window in its session": its session's last window would end after
- * its suspension. The close sent again is stamped after the beacon and admitted; no sign is ever
+ * start, a resumption, a presentation, a save and an answer are each a sign of presence ({@link
+ * presenceWrites}): the window, the sitting's and its session's latest window and the part clocks a
+ * sign puts, `Presence`, `PresenceLatest`, `PresenceSessionLast` and `PartClock` its write list
+ * names, and the stretch a roll banks. A save is its snapshot alone, of kind `save`; a snapshot, a
+ * default submission and a grade's predecessor are the graded writes'
+ * (`#ledger/grading/writes.schema.ts` gradeWrites), which every role that writes a sitting's
+ * programs holds beside these, since every attempt is graded in the write that records it. A sign
+ * updates those open relations in place, under the child's exclusive borrow (the learner's unit),
+ * so a save, a presentation or an answer that overlaps a beacon of its sitting waits for it and
+ * reads what it committed: no sign aborts, and a sign whose reading the beacon's window already
+ * reaches adds nothing. That is why the open decision on that abort (spec reading
+ * `part-time-on-screen`) is moot here; the decision itself is still open. An application's close
+ * (`suspendTest`) that began before a beacon committed first, the beacon's reading past the close's
+ * stamp, is refused by "Window in its session": its session's last window would end after its
+ * suspension. The close sent again is stamped after the beacon and admitted; no sign is ever
  * refused for it.
  */
 export const sittingWrites = {
@@ -214,9 +221,10 @@ export const presenceWrites = {
 /**
  * The delivery level the builders write over (`#ledger/delivery.ts` deliveryOf), of any root and
  * any learner type: its layer, which every query and transition is over (`delivery.layer`), its
- * relations by name, which every rule reads (`delivery.relations`), and its learner type, which
- * the pinned learner of every rule is typed by (`delivery.learner.type`); no parameter or head names one. A level's relations are
- * named by their own names, whatever its root, so one builder serves every installation.
+ * relations by name, which every rule reads (`delivery.relations`), and its learner type, which the
+ * pinned learner of every rule is typed by (`delivery.learner.type`); no parameter or head names
+ * one. A level's relations are named by their own names, whatever its root, so one builder serves
+ * every installation.
  */
 export type DeliveryLevel = DeliveryLevelOf<string, AnyLearnerBinding>;
 
@@ -240,18 +248,19 @@ export type DeliveryRead = Parameters<
  */
 export type OuterTerm<F extends g.FieldType<g.Scalar>> = g.Expr<F["ty"], never>;
 
-
 /**
- * The half-open range `[lower, upper)` of two moments of a presence window or a part's stretch (`Presence.during`,
- * `PartClock.during`): v1's head producer `r.range(lower, upper)`, whose "none where the end is not after the start"
- * each rule that writes one states itself, `select(g.lt(lower, upper))`.
+ * The half-open range `[lower, upper)` of two moments of a presence window or a part's stretch
+ * (`Presence.during`, `PartClock.during`): v1's head producer `r.range(lower, upper)`, whose "none
+ * where the end is not after the start" each rule that writes one states itself,
+ * `select(g.lt(lower, upper))`.
  *
- * It is the range's own text, `[lower,upper)`, cast to the range type: PostgreSQL parses the endpoints back at run time,
- * so the stored range is exactly `[lower, upper)`, and a text it cannot parse raises rather than storing another value.
- * Each moment's text is its int8's digits.
+ * It is the range's own text, `[lower,upper)`, cast to the range type: PostgreSQL parses the
+ * endpoints back at run time, so the stored range is exactly `[lower, upper)`, and a text it cannot
+ * parse raises rather than storing another value. Each moment's text is its int8's digits.
  *
- * PENDING(EMPTY-ENUMS g.rangeOf/g.boundedRange, cut 2): grizzle's range constructor `g.rangeOf(lower, upper)`
- * (int8range `[lower, upper)` over a refinement endpoint, `lower < upper` proved) replaces the cast, a hard cutover.
+ * PENDING(EMPTY-ENUMS g.rangeOf/g.boundedRange, cut 2): grizzle's range constructor
+ * `g.rangeOf(lower, upper)` (int8range `[lower, upper)` over a refinement endpoint, `lower < upper`
+ * proved) replaces the cast, a hard cutover.
  *
  * @param lower - The range's first moment, included.
  * @param upper - The moment past its last, excluded.
@@ -263,7 +272,10 @@ const momentRange = <V extends string, W extends string>(
 ): g.Expr<readonly ["range", MomentTy], V | W> =>
   g.cast(
     g.range(Moment),
-    g.concat(g.concat(g.concat(g.concat("[", g.cast(g.str.any, lower)), ","), g.cast(g.str.any, upper)), ")"),
+    g.concat(
+      g.concat(g.concat(g.concat("[", g.cast(g.str.any, lower)), ","), g.cast(g.str.any, upper)),
+      ")",
+    ),
   );
 
 /**
@@ -278,8 +290,8 @@ type ItemRefTy = (typeof QtiIdentifier)["ty"];
 
 /**
  * A rule over the delivery level's relations, as a read hands it to its body: what a body shared by
- * a read's two forms is written on, its sittings given to it by each form (a transition's `sittings`
- * relation parameter, a served read's sittings query by `.over`).
+ * a read's two forms is written on, its sittings given to it by each form (a transition's
+ * `sittings` relation parameter, a served read's sittings query by `.over`).
  */
 type DeliveryRule = Parameters<g.RuleBody<DeliveryNames, g.NoParams, object>>[0];
 
@@ -359,13 +371,17 @@ const responseTargetRules = (delivery: DeliveryLevel) => {
       return r
         .atom(pin.mapping, bindings)
         .atom(member, { package: pkg, path, stage })
-        .select(r.antijoin(f.ResponseSnapshot, { child, kind: "attempt", package: pkg, path, stage }))
+        .select(
+          r.antijoin(f.ResponseSnapshot, { child, kind: "attempt", package: pkg, path, stage }),
+        )
         .project({ package: pkg, path, stage });
     },
     unlimited: (r: DeliveryRule, member: MemberRows, item: g.Expr<ItemRefTy, never>) => {
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
       const { stage, package: pkg, path } = r.vars({ unlimitedResponse: member }).unlimitedResponse;
-      const { package: testPackage, path: test } = r.vars({ unlimitedTest: f.TestSession }).unlimitedTest;
+      const { package: testPackage, path: test } = r.vars({
+        unlimitedTest: f.TestSession,
+      }).unlimitedTest;
 
       return r
         .atom(pin.mapping, bindings)
@@ -413,7 +429,9 @@ export const responseTargetParamsOf = (delivery: DeliveryLevel) => {
 export const responseTargetOf = <N extends string, S extends g.AnyQueryProgram>(
   delivery: DeliveryLevel,
   source: SittingsSource<N, S> &
-    ("item" extends keyof S["params"] ? { readonly "a sittings query of a response's read declares no item": never } : unknown),
+    ("item" extends keyof S["params"]
+      ? { readonly "a sittings query of a response's read declares no item": never }
+      : unknown),
 ) => {
   const rule = sittingMemberRule(delivery);
   const params = { ...source.sittings.params, item: QtiIdentifier };
@@ -508,8 +526,8 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * of the last section of the last test part"), so the move into a later part is the end of every
    * part it leaves, written at the move's own instant, with nothing between them: no screen, no
    * call of its own. The graded write the move is part of closes what each end submits
-   * (`#ledger/grading/writes.schema.ts` closeOf): in an individual linear part nothing, its member on
-   * screen having its attempt already ("In turn": moving on submits, a skip with no response).
+   * (`#ledger/grading/writes.schema.ts` closeOf): in an individual linear part nothing, its member
+   * on screen having its attempt already ("In turn": moving on submits, a skip with no response).
    */
   const crossedParts = g
     .query("crossedParts", delivery.layer)
@@ -662,9 +680,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
     q.over([standing]).rule((r, _p, [standings]) => {
       const { stage, standing: is } = r.vars({ standing: standings }).standing;
 
-      return r
-        .atom(standings, { stage, standing: is })
-        .project({ stage, standing: is });
+      return r.atom(standings, { stage, standing: is }).project({ stage, standing: is });
     });
 
   /**
@@ -683,18 +699,16 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
         .atom(pin.mapping, bindings)
         .atom(sittings, { stage })
         .atom(f.TestSession, { child, package: pkg, path, stage })
-        .select(
-          g.and(r.antijoin(open, { stage }), r.antijoin(f.SittingEnd, { child, stage })),
-        )
+        .select(g.and(r.antijoin(open, { stage }), r.antijoin(f.SittingEnd, { child, stage })))
         .project({ package: pkg, path, stage });
     });
 
   /**
-   * Each member of a test with an adaptive section before it (`AdaptiveSection`), by its item
-   * ref's place, `start`: what the take never places, since its place follows an engine's order
-   * (a pool item's, its presentation's; a static member's, the end of the section's candidate
-   * session; `#ledger/test-laws.schema.ts` "Members placed"). A pool item is after its own section, so
-   * every pool item is one.
+   * Each member of a test with an adaptive section before it (`AdaptiveSection`), by its item ref's
+   * place, `start`: what the take never places, since its place follows an engine's order (a pool
+   * item's, its presentation's; a static member's, the end of the section's candidate session;
+   * `#ledger/test-laws.schema.ts` "Members placed"). A pool item is after its own section, so every
+   * pool item is one.
    */
   const pastAdaptive = g.query("pastAdaptive", delivery.layer).rule((r) => {
     const {
@@ -714,9 +728,9 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
   /**
    * The ranks of the take's members in shuffling sections, by each member's item, its package and
    * its document, each with its section's place: each member's from its decision's seed over the
-   * test's package and its item ref's identifier (the
-   * `#ledger/ordering.schema.ts` orderingRank, keyed as plate's digests are), so its sitting presents the
-   * section in a draw of its own, the same at every read of the sitting.
+   * test's package and its item ref's identifier (the `#ledger/ordering.schema.ts` orderingRank,
+   * keyed as plate's digests are), so its sitting presents the section in a draw of its own, the
+   * same at every read of the sitting.
    */
   const takenRanked = g
     .query("takenRanked", delivery.layer)
@@ -773,14 +787,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
     .query("takenRanks", delivery.layer)
     .over([takenRanked], {})
     .rule((r, _p, [ranked]) => {
-      const {
-        stage,
-        package: pkg,
-        path,
-        rank,
-        ref,
-        section,
-      } = r.vars({ rank: ranked }).rank;
+      const { stage, package: pkg, path, rank, ref, section } = r.vars({ rank: ranked }).rank;
 
       return r
         .atom(ranked, { package: pkg, path, rank, ref, section, stage })
@@ -1056,12 +1063,13 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
 
   /**
    * The entries a call makes, the entries a start or a resumption reads ({@link startTest}'s
-   * `entries`, {@link entering}'s and {@link showing}'s own): each a sitting by its key ({@link sittingHeading}) with
-   * the item, its package and its document, of the member its next candidate session presents, the
-   * member as the ledger names it (`TestPresented`, `MemberPlace`, `ItemSession`): the test's
-   * package, or the one a `qti-package:` item ref names (spec reading `package-item-ref`). An
-   * entry reads {@link firstEntries} at a start and {@link lastEntries} at a resumption, a show
-   * {@link namedEntries}, and an application binds {@link startTest}'s to the entries its call makes.
+   * `entries`, {@link entering}'s and {@link showing}'s own): each a sitting by its key ({@link
+   * sittingHeading}) with the item, its package and its document, of the member its next candidate
+   * session presents, the member as the ledger names it (`TestPresented`, `MemberPlace`,
+   * `ItemSession`): the test's package, or the one a `qti-package:` item ref names (spec reading
+   * `package-item-ref`). An entry reads {@link firstEntries} at a start and {@link lastEntries} at a
+   * resumption, a show {@link namedEntries}, and an application binds {@link startTest}'s to the
+   * entries its call makes.
    */
   const entryHeading = {
     ...sittingHeading,
@@ -1343,11 +1351,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
       }),
       u.insert(f.TestPresented, (r) => {
         const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
-        const {
-          stage,
-          package: pkg,
-          path,
-        } = r.vars({ startedMember: starting }).startedMember;
+        const { stage, package: pkg, path } = r.vars({ startedMember: starting }).startedMember;
 
         return r
           .atom(pin.mapping, bindings)
@@ -1463,8 +1467,8 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * A sitting's entry, a start or a resumption, in one stratum and one statement per relation, its
    * arms disjoint by construction: their guards are one fact, the sitting's first candidate session
    * (`TestVisit` at `k` 0), negated in the start's arm ({@link startingSitting}) and held in the
-   * resumption's ({@link resumingSitting}), so no sitting satisfies both, and each relation's insert
-   * is one change of two branches (grizzle's `mergedChanges`) read back once.
+   * resumption's ({@link resumingSitting}), so no sitting satisfies both, and each relation's
+   * insert is one change of two branches (grizzle's `mergedChanges`) read back once.
    *
    * - The start: a sitting never entered, its moment, its first candidate session (`k` 0) and the
    *   member its sitting places first ({@link firstEntries}) presented in it. A timed part's
@@ -1535,7 +1539,13 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    */
   const presentedBack = (q: DeliveryRead) =>
     q.rule((r) => {
-      const { child, stage, k, package: pkg, path } = r.vars({
+      const {
+        child,
+        stage,
+        k,
+        package: pkg,
+        path,
+      } = r.vars({
         presentedMember: g.added(f.TestPresented),
       }).presentedMember;
 
@@ -1547,7 +1557,8 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
   /**
    * The candidate's move to the member `item` names, in its sitting's open candidate session, and
    * the end of every part the move leaves ({@link crossedParts}), at its instant: the graded
-   * presentation's first stratum (`#ledger/grading/writes.schema.ts` presentGradedOf), never served alone.
+   * presentation's first stratum (`#ledger/grading/writes.schema.ts` presentGradedOf), never served
+   * alone.
    */
   const presentItem = g
     .transition(delivery.layer)
@@ -1586,22 +1597,26 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
   /**
    * A page's show of the member `item` names, in one stratum and one statement per relation, its
    * arms disjoint by construction: their guards are one fact, the sitting's open candidate session
-   * ({@link openVisit} over the call's `sittings`), negated in the resumption's arm ({@link
-   * resumingSitting}, through {@link closedSitting}) and held in the presentation's ({@link
-   * memberTarget}), so no sitting satisfies both, and each relation's insert is one change of two
-   * branches (grizzle's `mergedChanges`) read back once.
+   * ({@link openVisit} over the call's `sittings`), negated in the resumption's arm
+   * ({@link
+   * resumingSitting}, through {@link closedSitting}) and held in the presentation's
+   * ({@link
+   * memberTarget}), so no sitting satisfies both, and each relation's insert is one change
+   * of two branches (grizzle's `mergedChanges`) read back once.
    *
-   * - The resumption: a suspended sitting's next candidate session presenting the member `item`
-   *   names ({@link namedEntries}), as {@link entering}'s resumption arm writes it ({@link
+   * - The resumption: a suspended sitting's next candidate session presenting the member `item` names
+   *   ({@link namedEntries}), as {@link entering}'s resumption arm writes it
+   *   ({@link
    *   resumption}).
-   * - The presentation: the candidate's move to that member in the sitting's open candidate
-   *   session, and the end of every part the move leaves ({@link crossedParts}), at its instant.
+   * - The presentation: the candidate's move to that member in the sitting's open candidate session,
+   *   and the end of every part the move leaves ({@link crossedParts}), at its instant.
    *
    * It reads back each member presented (`presented`) and each sitting's standing (`standing`),
    * each once; a sitting never entered or ended is neither arm's, and its call writes nothing and
    * answers `unchanged`. `showTest` is it with its sign of presence ({@link presenceAt}), one
    * stratum after it: the graded show's first strata (`#ledger/grading/writes.ts` showGradedOf),
-   * never served alone, since a part it ends is closed and graded in that write ("Ended on a read").
+   * never served alone, since a part it ends is closed and graded in that write ("Ended on a
+   * read").
    *
    * PENDING(EMPTY-ENUMS g.rangeOf/g.boundedRange, cut 2): its sign of presence puts a window by
    * {@link momentRange}'s cast, so it stays unserved until grizzle's range constructor replaces it.
@@ -1669,9 +1684,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
             suspendedVisit: g.added(f.TestSuspension),
           }).suspendedVisit;
 
-          return r
-            .atom(g.added(f.TestSuspension), { child, k, stage })
-            .project({ k, stage });
+          return r.atom(g.added(f.TestSuspension), { child, k, stage }).project({ k, stage });
         }),
       ),
       u.readBack("standing", standingBack),
@@ -1794,7 +1807,10 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
         .atom(latest, { during, k: latestK, n, stage })
         .atom(f.TestVisit, { at: began, child, k, stage })
         .select(
-          g.or(g.ne(latestK, k), g.le(g.add(g.upper(during), presenceGraceMicros), g.cast(g.int8, reading))),
+          g.or(
+            g.ne(latestK, k),
+            g.le(g.add(g.upper(during), presenceGraceMicros), g.cast(g.int8, reading)),
+          ),
         )
         .project({
           began,
@@ -1869,7 +1885,12 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
         .atom(pin.mapping, bindings)
         .atom(windows, { end, n, stage, start })
         .atom(readings, { part, stage, start: partStart })
-        .select(g.and(r.antijoin(f.PartClock, { child, part, stage }), g.lt(g.cast(g.int8, lower), g.cast(g.int8, end))))
+        .select(
+          g.and(
+            r.antijoin(f.PartClock, { child, part, stage }),
+            g.lt(g.cast(g.int8, lower), g.cast(g.int8, end)),
+          ),
+        )
         .project({
           banked: f.PartClock.heading.banked.of(g.Decimal.ofInteger(0n)),
           during: momentRange(lower, end),
@@ -1891,7 +1912,10 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
         .atom(readings, { part, stage })
         .atom(f.PartClock, { banked, child, during, n, part, stage, window })
         .select(
-          g.and(g.gt(g.cast(g.int8, end), g.cast(g.int8, g.upper(during))), g.lt(g.cast(g.int8, g.lower(during)), g.cast(g.int8, end))),
+          g.and(
+            g.gt(g.cast(g.int8, end), g.cast(g.int8, g.upper(during))),
+            g.lt(g.cast(g.int8, g.lower(during)), g.cast(g.int8, end)),
+          ),
         )
         .project({
           banked,
@@ -1904,12 +1928,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
     })
     .rule((r, _p, [windows, readings]) => {
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
-      const {
-        stage,
-        n: window,
-        start,
-        end,
-      } = r.vars({ rolledWindow: windows }).rolledWindow;
+      const { stage, n: window, start, end } = r.vars({ rolledWindow: windows }).rolledWindow;
       const { part } = r.vars({ rolledPart: readings }).rolledPart;
       const { banked, during, n, window: was } = r.vars({ rolledClock: f.PartClock }).rolledClock;
 
@@ -1957,7 +1976,10 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
         .atom(f.PartClock, { banked, child, during, n, part, stage, window })
         .atom(f.PartStop, { at: stop, child, part, stage })
         .select(
-          g.and(g.lt(g.cast(g.int8, g.upper(during)), to), g.lt(g.cast(g.int8, g.lower(during)), g.cast(g.int8, upper))),
+          g.and(
+            g.lt(g.cast(g.int8, g.upper(during)), to),
+            g.lt(g.cast(g.int8, g.lower(during)), g.cast(g.int8, upper)),
+          ),
         )
         .project({
           banked,
@@ -1970,12 +1992,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
     })
     .rule((r, _p, [windows]) => {
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
-      const {
-        stage,
-        n: window,
-        start,
-        end,
-      } = r.vars({ closedNewWindow: windows }).closedNewWindow;
+      const { stage, n: window, start, end } = r.vars({ closedNewWindow: windows }).closedNewWindow;
       const { part, at: partStart } = r.vars({ closedNewStart: f.PartStart }).closedNewStart;
       const { at: stop } = r.vars({ closedNewStop: f.PartStop }).closedNewStop;
       const from = g.greatest(g.cast(g.int8, start), partStart);
@@ -2031,16 +2048,16 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
     });
 
   /**
-   * A sign of presence at `now`, the database's clock at the call's transaction, which the
-   * program reads itself ({@link signReadings}), in each of the call's sittings' open candidate session: the
-   * one rule every sign takes, a beacon's, a start's, a resumption's, a presentation's, a save's
-   * and an answer's alike (QTI 3.0.1 §2.8.5: a part's time is "the durations of all the item
-   * sessions plus any other time spent navigating that part of the test"). One put of the window
-   * it grows or opens ({@link signWindows}, `Presence`) and of the sitting's latest window
+   * A sign of presence at `now`, the database's clock at the call's transaction, which the program
+   * reads itself ({@link signReadings}), in each of the call's sittings' open candidate session:
+   * the one rule every sign takes, a beacon's, a start's, a resumption's, a presentation's, a
+   * save's and an answer's alike (QTI 3.0.1 §2.8.5: a part's time is "the durations of all the item
+   * sessions plus any other time spent navigating that part of the test"). One put of the window it
+   * grows or opens ({@link signWindows}, `Presence`) and of the sitting's latest window
    * (`PresenceLatest`), and of the clock of every part the window moves ({@link presenceClocks}),
-   * each a few key probes whatever the sitting's history. A sign whose reading the sitting's
-   * latest window already reaches, or of a sitting with no open candidate session, writes nothing.
-   * A window is no moment of the sitting's clock, so it ends no presentation's span.
+   * each a few key probes whatever the sitting's history. A sign whose reading the sitting's latest
+   * window already reaches, or of a sitting with no open candidate session, writes nothing. A
+   * window is no moment of the sitting's clock, so it ends no presentation's span.
    */
   const overPresence = g
     .transition(delivery.layer)
@@ -2050,16 +2067,23 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * The changes of a sign of presence ({@link presenceAt}), shared by the beacon ({@link
    * beaconTest}), which reads back what they put.
    *
-   * PENDING(N-GRANTS-WRITES mapped pins, cut 1): each put (Presence, PresenceLatest, PresenceSessionLast, PartClock) is a
-   * learner's put, its key pinned through the learner mapping (learnerPinOf).
+   * PENDING(N-GRANTS-WRITES mapped pins, cut 1): each put (Presence, PresenceLatest,
+   * PresenceSessionLast, PartClock) is a learner's put, its key pinned through the learner mapping
+   * (learnerPinOf).
    *
    * @param u - The transition's update.
    * @returns The changes.
    */
-  const presenceChanges: Parameters<typeof overPresence.changes>[0] = (u, _p, [windows, clocks, stretches]) => [
+  const presenceChanges: Parameters<typeof overPresence.changes>[0] = (
+    u,
+    _p,
+    [windows, clocks, stretches],
+  ) => [
     u.put(f.Presence, (r) => {
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
-      const { began, stage, k, n, priorEnd, priorK, start, end } = r.vars({ signWindow: windows }).signWindow;
+      const { began, stage, k, n, priorEnd, priorK, start, end } = r.vars({
+        signWindow: windows,
+      }).signWindow;
 
       return r
         .atom(pin.mapping, bindings)
@@ -2080,13 +2104,19 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
       const { stage, k, n } = r.vars({ signLatest: windows }).signLatest;
 
-      return r.atom(pin.mapping, bindings).atom(windows, { k, n, stage }).project({ child, k, n, stage });
+      return r
+        .atom(pin.mapping, bindings)
+        .atom(windows, { k, n, stage })
+        .project({ child, k, n, stage });
     }),
     u.put(f.PresenceSessionLast, (r) => {
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
       const { stage, k, n } = r.vars({ signSessionLast: windows }).signSessionLast;
 
-      return r.atom(pin.mapping, bindings).atom(windows, { k, n, stage }).project({ child, k, n, stage });
+      return r
+        .atom(pin.mapping, bindings)
+        .atom(windows, { k, n, stage })
+        .project({ child, k, n, stage });
     }),
     u.put(f.PartClock, (r) => {
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
@@ -2099,7 +2129,9 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
     }),
     u.insert(f.PartStretch, (r) => {
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
-      const { before, during, n, part, stage, window } = r.vars({ signStretch: stretches }).signStretch;
+      const { before, during, n, part, stage, window } = r.vars({
+        signStretch: stretches,
+      }).signStretch;
 
       return r
         .atom(pin.mapping, bindings)
@@ -2198,9 +2230,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
         q.rule((r) => {
           const { child, stage, k, part } = r.vars({ endedPart: g.added(f.PartEnd) }).endedPart;
 
-          return r
-            .atom(g.added(f.PartEnd), { child, k, part, stage })
-            .project({ k, part, stage });
+          return r.atom(g.added(f.PartEnd), { child, k, part, stage }).project({ k, part, stage });
         }),
       ),
       u.readBack("standing", standingBack),
@@ -2212,11 +2242,12 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * response's item session (`responseTarget`), at its stamped instant: a save's; an answer's are
    * the same rows.
    *
-   * PENDING(grizzle ICE 2, fixed by f3f5e46e in grizzle's cohort 2, not at 210968a6): a value's `at` is its snapshot's
-   * instant, which no caller states and these inserts do not project; their form is a stratum after the snapshot,
-   * each row at the exact key of `g.added(ResponseSnapshot)` joined with its value list (lane-la-stamp-responses),
-   * which 210968a6's planner refuses (GZ0920, docs/grizzle-findings.md). Not a stamp: the evaluator's later call
-   * writes an attempt's outcome values into these relations at the attempt's stored instant.
+   * PENDING(grizzle ICE 2, fixed by f3f5e46e in grizzle's cohort 2, not at 210968a6): a value's
+   * `at` is its snapshot's instant, which no caller states and these inserts do not project; their
+   * form is a stratum after the snapshot, each row at the exact key of `g.added(ResponseSnapshot)`
+   * joined with its value list (lane-la-stamp-responses), which 210968a6's planner refuses (GZ0920,
+   * docs/grizzle-findings.md). Not a stamp: the evaluator's later call writes an attempt's outcome
+   * values into these relations at the attempt's stored instant.
    */
   const snapshotValues = g
     .transition(delivery.layer)
@@ -2296,7 +2327,9 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * A transition's start over a response's item session ({@link responseTarget}), read over its
    * parameters, the call's `sittings` and its `item`, and the browser's reading `given`.
    */
-  const overResponse = g.transition(delivery.layer).over([responseTarget], { given: BrowserReading });
+  const overResponse = g
+    .transition(delivery.layer)
+    .over([responseTarget], { given: BrowserReading });
 
   /**
    * The read-back `snapshot` of a save, over the state after the call: the response snapshot the
@@ -2362,11 +2395,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
       ...givenOf(u, p, [response]),
       u.insert(f.SavedOn, (r, q) => {
         const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
-        const {
-          package: pkg,
-          path,
-          stage,
-        } = r.vars({ admittedSave: response }).admittedSave;
+        const { package: pkg, path, stage } = r.vars({ admittedSave: response }).admittedSave;
         const { prior: read } = r.vars({ admittedPrior: q.savedOn }).admittedPrior;
         const { at: prior } = r.vars({ admittedAttempt: f.ResponseSnapshot }).admittedAttempt;
 
@@ -2387,11 +2416,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
       }),
       u.insert(f.SavedFirst, (r, q) => {
         const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
-        const {
-          package: pkg,
-          path,
-          stage,
-        } = r.vars({ admittedFirst: response }).admittedFirst;
+        const { package: pkg, path, stage } = r.vars({ admittedFirst: response }).admittedFirst;
 
         return r
           .atom(pin.mapping, bindings)
@@ -2456,7 +2481,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
 
         return r
           .atom(pin.mapping, bindings)
-          .atom(response, {  })
+          .atom(response, {})
           .atom(next, { item: nextItem })
           .atom(member, { stage })
           .project({ child, stage });
@@ -2473,7 +2498,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
 
         return r
           .atom(pin.mapping, bindings)
-          .atom(response, {  })
+          .atom(response, {})
           .atom(next, { item: nextItem })
           .atom(member, { k, package: pkg, path, stage })
           .project({ child, k, package: pkg, path, stage });
@@ -2523,7 +2548,14 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
 
           return r
             .atom(member, { package: pkg, path, stage })
-            .atom(g.added(f.ResponseSnapshot), { at, child, kind: "attempt", package: pkg, path, stage })
+            .atom(g.added(f.ResponseSnapshot), {
+              at,
+              child,
+              kind: "attempt",
+              package: pkg,
+              path,
+              stage,
+            })
             .project({ at, package: pkg, path, stage });
         }),
       ),

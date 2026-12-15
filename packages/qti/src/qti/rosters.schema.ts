@@ -1,4 +1,4 @@
-import * as g from "@bjornpagen/grizzle/schema"
+import * as g from "@bjornpagen/grizzle/schema";
 import type { ServedType } from "#qti/qti/rosters.ts";
 
 /**
@@ -12,7 +12,8 @@ export const natural = g.natural;
  *
  * @see {@link https://www.w3.org/TR/xml/#NT-Char | XML 1.0, Char}
  */
-export const charsPattern = "^[\\t\\n\\r\\u{20}-\\u{D7FF}\\u{E000}-\\u{FFFD}\\u{10000}-\\u{10FFFF}]*$";
+export const charsPattern =
+  "^[\\t\\n\\r\\u{20}-\\u{D7FF}\\u{E000}-\\u{FFFD}\\u{10000}-\\u{10FFFF}]*$";
 
 /**
  * {@link charsPattern} as a grizzle pattern: what {@link Chars} matches, and what every
@@ -36,7 +37,9 @@ export const Chars = g.str.matching(CharsPattern);
  */
 export const DocumentRoot = g.enumeration("DocumentRoot", ["item", "stimulus", "test"]);
 
-/** {@link BaseType}'s values, in its order. */
+/**
+ * {@link BaseType}'s values, in its order.
+ */
 export const baseTypeValues = [
   "boolean",
   "integer",
@@ -58,13 +61,10 @@ export const baseTypeValues = [
  */
 export const BaseType = g.enumeration("BaseType", baseTypeValues);
 
-/** {@link Cardinality}'s values, in its order. */
-export const cardinalityValues = [
-  "single",
-  "multiple",
-  "ordered",
-  "record",
-] as const;
+/**
+ * {@link Cardinality}'s values, in its order.
+ */
+export const cardinalityValues = ["single", "multiple", "ordered", "record"] as const;
 
 /**
  * A variable's cardinality, each spelled as its lexical form (QTI 3.0.1 Table 4.5.3).
@@ -120,7 +120,9 @@ export const OperandKind = g.enumeration("OperandKind", [
   "other",
 ]);
 
-/** {@link InteractionKind}'s values, in its order. */
+/**
+ * {@link InteractionKind}'s values, in its order.
+ */
 export const interactionKindValues = [
   "qti-associate-interaction",
   "qti-choice-interaction",
@@ -151,7 +153,9 @@ export const interactionKindValues = [
  */
 export const InteractionKind = g.unorderedEnumeration("InteractionKind", interactionKindValues);
 
-/** {@link NavigationMode}'s values, in its order. */
+/**
+ * {@link NavigationMode}'s values, in its order.
+ */
 export const navigationModeValues = ["linear", "nonlinear"] as const;
 
 /**
@@ -159,7 +163,9 @@ export const navigationModeValues = ["linear", "nonlinear"] as const;
  */
 export const NavigationMode = g.unorderedEnumeration("NavigationMode", navigationModeValues);
 
-/** {@link SubmissionMode}'s values, in its order. */
+/**
+ * {@link SubmissionMode}'s values, in its order.
+ */
 export const submissionModeValues = ["individual", "simultaneous"] as const;
 
 /**
@@ -218,7 +224,9 @@ export const MediaType = g.unorderedEnumeration("MediaType", [
  */
 export const ExtractorVersion = g.enumeration("ExtractorVersion", ["t1"]);
 
-/** {@link RubricView}'s values, in its order. */
+/**
+ * {@link RubricView}'s values, in its order.
+ */
 export const rubricViewValues = [
   "author",
   "candidate",
@@ -233,7 +241,9 @@ export const rubricViewValues = [
  */
 export const RubricView = g.unorderedEnumeration("RubricView", rubricViewValues);
 
-/** {@link ExternalScored}'s values, in its order. */
+/**
+ * {@link ExternalScored}'s values, in its order.
+ */
 export const externalScoredValues = ["human", "externalMachine"] as const;
 
 /**
@@ -306,15 +316,11 @@ export const RefKindRoot = g.constant(
  * What a scope-owning element is: an item's root, a test itself, a test part, a section, or a test
  * member (an item reference). Every time limit, session control and rubric block names one.
  */
-export const ScopeKind = g.enumeration("ScopeKind", [
-  "item",
-  "test",
-  "part",
-  "section",
-  "member",
-]);
+export const ScopeKind = g.enumeration("ScopeKind", ["item", "test", "part", "section", "member"]);
 
-/** {@link UndeliveredRule}'s values, in its order. */
+/**
+ * {@link UndeliveredRule}'s values, in its order.
+ */
 export const undeliveredRuleValues = [
   "test-undelivered-element",
   "test-section-rubric",

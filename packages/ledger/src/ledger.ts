@@ -1,8 +1,8 @@
 import type { RefusalCode } from "@qti-pie/processing";
 
 import type { SumValueOf } from "#ledger/scalars.ts";
-import type { CompileOutcome } from "#ledger/ledger.schema.ts"
-import type { AttemptProcessing, PriorGrade, Submission } from "#ledger/ledger.schema.ts"
+import type { CompileOutcome } from "#ledger/ledger.schema.ts";
+import type { AttemptProcessing, PriorGrade, Submission } from "#ledger/ledger.schema.ts";
 /**
  * An {@link AttemptProcessing} as a read gives it: `{ tag: "pending" }` or `{ tag: "processed",
  * completionStatus }`.
@@ -31,8 +31,6 @@ export const compiledOutcomeOf = (
     | { readonly ok: true }
     | { readonly ok: false; readonly refusal: { readonly code: RefusalCode } },
 ): keyof typeof CompileOutcome.value => (checked.ok ? "compiled" : checked.refusal.code);
-
-
 
 /**
  * The relations of a learner's item sessions, by name and by the mode a role writes each by: an

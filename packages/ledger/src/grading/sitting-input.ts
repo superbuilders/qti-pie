@@ -13,7 +13,7 @@
  *
  * @module
  */
-import type * as g from "@bjornpagen/grizzle/schema"
+import type * as g from "@bjornpagen/grizzle/schema";
 import { nameHexOf } from "@qti-pie/qti/qti/limits.ts";
 import {
   declaredAs,
@@ -54,9 +54,9 @@ import { itemKeyOf, sameItem } from "#ledger/item-of.ts";
 import type { ItemOf } from "#ledger/item-of.ts";
 
 /**
- * What an attempt submitted (`#ledger/grading/reads.schema.ts` submissionOf): its `submission`, a save, a
- * default submission or the values posted with it, and the submitted save's values by cardinality,
- * empty where it submitted no save.
+ * What an attempt submitted (`#ledger/grading/reads.schema.ts` submissionOf): its `submission`, a
+ * save, a default submission or the values posted with it, and the submitted save's values by
+ * cardinality, empty where it submitted no save.
  */
 export interface SubmissionRows {
   readonly savedMultiple: ValueRows["multiple"];
@@ -80,9 +80,9 @@ const savedRowsOf = (rows: SubmissionRows): ValueRows => ({
 });
 
 /**
- * A variable a CAT 1.0 engine fed, as a sitting's read attaches it (`#ledger/grading/reads.schema.ts`
- * fedTestOf, fedItemsOf): its identifier (`target`) and its latest feed's values, each by its place
- * `v` from 0, with the field of each a record holds.
+ * A variable a CAT 1.0 engine fed, as a sitting's read attaches it
+ * (`#ledger/grading/reads.schema.ts` fedTestOf, fedItemsOf): its identifier (`target`) and its
+ * latest feed's values, each by its place `v` from 0, with the field of each a record holds.
  */
 export interface FedRows {
   readonly fields: readonly { readonly field: string; readonly v: bigint }[];
@@ -144,10 +144,10 @@ export interface SubmitRows {
 }
 
 /**
- * An attempt a rebuild of a pending grade reads, as the read gives it (`#ledger/grading/reads.schema.ts`
- * pendingRowsOf): its key, its own values, the end of its own part at its instant (`ends`), the
- * ends that read it as pending (`pendingIn`), its processing, and what a rebuild of its grade
- * reads.
+ * An attempt a rebuild of a pending grade reads, as the read gives it
+ * (`#ledger/grading/reads.schema.ts` pendingRowsOf): its key, its own values, the end of its own
+ * part at its instant (`ends`), the ends that read it as pending (`pendingIn`), its processing, and
+ * what a rebuild of its grade reads.
  */
 export interface PendingRows extends ValueRows, SubmissionRows {
   readonly at: bigint;

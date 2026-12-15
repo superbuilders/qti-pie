@@ -1,5 +1,11 @@
-import * as g from "@bjornpagen/grizzle/schema"
-import { catInvalidRuleTerms, catOperationTerms, codeMajorTerms, codeMinorTerms, severityTerms } from "#ledger/cat/seam.schema.ts"
+import * as g from "@bjornpagen/grizzle/schema";
+import {
+  catInvalidRuleTerms,
+  catOperationTerms,
+  codeMajorTerms,
+  codeMinorTerms,
+  severityTerms,
+} from "#ledger/cat/seam.schema.ts";
 
 /**
  * The six operations between qti-pie and an engine (IM §5.2, §5.3), in the IM's order.

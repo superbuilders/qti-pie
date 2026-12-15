@@ -1,16 +1,16 @@
 /**
- * The sitting queries of a part's end and its close (`#ledger/grading/writes.schema.ts` closeOf) and
- * of the sitting programs (`#ledger/sitting-programs.schema.ts`). A read of a close is written once, as
- * rules over its sources, in two forms: a transition's (`…ParamsOf`), over the `sittings` (and
- * `parts`) relation parameters ({@link sittingHeading}, {@link partHeading}) a write binds to its
- * own; and a served read's (`…Of` over a `SittingsSource`), over the application's sittings (and
- * parts) query, bound at its parameters, which the read declares first, declared at the source's
- * layer, since a served query takes no relation parameter. Every rule's learner is the session's,
- * pinned through the application's binding (`learnerPinOf`): a sitting is matched by (that
- * learner, its `stage`), so another learner's sitting yields nothing, and no head names a learner,
- * since every row a read sees is that learner's: a reader takes `child` from its own pin.
+ * The sitting queries of a part's end and its close (`#ledger/grading/writes.schema.ts` closeOf)
+ * and of the sitting programs (`#ledger/sitting-programs.schema.ts`). A read of a close is written
+ * once, as rules over its sources, in two forms: a transition's (`…ParamsOf`), over the `sittings`
+ * (and `parts`) relation parameters ({@link sittingHeading}, {@link partHeading}) a write binds to
+ * its own; and a served read's (`…Of` over a `SittingsSource`), over the application's sittings
+ * (and parts) query, bound at its parameters, which the read declares first, declared at the
+ * source's layer, since a served query takes no relation parameter. Every rule's learner is the
+ * session's, pinned through the application's binding (`learnerPinOf`): a sitting is matched by
+ * (that learner, its `stage`), so another learner's sitting yields nothing, and no head names a
+ * learner, since every row a read sees is that learner's: a reader takes `child` from its own pin.
  */
-import * as g from "@bjornpagen/grizzle/schema"
+import * as g from "@bjornpagen/grizzle/schema";
 import { declaring, perLevel, perLevelNamed } from "#ledger/declaring.schema.ts";
 import { EntryPath, PackageName } from "@qti-pie/qti/qti/limits.schema.ts";
 import { DecisionSeed, SittingKey } from "#ledger/keys.schema.ts";
@@ -30,12 +30,13 @@ import { SittingStanding } from "#ledger/sittings.schema.ts";
 import { NavigationMode, SubmissionMode } from "@qti-pie/qti/qti/rosters.schema.ts";
 
 /**
- * The ledger's subject sittings, the `sittings` relation parameter every sitting builder reads and the head of the
- * sittings query every read factory takes: a sitting by its key, the stage that holds it (TestSession's for a test,
- * ItemSession's for an item's stage). It names no learner: a program's learner is the session's own, pinned through the
- * application's binding (`learnerPinOf`), and a sitting is matched to it by (that learner, `stage`), so a sitting that
- * is not the session's learner's reaches nothing. Each application binds it once per program to its own query (metis's
- * claim-pinned `sessionOpenSitting`).
+ * The ledger's subject sittings, the `sittings` relation parameter every sitting builder reads and
+ * the head of the sittings query every read factory takes: a sitting by its key, the stage that
+ * holds it (TestSession's for a test, ItemSession's for an item's stage). It names no learner: a
+ * program's learner is the session's own, pinned through the application's binding
+ * (`learnerPinOf`), and a sitting is matched to it by (that learner, `stage`), so a sitting that is
+ * not the session's learner's reaches nothing. Each application binds it once per program to its
+ * own query (metis's claim-pinned `sessionOpenSitting`).
  */
 export const sittingHeading = { stage: SittingKey } as const;
 
@@ -155,8 +156,9 @@ export const sittingStandingOf = perLevelNamed((queryName: string, delivery: Del
 
 /**
  * The sitting of the item session a call names by its `stage`, `package` and `path`, of the
- * session's learner (pinned, `learnerPinOf`), where the session is one: what a write over one attempt binds `sittings` to (an
- * evaluation, a person's value, an assertion), so it settles that attempt's sitting.
+ * session's learner (pinned, `learnerPinOf`), where the session is one: what a write over one
+ * attempt binds `sittings` to (an evaluation, a person's value, an assertion), so it settles that
+ * attempt's sitting.
  *
  * It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
@@ -235,11 +237,14 @@ export type ReadStart<P extends g.ParamSpecs> = g.QueryBody<DeliveryNames, P>;
 /**
  * A rule's parameters as a read over `P` hands them to it.
  */
-export type ReadParams<P extends g.ParamSpecs> = Parameters<g.RuleBody<DeliveryNames, P, object>>[1];
+export type ReadParams<P extends g.ParamSpecs> = Parameters<
+  g.RuleBody<DeliveryNames, P, object>
+>[1];
 
 /**
- * A rule over the delivery level's relations, as a read hands it to its body: what a body shared by a read's two forms
- * is written on, its rows given to it by each form (a served read's by its parameters, a transition's by `.over`).
+ * A rule over the delivery level's relations, as a read hands it to its body: what a body shared by
+ * a read's two forms is written on, its rows given to it by each form (a served read's by its
+ * parameters, a transition's by `.over`).
  */
 type DeliveryRule = Parameters<g.RuleBody<DeliveryNames, g.NoParams, object>>[0];
 
@@ -344,9 +349,9 @@ type SavesRows = RowsOf<ReturnType<typeof latestSavesParamsOf>>;
 
 /**
  * Each item session of the one sitting a call names by its key, `stage`, of the session's learner
- * (pinned, `learnerPinOf`), that has a save, with its latest save's instant: {@link latestSavesOf}'s derivation at one sitting, which
- * a read nested under a sitting's row binds to that row's key (a nested read binds a query's
- * scalar parameters, never its relation parameters).
+ * (pinned, `learnerPinOf`), that has a save, with its latest save's instant: {@link latestSavesOf}'s
+ * derivation at one sitting, which a read nested under a sitting's row binds to that row's key (a
+ * nested read binds a query's scalar parameters, never its relation parameters).
  *
  * It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
@@ -376,7 +381,6 @@ export const latestSavesAtOf = perLevelNamed((queryName: string, delivery: Deliv
 
   return declaring(built, [built]);
 });
-
 
 /**
  * The instant of each of the read's sittings' latest presentation.
@@ -594,7 +598,6 @@ const testPartsOf = perLevel((delivery: DeliveryLevel) => {
   return declaring(built, [built.linear, built.presented]);
 });
 
-
 /**
  * Each item session of the read's sittings with an attempt at or after its latest save.
  *
@@ -637,7 +640,8 @@ type AttemptedSinceRows = RowsOf<ReturnType<typeof attemptedSinceParamsOf>>;
  *   latest saves and attempts since them too.
  */
 const inProgressRules = (delivery: DeliveryLevel) => {
-  const { ItemSession, ResponseSnapshot, TestMember, TestSession, UnlimitedMember } = delivery.relations;
+  const { ItemSession, ResponseSnapshot, TestMember, TestSession, UnlimitedMember } =
+    delivery.relations;
   const pin = learnerPinOf(delivery.learner);
 
   return {
@@ -765,7 +769,9 @@ const inProgressParamsOf = (
     .query(queryName, delivery.layer)
     .over([saves, attemptedSince], { sittings: g.relationParam(sittingHeading) })
     .rule((r, p) => rules.unattempted(r, p.sittings))
-    .rule((r, p, [savesAt, attemptedSinceAt]) => rules.resaved(r, p.sittings, savesAt, attemptedSinceAt));
+    .rule((r, p, [savesAt, attemptedSinceAt]) =>
+      rules.resaved(r, p.sittings, savesAt, attemptedSinceAt),
+    );
 
   return declaring(query, [query, attemptedSince, saves]);
 };
@@ -807,11 +813,18 @@ const closingRules = (delivery: DeliveryLevel) => {
   const pin = learnerPinOf(delivery.learner);
 
   return {
-    presented: (r: DeliveryRule, sittings: SittingRows, ending: PartRows, inProgressAt: InProgressRows) => {
+    presented: (
+      r: DeliveryRule,
+      sittings: SittingRows,
+      ending: PartRows,
+      inProgressAt: InProgressRows,
+    ) => {
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
       const { stage, part } = r.vars({ presentedPart: ending }).presentedPart;
       const { package: pkg, path: test } = r.vars({ presentedTest: TestSession }).presentedTest;
-      const { package: itemPackage, path: item } = r.vars({ presentedShown: TestPresented }).presentedShown;
+      const { package: itemPackage, path: item } = r.vars({
+        presentedShown: TestPresented,
+      }).presentedShown;
 
       return r
         .atom(pin.mapping, bindings)
@@ -864,7 +877,11 @@ const closingRules = (delivery: DeliveryLevel) => {
  * @param saves - The source's latest saves ({@link latestSavesOf}).
  * @returns The read.
  */
-export const closingOf = <N extends string, S extends g.AnyQueryProgram, Q extends g.AnyQueryProgram>(
+export const closingOf = <
+  N extends string,
+  S extends g.AnyQueryProgram,
+  Q extends g.AnyQueryProgram,
+>(
   queryName: string,
   delivery: DeliveryLevel,
   source: SittingPartsSource<N, S, Q>,
@@ -925,7 +942,9 @@ export const closingParamsOf = (
       sittings: g.relationParam(sittingHeading),
     })
     .rule((r, p, [inProgressAt]) => rules.presented(r, p.sittings, p.parts, inProgressAt))
-    .rule((r, p, [inProgressAt, shownAt]) => rules.linear(r, p.sittings, p.parts, inProgressAt, shownAt));
+    .rule((r, p, [inProgressAt, shownAt]) =>
+      rules.linear(r, p.sittings, p.parts, inProgressAt, shownAt),
+    );
 
   return declaring(query, [query, testPartsOf(delivery), inProgress, shown]);
 };
@@ -942,7 +961,11 @@ export const closingParamsOf = (
  * @param source - The sittings and parts it reads and the layer it is declared at.
  * @returns The reads.
  */
-export const closeReadsOf = <N extends string, S extends g.AnyQueryProgram, Q extends g.AnyQueryProgram>(
+export const closeReadsOf = <
+  N extends string,
+  S extends g.AnyQueryProgram,
+  Q extends g.AnyQueryProgram,
+>(
   delivery: DeliveryLevel,
   source: SittingPartsSource<N, S, Q>,
 ) => {

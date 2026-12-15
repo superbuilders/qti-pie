@@ -1,10 +1,10 @@
 /**
- * The repair ids Timeback stores (`RepairRule` of `#qti-history/schema.schema.ts`) against the converter's
- * own record: every step id metis's QTICONVERT munge fired over TimeBack's items in census v7
- * (~/.cache/metis/QTICONVERT-scratch/lists/rules-fired-v7.txt, 2026-12-11: 87 alphatest-import
- * rules of the TimeBack profile, by their ids before any detail), qti-pie's fallbacks it names and
- * `convertTimeBackItem`'s tree steps, is a `RepairRule`, within its bound; a rule's detail text, a
- * lowercase rule or a bare word is not.
+ * The repair ids Timeback stores (`RepairRule` of `#qti-history/schema.schema.ts`) against the
+ * converter's own record: every step id metis's QTICONVERT munge fired over TimeBack's items in
+ * census v7 (~/.cache/metis/QTICONVERT-scratch/lists/rules-fired-v7.txt, 2026-12-11: 87
+ * alphatest-import rules of the TimeBack profile, by their ids before any detail), qti-pie's
+ * fallbacks it names and `convertTimeBackItem`'s tree steps, is a `RepairRule`, within its bound; a
+ * rule's detail text, a lowercase rule or a bare word is not.
  *
  * @module
  */

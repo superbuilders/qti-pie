@@ -12,10 +12,11 @@ import { toolchain } from "@bjornpagen/devtools/config";
  */
 export default toolchain({
   /**
-   * qti's one assertion module: the stored composition's decoder states the data it decodes at the composition's type
-   * unchecked. The text is the generator's own output of `composeFacts(vocabularies)`, which `production.test.ts` holds
-   * byte for byte, and checking every row's type again at load would spend the load the stored text saves (lane
-   * PANTRY-LOAD, 2026-12-09).
+   * Qti's one assertion module: the stored composition's decoder states the data it decodes at the
+   * composition's type unchecked. The text is the generator's own output of
+   * `composeFacts(vocabularies)`, which `production.test.ts` holds byte for byte, and checking
+   * every row's type again at load would spend the load the stored text saves (lane PANTRY-LOAD,
+   * 2026-12-09).
    */
   assertionModules: ["packages/qti/src/grammar/stored.ts"],
   bannedPackages: [],
@@ -23,10 +24,16 @@ export default toolchain({
   exceptions: [],
   packs: { web: { apps: {}, root: import.meta.dirname } },
   /**
-   * The source roots holding grizzle schema modules: beneath each, a `*.schema.ts` imports a sibling schema module as
-   * `./<name>.schema.ts`, grizzle's one admitted relative import (GZ0010).
+   * The source roots holding grizzle schema modules: beneath each, a `*.schema.ts` imports a
+   * sibling schema module as `./<name>.schema.ts`, grizzle's one admitted relative import
+   * (GZ0010).
    */
-  schemaModules: ["packages/ledger/src", "packages/processing/src", "packages/qti-history/src", "packages/qti/src"],
+  schemaModules: [
+    "packages/ledger/src",
+    "packages/processing/src",
+    "packages/qti-history/src",
+    "packages/qti/src",
+  ],
   rejected: {
     diagnostics: {},
     rules: {

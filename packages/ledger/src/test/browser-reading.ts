@@ -307,7 +307,10 @@ export const universeOf = (
       if (decl.kind === "relation") {
         add(decl.name, browserColumns(name, fields["heading"]));
       } else if (decl.kind === "query" && typeof fields["bind"] === "function") {
-        /** A query's heading is the one its `bind` hands a reader's atom; bound with no argument, it is built all the same. */
+        /**
+         * A query's heading is the one its `bind` hands a reader's atom; bound with no argument, it
+         * is built all the same.
+         */
         const bound: unknown = Reflect.apply(fields["bind"], value, [{}]);
         add(decl.name, browserColumns(name, isRecord(bound) ? bound["heading"] : undefined));
       } else if (
@@ -785,7 +788,9 @@ const walkSource = (w: Walk, source: D.Source, scope: Scope, at: At): Read => {
 
       return {
         columns: new Set(
-          [...w.universe.sumAttributes].filter((a) => a.startsWith(prefix)).map((a) => a.slice(prefix.length)),
+          [...w.universe.sumAttributes]
+            .filter((a) => a.startsWith(prefix))
+            .map((a) => a.slice(prefix.length)),
         ),
         source: `sum arm ${source.tag}`,
       };
@@ -798,8 +803,8 @@ const walkSource = (w: Walk, source: D.Source, scope: Scope, at: At): Read => {
 };
 
 /**
- * What a change writes, by name: a relation's own name, or a den root's request relation or request sequence by its
- * root, which no universe of the ledger types.
+ * What a change writes, by name: a relation's own name, or a den root's request relation or request
+ * sequence by its root, which no universe of the ledger types.
  *
  * @param target - The change's target.
  * @returns Its name.
@@ -1125,9 +1130,10 @@ const walkStrata = (
 };
 
 /**
- * Walks a declaration's lowered node. A function's body is the author's trusted SQL: a call passing it a
- * BrowserReading offends at the call, so its declaration is not walked; nor is a declaration that holds no expression
- * over rows (an enumeration, a lock group, claims, a principal, a login, an endpoint, a flow, a watch).
+ * Walks a declaration's lowered node. A function's body is the author's trusted SQL: a call passing
+ * it a BrowserReading offends at the call, so its declaration is not walked; nor is a declaration
+ * that holds no expression over rows (an enumeration, a lock group, claims, a principal, a login,
+ * an endpoint, a flow, a watch).
  */
 const walkLowered = (w: Walk, lowered: Lowered, at: At): void => {
   const { browser, sink, sources } = w.universe;
@@ -1346,7 +1352,10 @@ export const unitsOf = (roots: ReadonlyArray<readonly [string, unknown]>): Reado
     if (isDeclValue(value) && value.decl.kind !== "schema") {
       found.set(value, { label: `${value.decl.kind} ${value.decl.name}`, value });
     }
-    /** A layer's schema record (its members and its bases) is walked afresh: every level below is reached through it. */
+    /**
+     * A layer's schema record (its members and its bases) is walked afresh: every level below is
+     * reached through it.
+     */
     const below = Array.isArray(value["members"]) && Array.isArray(value["bases"]) ? 0 : depth + 1;
     for (const [key, inner] of Object.entries(value)) {
       walk(inner, root, path === "" ? key : `${path}.${key}`, below);
@@ -1368,8 +1377,8 @@ export interface Judged {
 /**
  * Every unit's verdict, and every declaration's a lowering refers to that no unit is (a query a
  * factory builds inside a program and binds there, never exporting it): each judged once, by
- * identity, so nothing a described program reads goes unwalked. The universe's learnt declarations grow as each
- * verdict lowers what its unit refers to: walked by index until no new one is learnt.
+ * identity, so nothing a described program reads goes unwalked. The universe's learnt declarations
+ * grow as each verdict lowers what its unit refers to: walked by index until no new one is learnt.
  *
  * @param universe - The universe.
  * @param units - The units.

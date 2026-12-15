@@ -16,7 +16,7 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema"
+import * as g from "@bjornpagen/grizzle/schema";
 
 /**
  * A media file of the package: its entry path and the digest of its bytes (`Media`).
@@ -40,8 +40,8 @@ export interface BundleTarget {
 /**
  * A test's structure as its package stores it: each row of its parts, direct sections, item refs,
  * rules and outcome declarations, the fields a read serves (`StructurePart` and its kin of
- * `#qti-history/schema.schema.ts`), without the package and path that key them. An item's or a stimulus's
- * is empty.
+ * `#qti-history/schema.schema.ts`), without the package and path that key them. An item's or a
+ * stimulus's is empty.
  */
 export interface BundleStructure {
   readonly attributes: readonly {

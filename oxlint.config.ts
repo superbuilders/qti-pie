@@ -382,8 +382,9 @@ const entryRefusesRendering: RestrictedImports = {
 /**
  * What a module a page loads may load beside its place's lists: from `effect` only what costs a
  * page little, no Schema, no Effect runtime, no Brand, and nothing but effect, arkregex, plate's
- * own modules, crust's regex and text entries and its XML name module, processing's value model and its lexical forms,
- * and the packages its place names as its own. A type-only import loads nothing.
+ * own modules, crust's regex and text entries and its XML name module, processing's value model and
+ * its lexical forms, and the packages its place names as its own. A type-only import loads
+ * nothing.
  *
  * @param own The packages beyond those the module may load, each by its specifier: the page's
  *   module that loads that package alone, as the math field's loads MathLive.
@@ -850,12 +851,14 @@ export default defineConfig(
     ceremony: [],
     environment: { library: [], readers: [] },
     /**
-     * What lint never reads: the vendored submodules, build output, the agents' folders, kept migrations, the modules
-     * `grizzle generate` writes beside each schema module (`*.schema.g.js`, `*.schema.g.d.ts`), plate's fixtures and the
-     * generated scripts; and the modules waiting on a decision, as `tools/install-gate.test.ts` lists
-     * them: `packages/checks/**`, grizzle v1's runtime, PENDING(Bjorn: checks keep/retire disposition), and plan-budget's
-     * `served.ts` and `calls.ts`, PENDING(plan-budget rewrite on qti's Next generated modules, Wed 16 Dec 18:00Z).
-     * `lint-config-paths.test.ts` fails on a listed path the tree no longer holds, so the list holds only what waits.
+     * What lint never reads: the vendored submodules, build output, the agents' folders, kept
+     * migrations, the modules `grizzle generate` writes beside each schema module (`*.schema.g.js`,
+     * `*.schema.g.d.ts`), plate's fixtures and the generated scripts; and the modules waiting on a
+     * decision, as `tools/install-gate.test.ts` lists them: `packages/checks/**`, grizzle v1's
+     * runtime, PENDING(Bjorn: checks keep/retire disposition), and plan-budget's `served.ts` and
+     * `calls.ts`, PENDING(plan-budget rewrite on qti's Next generated modules, Wed 16 Dec 18:00Z).
+     * `lint-config-paths.test.ts` fails on a listed path the tree no longer holds, so the list
+     * holds only what waits.
      */
     ignorePatterns: [
       "vendor/**",

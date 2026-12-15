@@ -10,7 +10,6 @@
  * at their declarations the same way.
  */
 
-
 /**
  * QTI 3.0.1's information model, the page every QTI source names an anchor of.
  */
@@ -867,5 +866,3 @@ export type LedgerLawName = keyof typeof ledgerLaws;
  * its own type through {@link named}.
  */
 export type Filed<S> = S;
-
-

@@ -83,7 +83,10 @@ const FLOOR = 50;
  */
 const lengthsAround = (k: CountsCase): readonly number[] => {
   const top = (k.max === "unbounded" ? k.min : k.max) + 2;
-  return Arr.filter([0, k.min - 1, k.min, k.min + 1, top - 2, top - 1, top], (length) => length >= 0);
+  return Arr.filter(
+    [0, k.min - 1, k.min, k.min + 1, top - 2, top - 1, top],
+    (length) => length >= 0,
+  );
 };
 
 /**

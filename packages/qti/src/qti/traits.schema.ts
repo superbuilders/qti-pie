@@ -8,67 +8,68 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema"
-import { DeclarationName, ItemMode, TypedDeclarationName } from "#qti/qti/declarations.schema.ts"
-import { Interaction } from "#qti/qti/interactions.schema.ts"
-import { declared } from "#qti/qti/law-entries.schema.ts"
-import { Document } from "#qti/qti/package.schema.ts"
-import { ItemTraitKind } from "#qti/qti/rosters.schema.ts"
-import { ItemRefTrait, TestMember } from "#qti/qti/tests.schema.ts"
+import * as g from "@bjornpagen/grizzle/schema";
+import { DeclarationName, ItemMode, TypedDeclarationName } from "#qti/qti/declarations.schema.ts";
+import { Interaction } from "#qti/qti/interactions.schema.ts";
+import { declared } from "#qti/qti/law-entries.schema.ts";
+import { Document } from "#qti/qti/package.schema.ts";
+import { ItemTraitKind } from "#qti/qti/rosters.schema.ts";
+import { ItemRefTrait, TestMember } from "#qti/qti/tests.schema.ts";
 
 /**
  * Each stated trait of a test member, beside the item the member names: the side "Trait of its
  * item" holds to {@link ItemTrait}.
  */
-export const ItemRefTraitItem = g.derivedRelation(
-  "ItemRefTraitItem",
-  (r) => {
-    const { package: pkg, path, start, trait } = r.vars({ stated: ItemRefTrait }).stated;
-    const { document, itemPackage } = r.vars({ statedItem: TestMember }).statedItem;
+export const ItemRefTraitItem = g.derivedRelation("ItemRefTraitItem", (r) => {
+  const { package: pkg, path, start, trait } = r.vars({ stated: ItemRefTrait }).stated;
+  const { document, itemPackage } = r.vars({ statedItem: TestMember }).statedItem;
 
-    return r
-      .atom(ItemRefTrait, { package: pkg, path, start, trait })
-      .atom(TestMember, { document, itemPackage, package: pkg, path, start })
-      .project({ document, itemPackage, package: pkg, path, start, trait });
-  },
-);
+  return r
+    .atom(ItemRefTrait, { package: pkg, path, start, trait })
+    .atom(TestMember, { document, itemPackage, package: pkg, path, start })
+    .project({ document, itemPackage, package: pkg, path, start, trait });
+});
 
 /**
  * The traits level's own relations and laws over a stored level: {@link ItemRefTraitItem}, and the
- * derived relations and laws that read the stored level's item traits, each a stored fact of the level:
- * `ScoredItem`, the item documents that declare `SCORE` an outcome of cardinality `single` and base
- * type `float`; `ItemTrait`, each trait of an item document, one rule per trait; and `ItemRefItemTrait`,
- * each trait of the item a test member names.
+ * derived relations and laws that read the stored level's item traits, each a stored fact of the
+ * level: `ScoredItem`, the item documents that declare `SCORE` an outcome of cardinality `single`
+ * and base type `float`; `ItemTrait`, each trait of an item document, one rule per trait; and
+ * `ItemRefItemTrait`, each trait of the item a test member names.
  *
  * @returns The traits level's relations, in its order, and its laws.
  */
 export const traitsOf = () => {
   /**
-   * The item documents that declare `SCORE` an outcome of cardinality `single` and base type `float`
-   * (reading `cat-score-declared`, CAT 1.0 IG §4.3.1: "The SCORE outcome variable must be declared
-   * in the item"). An item that declares none is `unscored`.
+   * The item documents that declare `SCORE` an outcome of cardinality `single` and base type
+   * `float` (reading `cat-score-declared`, CAT 1.0 IG §4.3.1: "The SCORE outcome variable must be
+   * declared in the item"). An item that declares none is `unscored`.
    */
-  const ScoredItem = g.derivedRelationKeyed("ScoredItem", (r) => {
-    const { package: pkg, path, start } = r.vars({ score: DeclarationName }).score;
+  const ScoredItem = g.derivedRelationKeyed(
+    "ScoredItem",
+    (r) => {
+      const { package: pkg, path, start } = r.vars({ score: DeclarationName }).score;
 
-    return r
-      .atom(DeclarationName, {
-        cardinality: "single",
-        declarationKind: "outcome",
-        identifier: "SCORE",
-        package: pkg,
-        path,
-        start,
-      })
-      .atom(TypedDeclarationName, { baseType: "float", package: pkg, path, start })
-      .project({ package: pkg, path });
-  }, (r) => [r.package, r.path]);
+      return r
+        .atom(DeclarationName, {
+          cardinality: "single",
+          declarationKind: "outcome",
+          identifier: "SCORE",
+          package: pkg,
+          path,
+          start,
+        })
+        .atom(TypedDeclarationName, { baseType: "float", package: pkg, path, start })
+        .project({ package: pkg, path });
+    },
+    (r) => [r.package, r.path],
+  );
 
   /**
-   * Each trait of an item document, by the document and the trait, one rule per trait: `adaptive`, `templateProcessing`,
-   * `partialCredit` and `autoplay` from its `ItemMode`, `upload` where it holds an upload
-   * interaction, `fileDeclaration` where it declares a variable of base type `file`, and `unscored`
-   * where it declares no `SCORE` ({@link ScoredItem}).
+   * Each trait of an item document, by the document and the trait, one rule per trait: `adaptive`,
+   * `templateProcessing`, `partialCredit` and `autoplay` from its `ItemMode`, `upload` where it
+   * holds an upload interaction, `fileDeclaration` where it declares a variable of base type
+   * `file`, and `unscored` where it declares no `SCORE` ({@link ScoredItem}).
    */
   const ItemTrait = g
     .derivedRelationKeyed(
@@ -131,18 +132,21 @@ export const traitsOf = () => {
    * to `ItemRefTrait`. It reads the item's package, sealed at its founding, at the key the member's
    * containment into `Document` names.
    */
-  const ItemRefItemTrait = g.derivedRelation(
-    "ItemRefItemTrait",
-    (r) => {
-      const { document, itemPackage, package: pkg, path, start } = r.vars({ member: TestMember }).member;
-      const { trait } = r.vars({ itemTrait: ItemTrait }).itemTrait;
+  const ItemRefItemTrait = g.derivedRelation("ItemRefItemTrait", (r) => {
+    const {
+      document,
+      itemPackage,
+      package: pkg,
+      path,
+      start,
+    } = r.vars({ member: TestMember }).member;
+    const { trait } = r.vars({ itemTrait: ItemTrait }).itemTrait;
 
-      return r
-        .atom(TestMember, { document, itemPackage, package: pkg, path, start })
-        .atom(ItemTrait, { package: itemPackage, path: document, trait })
-        .project({ package: pkg, path, start, trait });
-    },
-  );
+    return r
+      .atom(TestMember, { document, itemPackage, package: pkg, path, start })
+      .atom(ItemTrait, { package: itemPackage, path: document, trait })
+      .project({ package: pkg, path, start, trait });
+  });
 
   /**
    * The traits level's laws by the law each states: a test's stated member traits are exactly its
@@ -151,13 +155,17 @@ export const traitsOf = () => {
   const lawsByName = {
     "Every trait stated": declared("Every trait stated", [
       g.inclusion(
-        "ItemRefItemTrait_package_path_start_trait_in_ItemRefTrait", g.hidden, g.on(ItemRefItemTrait, (x) => [x.package, x.path, x.start, x.trait]),
+        "ItemRefItemTrait_package_path_start_trait_in_ItemRefTrait",
+        g.hidden,
+        g.on(ItemRefItemTrait, (x) => [x.package, x.path, x.start, x.trait]),
         g.on(ItemRefTrait, (x) => [x.package, x.path, x.start, x.trait]),
       ),
     ]),
     "Trait of its item": declared("Trait of its item", [
       g.inclusion(
-        "ItemRefTraitItem_itemPackage_document_trait_in_ItemTrait", g.hidden, g.on(ItemRefTraitItem, (x) => [x.itemPackage, x.document, x.trait]),
+        "ItemRefTraitItem_itemPackage_document_trait_in_ItemTrait",
+        g.hidden,
+        g.on(ItemRefTraitItem, (x) => [x.itemPackage, x.document, x.trait]),
         g.on(ItemTrait, (x) => [x.package, x.path, x.trait]),
       ),
     ]),
@@ -168,4 +176,3 @@ export const traitsOf = () => {
     relations: [ScoredItem, ItemTrait, ItemRefTraitItem, ItemRefItemTrait] as const,
   };
 };
-

@@ -6,8 +6,8 @@
  * class texts:
  *
  * - A sitting's item sessions are exactly its test's members by construction: each is derived from
- *   its test session and its test's members (`#ledger/item-sessions.schema.ts` ItemSession), one per item
- *   ref, each named by the item its ref names, in the item's own package (IMPL-TESTS'
+ *   its test session and its test's members (`#ledger/item-sessions.schema.ts` ItemSession), one
+ *   per item ref, each named by the item its ref names, in the item's own package (IMPL-TESTS'
  *   `TestMember.itemPackage` and `TestMember.document`; SV-KEY-01: an item is `(package, path)`),
  *   the test's or the one a `qti-package:` ref names (spec reading `package-item-ref`), its
  *   identifier its item's (§4.1.1) and unique within the test (§4.2.1). So every row keyed by an
@@ -88,12 +88,12 @@
  * Every relation here is derived and stores nothing; each law reads its query at commit.
  */
 import { NavigationMode, SubmissionMode } from "@qti-pie/qti/qti/rosters.schema.ts";
-import * as g from "@bjornpagen/grizzle/schema"
-import { named } from "#ledger/laws.schema.ts"
-import type { openPresentationsOf } from "#ledger/part-ends.schema.ts"
-import type { Declaration } from "@qti-pie/qti/level.schema.ts"
+import * as g from "@bjornpagen/grizzle/schema";
+import { named } from "#ledger/laws.schema.ts";
+import type { openPresentationsOf } from "#ledger/part-ends.schema.ts";
+import type { Declaration } from "@qti-pie/qti/level.schema.ts";
 
-import type { itemSessionsOf } from "#ledger/item-sessions.schema.ts"
+import type { itemSessionsOf } from "#ledger/item-sessions.schema.ts";
 import type { AnyLearnerBinding } from "#ledger/ledger.schema.ts";
 
 /**
@@ -102,7 +102,9 @@ import type { AnyLearnerBinding } from "#ledger/ledger.schema.ts";
  *
  * MERGE: lane LV exports `SessionsLevel` beside itemSessionsOf; import it from there and drop this.
  */
-type SessionsLevel<Root extends string, Learner extends AnyLearnerBinding> = ReturnType<typeof itemSessionsOf<Root, Learner>>
+type SessionsLevel<Root extends string, Learner extends AnyLearnerBinding> = ReturnType<
+  typeof itemSessionsOf<Root, Learner>
+>;
 
 /**
  * The Delivery level's laws of a test's sittings over the sessions level.
@@ -132,7 +134,8 @@ export const testLawsOf = <const Root extends string, const Learner extends AnyL
     TestPresented,
     TestSession,
     UnlimitedMember,
-    SittingMember,} = ledger.relations;
+    SittingMember,
+  } = ledger.relations;
 
   /**
    * Each member of each sitting, by the item its ref names (IMPL-TESTS' `TestMember.itemPackage`
@@ -141,7 +144,12 @@ export const testLawsOf = <const Root extends string, const Learner extends AnyL
    * `package-item-ref`); `testPackage` and `test` the test's; `part` its part's start.
    */
   const sittingMembers = g.query("sittingMembers", ledger.layer).rule((r) => {
-    const { child, stage, package: testPackage, path: test } = r.vars({ sitting: TestSession }).sitting;
+    const {
+      child,
+      stage,
+      package: testPackage,
+      path: test,
+    } = r.vars({ sitting: TestSession }).sitting;
     const { document, itemPackage, part } = r.vars({ member: TestMember }).member;
 
     return r
@@ -158,7 +166,12 @@ export const testLawsOf = <const Root extends string, const Learner extends AnyL
    * section is one.
    */
   const pastOpenSection = g.query("pastOpenSection", ledger.layer).rule((r) => {
-    const { child, stage, package: pkg, path: test } = r.vars({ openSectionSitting: TestSession }).openSectionSitting;
+    const {
+      child,
+      stage,
+      package: pkg,
+      path: test,
+    } = r.vars({ openSectionSitting: TestSession }).openSectionSitting;
     const { start } = r.vars({ pastOpenMember: TestMember }).pastOpenMember;
     const { part, section } = r.vars({ openSection: AdaptiveSection }).openSection;
 
@@ -167,9 +180,11 @@ export const testLawsOf = <const Root extends string, const Learner extends AnyL
       .atom(TestMember, { package: pkg, path: test, start })
       .atom(AdaptiveSection, { package: pkg, part, path: test, section })
       .select(
-        g.and(g.lt(section, start),
-        r.antijoin(CatSessionEnd, { child, section, stage }),
-        r.antijoin(PartEnd, { child, part, stage })),
+        g.and(
+          g.lt(section, start),
+          r.antijoin(CatSessionEnd, { child, section, stage }),
+          r.antijoin(PartEnd, { child, part, stage }),
+        ),
       )
       .project({ child, package: pkg, stage, start, test });
   });
@@ -181,7 +196,12 @@ export const testLawsOf = <const Root extends string, const Learner extends AnyL
    * `testPackage` and `test` the test's.
    */
   const owedMembers = g.query("owedMembers", ledger.layer).rule((r) => {
-    const { child, stage, package: testPackage, path: test } = r.vars({ owingSitting: TestSession }).owingSitting;
+    const {
+      child,
+      stage,
+      package: testPackage,
+      path: test,
+    } = r.vars({ owingSitting: TestSession }).owingSitting;
     const { document, itemPackage, section, start } = r.vars({ owedMember: TestMember }).owedMember;
 
     return r
@@ -195,54 +215,82 @@ export const testLawsOf = <const Root extends string, const Learner extends AnyL
         start,
       })
       .select(
-        g.and(r.antijoin(AdaptivePoolItem, { package: testPackage, path: test, start }),
-        r.antijoin(pastOpenSection.bind({}), { child, package: testPackage, stage, start, test })),
+        g.and(
+          r.antijoin(AdaptivePoolItem, { package: testPackage, path: test, start }),
+          r.antijoin(pastOpenSection.bind({}), { child, package: testPackage, stage, start, test }),
+        ),
       )
       .project({ child, package: itemPackage, path: document, section, stage, test, testPackage });
   });
-  const OwedMember = g.derivedRelation("OwedMember", (r) => { const source = owedMembers.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { child: row.child, package: row.package, path: row.path, section: row.section, stage: row.stage, test: row.test, testPackage: row.testPackage }).project({ child: row.child, package: row.package, path: row.path, section: row.section, stage: row.stage, test: row.test, testPackage: row.testPackage }) });
+  const OwedMember = g.derivedRelation("OwedMember", (r) => {
+    const source = owedMembers.bind({});
+    const { row } = r.vars({ row: source });
+    return r
+      .atom(source, {
+        child: row.child,
+        package: row.package,
+        path: row.path,
+        section: row.section,
+        stage: row.stage,
+        test: row.test,
+        testPackage: row.testPackage,
+      })
+      .project({
+        child: row.child,
+        package: row.package,
+        path: row.path,
+        section: row.section,
+        stage: row.stage,
+        test: row.test,
+        testPackage: row.testPackage,
+      });
+  });
 
   /**
    * Each place of each sitting of a member that is no pool item of its test: what only an owed
    * member may hold.
    */
-  const PlacedStatic = g.derivedRelation(
-    "PlacedStatic",
-    (r) => {
-      const { child, stage, package: testPackage, path: test } = r.vars({ staticSitting: TestSession }).staticSitting;
-      const { package: pkg, path, ref } = r.vars({ staticPlace: MemberPlace }).staticPlace;
+  const PlacedStatic = g.derivedRelation("PlacedStatic", (r) => {
+    const {
+      child,
+      stage,
+      package: testPackage,
+      path: test,
+    } = r.vars({ staticSitting: TestSession }).staticSitting;
+    const { package: pkg, path, ref } = r.vars({ staticPlace: MemberPlace }).staticPlace;
 
-      return r
-        .atom(TestSession, { child, package: testPackage, path: test, stage })
-        .atom(MemberPlace, { child, package: pkg, path, ref, stage })
-        .select(r.antijoin(AdaptivePoolItem, { package: testPackage, path: test, start: ref }))
-        .project({ child, package: pkg, path, stage });
-    },
-  );
+    return r
+      .atom(TestSession, { child, package: testPackage, path: test, stage })
+      .atom(MemberPlace, { child, package: pkg, path, ref, stage })
+      .select(r.antijoin(AdaptivePoolItem, { package: testPackage, path: test, start: ref }))
+      .project({ child, package: pkg, path, stage });
+  });
 
   /**
    * Each place of each sitting of a pool item of its test (`AdaptivePoolItem`): what only a
    * presentation of it may have made.
    */
-  const PoolPlace = g.derivedRelation(
-    "PoolPlace",
-    (r) => {
-      const { child, stage, package: testPackage, path: test } = r.vars({ poolSitting: TestSession }).poolSitting;
-      const { package: pkg, path, ref } = r.vars({ poolPlace: MemberPlace }).poolPlace;
+  const PoolPlace = g.derivedRelation("PoolPlace", (r) => {
+    const {
+      child,
+      stage,
+      package: testPackage,
+      path: test,
+    } = r.vars({ poolSitting: TestSession }).poolSitting;
+    const { package: pkg, path, ref } = r.vars({ poolPlace: MemberPlace }).poolPlace;
 
-      return r
-        .atom(TestSession, { child, package: testPackage, path: test, stage })
-        .atom(MemberPlace, { child, package: pkg, path, ref, stage })
-        .atom(AdaptivePoolItem, {
-          document: path,
-          itemPackage: pkg,
-          package: testPackage,
-          path: test,
-          start: ref,
-        })
-        .project({ child, package: pkg, path, stage });
-    },
-  );
+    return r
+      .atom(TestSession, { child, package: testPackage, path: test, stage })
+      .atom(MemberPlace, { child, package: pkg, path, ref, stage })
+      .atom(AdaptivePoolItem, {
+        document: path,
+        itemPackage: pkg,
+        package: testPackage,
+        path: test,
+        start: ref,
+      })
+      .project({ child, package: pkg, path, stage });
+  });
 
   /**
    * Each owed member of each sitting in a section whose ordering shuffles, by the item document its
@@ -266,7 +314,27 @@ export const testLawsOf = <const Root extends string, const Learner extends AnyL
       .atom(SectionShuffle, { package: testPackage, path: test, section })
       .project({ child, package: pkg, path, section, stage, test });
   });
-  const ShuffledMember = g.derivedRelation("ShuffledMember", (r) => { const source = shuffledMembers.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { child: row.child, package: row.package, path: row.path, section: row.section, stage: row.stage, test: row.test }).project({ child: row.child, package: row.package, path: row.path, section: row.section, stage: row.stage, test: row.test }) });
+  const ShuffledMember = g.derivedRelation("ShuffledMember", (r) => {
+    const source = shuffledMembers.bind({});
+    const { row } = r.vars({ row: source });
+    return r
+      .atom(source, {
+        child: row.child,
+        package: row.package,
+        path: row.path,
+        section: row.section,
+        stage: row.stage,
+        test: row.test,
+      })
+      .project({
+        child: row.child,
+        package: row.package,
+        path: row.path,
+        section: row.section,
+        stage: row.stage,
+        test: row.test,
+      });
+  });
 
   /**
    * Each attempt of a sitting's item session, with its stage.
@@ -284,63 +352,73 @@ export const testLawsOf = <const Root extends string, const Learner extends AnyL
    * Each attempt of a sitting's member that takes at most one: every member's but an unlimited
    * one's.
    */
-  const LimitedTestAttempt = g.derivedRelation(
-    "LimitedTestAttempt",
-    (r) => {
-      const { at, child, package: pkg, path, stage } = r.vars({ limitedAttempt: testAttempts.bind({}) }).limitedAttempt;
-      const { package: testPackage, path: test } = r.vars({ limitedSitting: TestSession }).limitedSitting;
-      const { start } = r.vars({ limitedMember: TestMember }).limitedMember;
+  const LimitedTestAttempt = g.derivedRelation("LimitedTestAttempt", (r) => {
+    const {
+      at,
+      child,
+      package: pkg,
+      path,
+      stage,
+    } = r.vars({ limitedAttempt: testAttempts.bind({}) }).limitedAttempt;
+    const { package: testPackage, path: test } = r.vars({
+      limitedSitting: TestSession,
+    }).limitedSitting;
+    const { start } = r.vars({ limitedMember: TestMember }).limitedMember;
 
-      return r
-        .atom(testAttempts.bind({}), { at, child, package: pkg, path, stage })
-        .atom(TestSession, { child, package: testPackage, path: test, stage })
-        .atom(TestMember, {
-          document: path,
-          itemPackage: pkg,
-          package: testPackage,
-          path: test,
-          start,
-        })
-        .select(r.antijoin(UnlimitedMember, { package: testPackage, path: test, start }))
-        .project({ at, child, package: pkg, path, stage });
-    },
-  );
+    return r
+      .atom(testAttempts.bind({}), { at, child, package: pkg, path, stage })
+      .atom(TestSession, { child, package: testPackage, path: test, stage })
+      .atom(TestMember, {
+        document: path,
+        itemPackage: pkg,
+        package: testPackage,
+        path: test,
+        start,
+      })
+      .select(r.antijoin(UnlimitedMember, { package: testPackage, path: test, start }))
+      .project({ at, child, package: pkg, path, stage });
+  });
 
   /**
    * Each response snapshot of a sitting's member that takes one attempt, beside that attempt:
    * `saved` the snapshot's instant and `attempted` the attempt's, both its item session's clock. An
    * unlimited member's next attempt begins when its last ends, so it has no row.
    */
-  const ClosedSnapshot = g.derivedRelation(
-    "ClosedSnapshot",
-    (r) => {
-      const { child, package: pkg, path, stage, at } = r.vars({ closedSnapshot: ResponseSnapshot }).closedSnapshot;
-      const { at: attempted } = r.vars({ closingAttempt: testAttempts.bind({}) }).closingAttempt;
-      const { package: testPackage, path: test } = r.vars({ closedSitting: TestSession }).closedSitting;
-      const { start } = r.vars({ closedMember: SittingMember }).closedMember;
+  const ClosedSnapshot = g.derivedRelation("ClosedSnapshot", (r) => {
+    const {
+      child,
+      package: pkg,
+      path,
+      stage,
+      at,
+    } = r.vars({ closedSnapshot: ResponseSnapshot }).closedSnapshot;
+    const { at: attempted } = r.vars({ closingAttempt: testAttempts.bind({}) }).closingAttempt;
+    const { package: testPackage, path: test } = r.vars({
+      closedSitting: TestSession,
+    }).closedSitting;
+    const { start } = r.vars({ closedMember: SittingMember }).closedMember;
 
-      return r
-        .atom(ResponseSnapshot, { at, child, package: pkg, path, stage })
-        .atom(testAttempts.bind({}), { at: attempted, child, package: pkg, path, stage })
-        .atom(TestSession, { child, package: testPackage, path: test, stage })
-        .atom(SittingMember, {
-          document: path,
-          itemPackage: pkg,
-          package: testPackage,
-          path: test,
-          start,
-        })
-        .select(r.antijoin(UnlimitedMember, { package: testPackage, path: test, start }))
-        .project({
-          attempted: attempted,
-          child,
-          package: pkg,
-          path,
-          saved: at,
-          stage,
-        });
-    },
-  );
+    return r
+      .atom(ResponseSnapshot, { at, child, package: pkg, path, stage })
+      .atom(testAttempts.bind({}), { at: attempted, child, package: pkg, path, stage })
+      .atom(TestSession, { child, package: testPackage, path: test, stage })
+      .atom(SittingMember, {
+        document: path,
+        itemPackage: pkg,
+        package: testPackage,
+        path: test,
+        start,
+      })
+      .select(r.antijoin(UnlimitedMember, { package: testPackage, path: test, start }))
+      .project({
+        attempted: attempted,
+        child,
+        package: pkg,
+        path,
+        saved: at,
+        stage,
+      });
+  });
 
   /**
    * Each sitting's member that has its attempt.
@@ -352,7 +430,13 @@ export const testLawsOf = <const Root extends string, const Learner extends AnyL
       .atom(testAttempts.bind({}), { child, package: pkg, path, stage })
       .project({ child, package: pkg, path, stage });
   });
-  const AttemptedMember = g.derivedRelation("AttemptedMember", (r) => { const source = attemptedMembers.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { child: row.child, package: row.package, path: row.path, stage: row.stage }).project({ child: row.child, package: row.package, path: row.path, stage: row.stage }) });
+  const AttemptedMember = g.derivedRelation("AttemptedMember", (r) => {
+    const source = attemptedMembers.bind({});
+    const { row } = r.vars({ row: source });
+    return r
+      .atom(source, { child: row.child, package: row.package, path: row.path, stage: row.stage })
+      .project({ child: row.child, package: row.package, path: row.path, stage: row.stage });
+  });
 
   /**
    * Each sitting's member the candidate has been shown.
@@ -364,7 +448,13 @@ export const testLawsOf = <const Root extends string, const Learner extends AnyL
       .atom(TestPresented, { child, package: pkg, path, stage })
       .project({ child, package: pkg, path, stage });
   });
-  const PresentedMember = g.derivedRelation("PresentedMember", (r) => { const source = presentedMembers.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { child: row.child, package: row.package, path: row.path, stage: row.stage }).project({ child: row.child, package: row.package, path: row.path, stage: row.stage }) });
+  const PresentedMember = g.derivedRelation("PresentedMember", (r) => {
+    const source = presentedMembers.bind({});
+    const { row } = r.vars({ row: source });
+    return r
+      .atom(source, { child: row.child, package: row.package, path: row.path, stage: row.stage })
+      .project({ child: row.child, package: row.package, path: row.path, stage: row.stage });
+  });
 
   /**
    * Each sitting's member with a save.
@@ -377,7 +467,13 @@ export const testLawsOf = <const Root extends string, const Learner extends AnyL
       .atom(TestSession, { child, stage })
       .project({ child, package: pkg, path, stage });
   });
-  const SavedMember = g.derivedRelation("SavedMember", (r) => { const source = savedMembers.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { child: row.child, package: row.package, path: row.path, stage: row.stage }).project({ child: row.child, package: row.package, path: row.path, stage: row.stage }) });
+  const SavedMember = g.derivedRelation("SavedMember", (r) => {
+    const source = savedMembers.bind({});
+    const { row } = r.vars({ row: source });
+    return r
+      .atom(source, { child: row.child, package: row.package, path: row.path, stage: row.stage })
+      .project({ child: row.child, package: row.package, path: row.path, stage: row.stage });
+  });
 
   /**
    * Each sitting with an attempt of a member of a simultaneous part, by that part's place.
@@ -397,13 +493,24 @@ export const testLawsOf = <const Root extends string, const Learner extends AnyL
       })
       .project({ child, part, stage });
   });
-  const SimultaneousAttempt = g.derivedRelation("SimultaneousAttempt", (r) => { const source = simultaneousAttempts.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { child: row.child, part: row.part, stage: row.stage }).project({ child: row.child, part: row.part, stage: row.stage }) });
+  const SimultaneousAttempt = g.derivedRelation("SimultaneousAttempt", (r) => {
+    const source = simultaneousAttempts.bind({});
+    const { row } = r.vars({ row: source });
+    return r
+      .atom(source, { child: row.child, part: row.part, stage: row.stage })
+      .project({ child: row.child, part: row.part, stage: row.stage });
+  });
 
   /**
    * Each presented member of a simultaneous part of a sitting that has ended (its `PartEnd`).
    */
   const endedPresentations = g.query("endedPresentations", ledger.layer).rule((r) => {
-    const { child, stage, package: pkg, path } = r.vars({ presented: openPresented.bind({}) }).presented;
+    const {
+      child,
+      stage,
+      package: pkg,
+      path,
+    } = r.vars({ presented: openPresented.bind({}) }).presented;
     const { test, testPackage, part } = r.vars({ member: sittingMembers.bind({}) }).member;
 
     return r
@@ -418,18 +525,31 @@ export const testLawsOf = <const Root extends string, const Learner extends AnyL
       })
       .project({ child, package: pkg, path, stage });
   });
-  const EndedPresentation = g.derivedRelation("EndedPresentation", (r) => { const source = endedPresentations.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { child: row.child, package: row.package, path: row.path, stage: row.stage }).project({ child: row.child, package: row.package, path: row.path, stage: row.stage }) });
+  const EndedPresentation = g.derivedRelation("EndedPresentation", (r) => {
+    const source = endedPresentations.bind({});
+    const { row } = r.vars({ row: source });
+    return r
+      .atom(source, { child: row.child, package: row.package, path: row.path, stage: row.stage })
+      .project({ child: row.child, package: row.package, path: row.path, stage: row.stage });
+  });
 
   /**
    * Each presented member of an individual nonlinear part of a sitting that has ended (its
    * `PartEnd`): the end ends the attempt each began when it was presented
-   * (`#ledger/sitting-queries.schema.ts`, the close rule; §4.6), closed and graded in every write of such
-   * an end (`#ledger/grading/writes.schema.ts` closeOf), and none leaves a member it submits open past
-   * it, which no later write could close ("Ended part never saved").
+   * (`#ledger/sitting-queries.schema.ts`, the close rule; §4.6), closed and graded in every write
+   * of such an end (`#ledger/grading/writes.schema.ts` closeOf), and none leaves a member it
+   * submits open past it, which no later write could close ("Ended part never saved").
    */
   const closedPresentations = g.query("closedPresentations", ledger.layer).rule((r) => {
-    const { child, stage, package: pkg, path } = r.vars({ presentedNonlinear: openPresented.bind({}) }).presentedNonlinear;
-    const { test, testPackage, part } = r.vars({ nonlinearMember: sittingMembers.bind({}) }).nonlinearMember;
+    const {
+      child,
+      stage,
+      package: pkg,
+      path,
+    } = r.vars({ presentedNonlinear: openPresented.bind({}) }).presentedNonlinear;
+    const { test, testPackage, part } = r.vars({
+      nonlinearMember: sittingMembers.bind({}),
+    }).nonlinearMember;
 
     return r
       .atom(openPresented.bind({}), { child, package: pkg, path, stage })
@@ -444,7 +564,13 @@ export const testLawsOf = <const Root extends string, const Learner extends AnyL
       })
       .project({ child, package: pkg, path, stage });
   });
-  const ClosedPresentation = g.derivedRelation("ClosedPresentation", (r) => { const source = closedPresentations.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { child: row.child, package: row.package, path: row.path, stage: row.stage }).project({ child: row.child, package: row.package, path: row.path, stage: row.stage }) });
+  const ClosedPresentation = g.derivedRelation("ClosedPresentation", (r) => {
+    const source = closedPresentations.bind({});
+    const { row } = r.vars({ row: source });
+    return r
+      .atom(source, { child: row.child, package: row.package, path: row.path, stage: row.stage })
+      .project({ child: row.child, package: row.package, path: row.path, stage: row.stage });
+  });
 
   /**
    * Each member of an individual linear part the candidate moved on from: presented before a later
@@ -452,7 +578,13 @@ export const testLawsOf = <const Root extends string, const Learner extends AnyL
    * (`TestMoment`), so their order is the order the presentations were committed.
    */
   const movesOn = g.query("movesOn", ledger.layer).rule((r) => {
-    const { child, stage, package: pkg, path, at } = r.vars({ before: openPresented.bind({}) }).before;
+    const {
+      child,
+      stage,
+      package: pkg,
+      path,
+      at,
+    } = r.vars({ before: openPresented.bind({}) }).before;
     const later = r.vars({ later: openPresented.bind({}) }).later;
     const { test, testPackage, part } = r.vars({ member: sittingMembers.bind({}) }).member;
 
@@ -477,7 +609,13 @@ export const testLawsOf = <const Root extends string, const Learner extends AnyL
       })
       .project({ child, package: pkg, path, stage });
   });
-  const MovedOn = g.derivedRelation("MovedOn", (r) => { const source = movesOn.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { child: row.child, package: row.package, path: row.path, stage: row.stage }).project({ child: row.child, package: row.package, path: row.path, stage: row.stage }) });
+  const MovedOn = g.derivedRelation("MovedOn", (r) => {
+    const source = movesOn.bind({});
+    const { row } = r.vars({ row: source });
+    return r
+      .atom(source, { child: row.child, package: row.package, path: row.path, stage: row.stage })
+      .project({ child: row.child, package: row.package, path: row.path, stage: row.stage });
+  });
 
   /**
    * Each member of a sitting placed just before a presented member of a linear part, in the same
@@ -492,8 +630,15 @@ export const testLawsOf = <const Root extends string, const Learner extends AnyL
    * "Parts in turn" (`#ledger/part-ends.schema.ts`).
    */
   const linearPreceding = g.query("linearPreceding", ledger.layer).rule((r) => {
-    const { child, stage, package: pkg, path } = r.vars({ presentedLater: openPresented.bind({}) }).presentedLater;
-    const { package: testPackage, path: test } = r.vars({ linearSitting: TestSession }).linearSitting;
+    const {
+      child,
+      stage,
+      package: pkg,
+      path,
+    } = r.vars({ presentedLater: openPresented.bind({}) }).presentedLater;
+    const { package: testPackage, path: test } = r.vars({
+      linearSitting: TestSession,
+    }).linearSitting;
     const { prior } = r.vars({ shownPlace: MemberPlace }).shownPlace;
     const before = r.vars({ beforePlace: MemberPlace }).beforePlace;
     const { part } = r.vars({ laterPart: TestMember }).laterPart;
@@ -532,7 +677,13 @@ export const testLawsOf = <const Root extends string, const Learner extends AnyL
       })
       .project({ child, package: before.package, path: before.path, stage });
   });
-  const LinearPreceding = g.derivedRelation("LinearPreceding", (r) => { const source = linearPreceding.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { child: row.child, package: row.package, path: row.path, stage: row.stage }).project({ child: row.child, package: row.package, path: row.path, stage: row.stage }) });
+  const LinearPreceding = g.derivedRelation("LinearPreceding", (r) => {
+    const source = linearPreceding.bind({});
+    const { row } = r.vars({ row: source });
+    return r
+      .atom(source, { child: row.child, package: row.package, path: row.path, stage: row.stage })
+      .project({ child: row.child, package: row.package, path: row.path, stage: row.stage });
+  });
 
   /**
    * Each two members of a sitting placed one after the other (`MemberPlace`), the earlier's place
@@ -542,7 +693,12 @@ export const testLawsOf = <const Root extends string, const Learner extends AnyL
    * document.
    */
   const placeSteps = g.query("placeSteps", ledger.layer).rule((r) => {
-    const { child, stage, package: testPackage, path: test } = r.vars({ steppedSitting: TestSession }).steppedSitting;
+    const {
+      child,
+      stage,
+      package: testPackage,
+      path: test,
+    } = r.vars({ steppedSitting: TestSession }).steppedSitting;
     const later = r.vars({ laterPlaced: MemberPlace }).laterPlaced;
     const earlier = r.vars({ earlierPlaced: MemberPlace }).earlierPlaced;
 
@@ -583,78 +739,44 @@ export const testLawsOf = <const Root extends string, const Learner extends AnyL
       });
   });
 
-  /** The rules of RefSteps, one per arm of its union. */
-const RefStepsRules = g
-      .query("RefStepsRules", ledger.layer)
-      .rule((r) => {
-        const { child, stage, from, to, section, next } = r.vars({ crossingStep: placeSteps.bind({}) }).crossingStep;
-        const { earlier, earlierPackage, later, laterPackage, test, testPackage } = r.vars({ crossingMembers: placeSteps.bind({}) }).crossingMembers;
-
-        return r
-          .atom(placeSteps.bind({}), {
-            child,
-            earlier,
-            earlierPackage,
-            from,
-            later,
-            laterPackage,
-            next,
-            section,
-            stage,
-            test,
-            testPackage,
-            to,
-          })
-          .select(g.ne(section, next))
-          .project({ child, from, later, laterPackage, stage, to });
-      })
-      .rule((r) => {
-        const { child, stage, from, to, section } = r.vars({ sectionStep: placeSteps.bind({}) }).sectionStep;
-        const { earlier, earlierPackage, later, laterPackage, test, testPackage } = r.vars({ sectionMembers: placeSteps.bind({}) }).sectionMembers;
-
-        return r
-          .atom(placeSteps.bind({}), {
-            child,
-            earlier,
-            earlierPackage,
-            from,
-            later,
-            laterPackage,
-            next: section,
-            section,
-            stage,
-            test,
-            testPackage,
-            to,
-          })
-          .select(
-            g.and(r.antijoin(SectionShuffle, { package: testPackage, path: test, section }),
-            r.antijoin(AdaptiveSection, { package: testPackage, path: test, section })),
-          )
-          .project({ child, from, later, laterPackage, stage, to });
-      })
-
-/**
-   * Each step of a sitting's places ({@link placeSteps}) but between two members of one shuffling
-   * section, by the places of their item refs in the test: the test's own order (§5.98: "If no
-   * ordering rule is given, assume that the elements are to be ordered in the order in which they
-   * are defined"). A shuffling section holds item refs alone, so its members are one run of places,
-   * and a step into or out of it compares as any other.
-   */
-  const RefSteps = g.derivedRelation("RefSteps", (r) => { const source = RefStepsRules.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { child: row.child, from: row.from, later: row.later, laterPackage: row.laterPackage, stage: row.stage, to: row.to }).project({ child: row.child, from: row.from, later: row.later, laterPackage: row.laterPackage, stage: row.stage, to: row.to }) });
-
   /**
-   * Each step of a sitting's places ({@link placeSteps}) between two members of one shuffling
-   * section, by their ranks in the sitting (`ShuffleRank`): the section presents its members in
-   * ascending rank (§5.98.1).
+   * The rules of RefSteps, one per arm of its union.
    */
-  const RankSteps = g.derivedRelation(
-    "RankSteps",
-    (r) => {
-      const { child, stage, section } = r.vars({ rankedStep: placeSteps.bind({}) }).rankedStep;
-      const { earlier, earlierPackage, from, later, laterPackage, test, testPackage, to } = r.vars({ rankedMembers: placeSteps.bind({}) }).rankedMembers;
-      const fromRank = r.vars({ earlierRank: ShuffleRank }).earlierRank;
-      const toRank = r.vars({ laterRank: ShuffleRank }).laterRank;
+  const RefStepsRules = g
+    .query("RefStepsRules", ledger.layer)
+    .rule((r) => {
+      const { child, stage, from, to, section, next } = r.vars({
+        crossingStep: placeSteps.bind({}),
+      }).crossingStep;
+      const { earlier, earlierPackage, later, laterPackage, test, testPackage } = r.vars({
+        crossingMembers: placeSteps.bind({}),
+      }).crossingMembers;
+
+      return r
+        .atom(placeSteps.bind({}), {
+          child,
+          earlier,
+          earlierPackage,
+          from,
+          later,
+          laterPackage,
+          next,
+          section,
+          stage,
+          test,
+          testPackage,
+          to,
+        })
+        .select(g.ne(section, next))
+        .project({ child, from, later, laterPackage, stage, to });
+    })
+    .rule((r) => {
+      const { child, stage, from, to, section } = r.vars({
+        sectionStep: placeSteps.bind({}),
+      }).sectionStep;
+      const { earlier, earlierPackage, later, laterPackage, test, testPackage } = r.vars({
+        sectionMembers: placeSteps.bind({}),
+      }).sectionMembers;
 
       return r
         .atom(placeSteps.bind({}), {
@@ -671,53 +793,122 @@ const RefStepsRules = g
           testPackage,
           to,
         })
-        .atom(SectionShuffle, { package: testPackage, path: test, section })
-        .atom(ShuffleRank, {
-          child,
-          package: earlierPackage,
-          path: earlier,
-          rank: fromRank.rank,
-          stage,
-        })
-        .atom(ShuffleRank, { child, package: laterPackage, path: later, rank: toRank.rank, stage })
-        .project({ child, from: fromRank.rank, later, laterPackage, stage, to: toRank.rank });
-    },
-  );
+        .select(
+          g.and(
+            r.antijoin(SectionShuffle, { package: testPackage, path: test, section }),
+            r.antijoin(AdaptiveSection, { package: testPackage, path: test, section }),
+          ),
+        )
+        .project({ child, from, later, laterPackage, stage, to });
+    });
+
+  /**
+   * Each step of a sitting's places ({@link placeSteps}) but between two members of one shuffling
+   * section, by the places of their item refs in the test: the test's own order (§5.98: "If no
+   * ordering rule is given, assume that the elements are to be ordered in the order in which they
+   * are defined"). A shuffling section holds item refs alone, so its members are one run of places,
+   * and a step into or out of it compares as any other.
+   */
+  const RefSteps = g.derivedRelation("RefSteps", (r) => {
+    const source = RefStepsRules.bind({});
+    const { row } = r.vars({ row: source });
+    return r
+      .atom(source, {
+        child: row.child,
+        from: row.from,
+        later: row.later,
+        laterPackage: row.laterPackage,
+        stage: row.stage,
+        to: row.to,
+      })
+      .project({
+        child: row.child,
+        from: row.from,
+        later: row.later,
+        laterPackage: row.laterPackage,
+        stage: row.stage,
+        to: row.to,
+      });
+  });
+
+  /**
+   * Each step of a sitting's places ({@link placeSteps}) between two members of one shuffling
+   * section, by their ranks in the sitting (`ShuffleRank`): the section presents its members in
+   * ascending rank (§5.98.1).
+   */
+  const RankSteps = g.derivedRelation("RankSteps", (r) => {
+    const { child, stage, section } = r.vars({ rankedStep: placeSteps.bind({}) }).rankedStep;
+    const { earlier, earlierPackage, from, later, laterPackage, test, testPackage, to } = r.vars({
+      rankedMembers: placeSteps.bind({}),
+    }).rankedMembers;
+    const fromRank = r.vars({ earlierRank: ShuffleRank }).earlierRank;
+    const toRank = r.vars({ laterRank: ShuffleRank }).laterRank;
+
+    return r
+      .atom(placeSteps.bind({}), {
+        child,
+        earlier,
+        earlierPackage,
+        from,
+        later,
+        laterPackage,
+        next: section,
+        section,
+        stage,
+        test,
+        testPackage,
+        to,
+      })
+      .atom(SectionShuffle, { package: testPackage, path: test, section })
+      .atom(ShuffleRank, {
+        child,
+        package: earlierPackage,
+        path: earlier,
+        rank: fromRank.rank,
+        stage,
+      })
+      .atom(ShuffleRank, { child, package: laterPackage, path: later, rank: toRank.rank, stage })
+      .project({ child, from: fromRank.rank, later, laterPackage, stage, to: toRank.rank });
+  });
 
   /**
    * Each place of a sitting with its sitting's test: `testPackage` and `test` the test's package
    * and path, `ref` and `section` the place's item ref and section, `package` and `path` its item's
    * package and document.
    */
-  const PlacedRef = g.derivedRelation(
-    "PlacedRef",
-    (r) => {
-      const { child, stage, package: testPackage, path: test } = r.vars({ placedSitting: TestSession }).placedSitting;
-      const { package: pkg, path, ref, section } = r.vars({ placedRef: MemberPlace }).placedRef;
+  const PlacedRef = g.derivedRelation("PlacedRef", (r) => {
+    const {
+      child,
+      stage,
+      package: testPackage,
+      path: test,
+    } = r.vars({ placedSitting: TestSession }).placedSitting;
+    const { package: pkg, path, ref, section } = r.vars({ placedRef: MemberPlace }).placedRef;
 
-      return r
-        .atom(TestSession, { child, package: testPackage, path: test, stage })
-        .atom(MemberPlace, { child, package: pkg, path, ref, section, stage })
-        .project({ package: pkg, path, ref, section, test, testPackage });
-    },
-  );
+    return r
+      .atom(TestSession, { child, package: testPackage, path: test, stage })
+      .atom(MemberPlace, { child, package: pkg, path, ref, section, stage })
+      .project({ package: pkg, path, ref, section, test, testPackage });
+  });
 
   /**
    * Each rank of a sitting with its sitting's test: `test` the test's path, `section` the
    * section the rank orders.
    */
-  const RankedSection = g.derivedRelation(
-    "RankedSection",
-    (r) => {
-      const { child, stage, package: pkg, path: test } = r.vars({ rankedSitting: TestSession }).rankedSitting;
-      const { section } = r.vars({ rankedSection: ShuffleRank }).rankedSection;
+  const RankedSection = g.derivedRelation("RankedSection", (r) => {
+    const {
+      child,
+      stage,
+      package: pkg,
+      path: test,
+    } = r.vars({ rankedSitting: TestSession }).rankedSitting;
+    const { section } = r.vars({ rankedSection: ShuffleRank }).rankedSection;
 
-      return r
-        .atom(TestSession, { child, package: pkg, path: test, stage })
-        .atom(ShuffleRank, { child, section, stage })
-        .project({ package: pkg, section, test });
-    },
-  );
+    return r
+      .atom(TestSession, { child, package: pkg, path: test, stage })
+      .atom(ShuffleRank, { child, section, stage })
+      .project({ package: pkg, section, test });
+  });
 
   const relations = [
     OwedMember,
@@ -745,7 +936,11 @@ const RefStepsRules = g
    */
   const oneAttempt = named(
     "One attempt",
-    g.key("LimitedTestAttempt_key", g.hidden, g.on(LimitedTestAttempt, (x) => [x.child, x.stage, x.package, x.path])),
+    g.key(
+      "LimitedTestAttempt_key",
+      g.hidden,
+      g.on(LimitedTestAttempt, (x) => [x.child, x.stage, x.package, x.path]),
+    ),
   );
 
   /**
@@ -754,7 +949,9 @@ const RefStepsRules = g
   const submittedWithTheEnd = named(
     "Submitted together",
     g.inclusion(
-      "SimultaneousAttempt_child_stage_part_in_PartEnd", g.hidden, g.on(SimultaneousAttempt, (x) => [x.child, x.stage, x.part]),
+      "SimultaneousAttempt_child_stage_part_in_PartEnd",
+      g.hidden,
+      g.on(SimultaneousAttempt, (x) => [x.child, x.stage, x.part]),
       g.on(PartEnd, (x) => [x.child, x.stage, x.part]),
     ),
   );
@@ -765,7 +962,9 @@ const RefStepsRules = g
   const endSubmitsPresented = named(
     "Submitted together",
     g.inclusion(
-      "EndedPresentation_child_stage_package_path_in_AttemptedMember", g.hidden, g.on(EndedPresentation, (x) => [x.child, x.stage, x.package, x.path]),
+      "EndedPresentation_child_stage_package_path_in_AttemptedMember",
+      g.hidden,
+      g.on(EndedPresentation, (x) => [x.child, x.stage, x.package, x.path]),
       g.on(AttemptedMember, (x) => [x.child, x.stage, x.package, x.path]),
     ),
   );
@@ -777,7 +976,9 @@ const RefStepsRules = g
   const endClosesPresented = named(
     "Closed with its part",
     g.inclusion(
-      "ClosedPresentation_child_stage_package_path_in_AttemptedMember", g.hidden, g.on(ClosedPresentation, (x) => [x.child, x.stage, x.package, x.path]),
+      "ClosedPresentation_child_stage_package_path_in_AttemptedMember",
+      g.hidden,
+      g.on(ClosedPresentation, (x) => [x.child, x.stage, x.package, x.path]),
       g.on(AttemptedMember, (x) => [x.child, x.stage, x.package, x.path]),
     ),
   );
@@ -788,7 +989,9 @@ const RefStepsRules = g
   const attemptedWhenPresented = named(
     "In turn",
     g.inclusion(
-      "AttemptedMember_child_stage_package_path_in_PresentedMember", g.hidden, g.on(AttemptedMember, (x) => [x.child, x.stage, x.package, x.path]),
+      "AttemptedMember_child_stage_package_path_in_PresentedMember",
+      g.hidden,
+      g.on(AttemptedMember, (x) => [x.child, x.stage, x.package, x.path]),
       g.on(PresentedMember, (x) => [x.child, x.stage, x.package, x.path]),
     ),
   );
@@ -799,7 +1002,9 @@ const RefStepsRules = g
   const savedWhenPresented = named(
     "Shown before saved",
     g.inclusion(
-      "SavedMember_child_stage_package_path_in_PresentedMember", g.hidden, g.on(SavedMember, (x) => [x.child, x.stage, x.package, x.path]),
+      "SavedMember_child_stage_package_path_in_PresentedMember",
+      g.hidden,
+      g.on(SavedMember, (x) => [x.child, x.stage, x.package, x.path]),
       g.on(PresentedMember, (x) => [x.child, x.stage, x.package, x.path]),
     ),
   );
@@ -810,7 +1015,9 @@ const RefStepsRules = g
   const presentedInOrder = named(
     "Linear in order",
     g.inclusion(
-      "LinearPreceding_child_stage_package_path_in_PresentedMember", g.hidden, g.on(LinearPreceding, (x) => [x.child, x.stage, x.package, x.path]),
+      "LinearPreceding_child_stage_package_path_in_PresentedMember",
+      g.hidden,
+      g.on(LinearPreceding, (x) => [x.child, x.stage, x.package, x.path]),
       g.on(PresentedMember, (x) => [x.child, x.stage, x.package, x.path]),
     ),
   );
@@ -821,7 +1028,9 @@ const RefStepsRules = g
   const movingOnSubmits = named(
     "In turn",
     g.inclusion(
-      "MovedOn_child_stage_package_path_in_AttemptedMember", g.hidden, g.on(MovedOn, (x) => [x.child, x.stage, x.package, x.path]),
+      "MovedOn_child_stage_package_path_in_AttemptedMember",
+      g.hidden,
+      g.on(MovedOn, (x) => [x.child, x.stage, x.package, x.path]),
       g.on(AttemptedMember, (x) => [x.child, x.stage, x.package, x.path]),
     ),
   );
@@ -846,14 +1055,18 @@ const RefStepsRules = g
   const membersPlaced = named(
     "Members placed",
     g.inclusion(
-      "OwedMember_child_stage_package_path_in_MemberPlace", g.hidden, g.on(OwedMember, (x) => [x.child, x.stage, x.package, x.path]),
+      "OwedMember_child_stage_package_path_in_MemberPlace",
+      g.hidden,
+      g.on(OwedMember, (x) => [x.child, x.stage, x.package, x.path]),
       g.on(MemberPlace, (x) => [x.child, x.stage, x.package, x.path]),
     ),
   );
   const placedOwed = named(
     "Members placed",
     g.inclusion(
-      "PlacedStatic_child_stage_package_path_in_OwedMember", g.hidden, g.on(PlacedStatic, (x) => [x.child, x.stage, x.package, x.path]),
+      "PlacedStatic_child_stage_package_path_in_OwedMember",
+      g.hidden,
+      g.on(PlacedStatic, (x) => [x.child, x.stage, x.package, x.path]),
       g.on(OwedMember, (x) => [x.child, x.stage, x.package, x.path]),
     ),
   );
@@ -866,7 +1079,9 @@ const RefStepsRules = g
   const poolPlacedPresented = named(
     "Adaptive members are presented",
     g.inclusion(
-      "PoolPlace_child_stage_package_path_in_PresentedMember", g.hidden, g.on(PoolPlace, (x) => [x.child, x.stage, x.package, x.path]),
+      "PoolPlace_child_stage_package_path_in_PresentedMember",
+      g.hidden,
+      g.on(PoolPlace, (x) => [x.child, x.stage, x.package, x.path]),
       g.on(PresentedMember, (x) => [x.child, x.stage, x.package, x.path]),
     ),
   );
@@ -881,14 +1096,18 @@ const RefStepsRules = g
   const placedAtRefDocument = named(
     "Placed at its item ref",
     g.inclusion(
-      "PlacedRef_testPackage_test_ref_package_path_in_TestMember", g.hidden, g.on(PlacedRef, (x) => [x.testPackage, x.test, x.ref, x.package, x.path]),
+      "PlacedRef_testPackage_test_ref_package_path_in_TestMember",
+      g.hidden,
+      g.on(PlacedRef, (x) => [x.testPackage, x.test, x.ref, x.package, x.path]),
       g.on(TestMember, (x) => [x.package, x.path, x.start, x.itemPackage, x.document]),
     ),
   );
   const placedAtRefSection = named(
     "Placed at its item ref",
     g.inclusion(
-      "PlacedRef_testPackage_test_ref_section_in_TestMember", g.hidden, g.on(PlacedRef, (x) => [x.testPackage, x.test, x.ref, x.section]),
+      "PlacedRef_testPackage_test_ref_section_in_TestMember",
+      g.hidden,
+      g.on(PlacedRef, (x) => [x.testPackage, x.test, x.ref, x.section]),
       g.on(TestMember, (x) => [x.package, x.path, x.start, x.section]),
     ),
   );
@@ -913,7 +1132,9 @@ const RefStepsRules = g
   const shuffledRanked = named(
     "Shuffled members ranked",
     g.inclusion(
-      "ShuffledMember_child_stage_package_path_section_in_ShuffleRank", g.hidden, g.on(ShuffledMember, (x) => [x.child, x.stage, x.package, x.path, x.section]),
+      "ShuffledMember_child_stage_package_path_section_in_ShuffleRank",
+      g.hidden,
+      g.on(ShuffledMember, (x) => [x.child, x.stage, x.package, x.path, x.section]),
       g.on(ShuffleRank, (x) => [x.child, x.stage, x.package, x.path, x.section]),
     ),
   );
@@ -926,7 +1147,9 @@ const RefStepsRules = g
   const rankedOnlyShuffled = named(
     "Ranked members only",
     g.inclusion(
-      "RankedSection_package_test_section_in_SectionShuffle", g.hidden, g.on(RankedSection, (x) => [x.package, x.test, x.section]),
+      "RankedSection_package_test_section_in_SectionShuffle",
+      g.hidden,
+      g.on(RankedSection, (x) => [x.package, x.test, x.section]),
       g.on(SectionShuffle, (x) => [x.package, x.path, x.section]),
     ),
   );
@@ -952,7 +1175,10 @@ const RefStepsRules = g
     closedNeverRewritten,
   ] as const;
 
-  /** Every query built here, for the level to carry up to the module that exports it (descOf reaches none other). */
+  /**
+   * Every query built here, for the level to carry up to the module that exports it (descOf reaches
+   * none other).
+   */
   const declarations: ReadonlyArray<Declaration> = [
     sittingMembers,
     pastOpenSection,

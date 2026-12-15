@@ -34,7 +34,12 @@ import { processingFactsOf } from "#qti/import/extract-processing.ts";
 import { fileReferencesOf } from "#qti/import/references.ts";
 import type { Composed } from "#qti/model/composed.ts";
 import type { XdmElement } from "#qti/model/xdm.ts";
-import { baseTypeValues, cardinalityValues, externalScoredValues, interactionKindValues } from "#qti/qti/rosters.schema.ts";
+import {
+  baseTypeValues,
+  cardinalityValues,
+  externalScoredValues,
+  interactionKindValues,
+} from "#qti/qti/rosters.schema.ts";
 import type { QtiLevel } from "#qti/qti/schema.schema.ts";
 import { manifestPath } from "#qti/vocab/terms/package.ts";
 
@@ -44,7 +49,8 @@ import { manifestPath } from "#qti/vocab/terms/package.ts";
 export const extractorVersion = "t1";
 
 /**
- * Every relation the writes insert (`insertPackageWrite` of `#qti/qti/logins.schema.ts`), each once.
+ * Every relation the writes insert (`insertPackageWrite` of `#qti/qti/logins.schema.ts`), each
+ * once.
  */
 export const writtenRelations = [
   "AdaptivePoolItem",
@@ -107,7 +113,9 @@ export type WrittenRelation = (typeof writtenRelations)[number];
 /**
  * The rows one write inserts, relation by relation, every row stating its own package.
  */
-export type Insert = { readonly [K in WrittenRelation]: ReadonlyArray<g.CallerRows<QtiLevel<string>>[K]> };
+export type Insert = {
+  readonly [K in WrittenRelation]: ReadonlyArray<g.CallerRows<QtiLevel<string>>[K]>;
+};
 
 /**
  * One relation's row.
@@ -777,7 +785,8 @@ export const insertNamed = (
     readonly itemPackage: gRun.Sha256;
     readonly path: string;
     readonly start: bigint;
-  }): gRun.Sha256 => (foreignAt.has(`${row.path}\u0000${String(row.start)}`) ? row.itemPackage : name);
+  }): gRun.Sha256 =>
+    foreignAt.has(`${row.path}\u0000${String(row.start)}`) ? row.itemPackage : name;
   const into = emptyInsert();
   for (const relation of writtenRelations) {
     if (!namesItemPackage(relation)) {
@@ -933,7 +942,8 @@ const storedEntriesOf = (
  * @param pkg - The package, as admission kept it.
  * @returns Its name.
  */
-export const packageNameOf = (pkg: QtiPackage): gRun.Sha256 => packageDigestOf(storedEntriesOf(pkg));
+export const packageNameOf = (pkg: QtiPackage): gRun.Sha256 =>
+  packageDigestOf(storedEntriesOf(pkg));
 
 /**
  * Extract every row a package is stored as under its name: each stored text, sorted by digest so

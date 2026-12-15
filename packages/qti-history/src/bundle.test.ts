@@ -10,7 +10,7 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema"
+import * as g from "@bjornpagen/grizzle/schema";
 import { assert, describe, it } from "@effect/vitest";
 import { Option } from "effect";
 import type { Bundle, BundleMedia, BundleStructure, BundleTarget } from "#qti-history/bundle.ts";

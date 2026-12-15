@@ -3,19 +3,24 @@
  * writes, the bulk metadata call and the loader, QTI-service's M1): its value exactly as its writer
  * sent it, as one canonical text, `DocumentMetadata.value` ({@link metadataTextOf}), and each
  * string a list filter finds in it, in Unicode Normalization Form C, `MetadataString`'s rows, by
- * the walk `#qti-history/schema.schema.ts`'s `MetadataString` states. The value is never normalized: a
- * string or member name sent in no NFC is spelled in the text with escapes, so the text is in NFC,
- * as every stored text must be, and reads back as the very value sent, both of two member names one
- * NFC apart among it (fate metadata-nfc-at-write, `docs/spec-readings.md`). A value Timeback cannot
- * store is refused, naming where in it and why, never stored with a row dropped.
+ * the walk `#qti-history/schema.schema.ts`'s `MetadataString` states. The value is never
+ * normalized: a string or member name sent in no NFC is spelled in the text with escapes, so the
+ * text is in NFC, as every stored text must be, and reads back as the very value sent, both of two
+ * member names one NFC apart among it (fate metadata-nfc-at-write, `docs/spec-readings.md`). A
+ * value Timeback cannot store is refused, naming where in it and why, never stored with a row
+ * dropped.
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema"
+import * as g from "@bjornpagen/grizzle/schema";
 import { Result, Schema } from "effect";
 import { nfcTextMaxBytes, regexTextMaxBytes } from "#qti-history/bounds.schema.ts";
 import { metadataFacetsOf } from "#qti-history/list-facts.ts";
-import type { DocumentMetadata, MetadataFacet, MetadataString } from "#qti-history/relations.schema.ts";
+import type {
+  DocumentMetadata,
+  MetadataFacet,
+  MetadataString,
+} from "#qti-history/relations.schema.ts";
 
 /**
  * A JSON value (RFC 8259), as a document's `metadata` holds one: a scalar, an array, an object or
@@ -195,7 +200,10 @@ const asciiTokenOf = (token: string): string => {
  */
 const stringTokenOf = (text: string): `"${string}` => {
   const token = JSON.stringify(text);
-  /** `JSON.stringify` writes a string's token from its opening quote, which the ASCII spelling keeps. */
+  /**
+   * `JSON.stringify` writes a string's token from its opening quote, which the ASCII spelling
+   * keeps.
+   */
   const rest = (isNfc(token) ? token : asciiTokenOf(token)).slice(1);
 
   return `"${rest}`;

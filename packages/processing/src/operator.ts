@@ -52,7 +52,7 @@ import type {
  * record, a base type in any cardinality but a record's (`single-or-container`: a single, a
  * multiple or an ordered of it), or any present value.
  */
-import { graderChecks } from "#processing/operator.schema.ts"
+import { graderChecks } from "#processing/operator.schema.ts";
 export type TypeSpec =
   | ValueType
   | { readonly base: BaseType; readonly cardinality: "single-or-container" }
@@ -248,8 +248,6 @@ export interface InlineOperator<
 export type EssayOperand =
   | { readonly at: number; readonly kind: "operand" }
   | { readonly kind: "none" };
-
-
 
 /**
  * A zero-check a grader replies.

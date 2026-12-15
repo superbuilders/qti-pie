@@ -2,8 +2,8 @@
  * The registry's grader roster against a real fixture with a known answer: metis's AlphaTest grader
  * version 1 (`@metis/alphatest-operators` roster), whose prompt digest metis states as the SHA-256
  * of the UTF-8 JSON array `[instructions, criteria]`, `073e20fb…`, and node's own SHA-256 of that
- * text: `promptDigestOf`, which `registryOf` writes as each `Grader` tuple's `prompt`, computes that
- * digest from the version's text, never a caller's. grizzle Next reads no constant relation's
+ * text: `promptDigestOf`, which `registryOf` writes as each `Grader` tuple's `prompt`, computes
+ * that digest from the version's text, never a caller's. grizzle Next reads no constant relation's
  * tuples on the host, so the digest is held where it is computed.
  *
  * @module

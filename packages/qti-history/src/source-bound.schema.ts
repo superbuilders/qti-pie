@@ -1,7 +1,7 @@
 /**
- * The most bytes a stored source can hold, `SourceBytes.bytes`' bound (`#qti-history/schema.schema.ts`),
- * derived from the bounds it rests on so that no sent document a write admits is refused by the
- * column's CHECK.
+ * The most bytes a stored source can hold, `SourceBytes.bytes`' bound
+ * (`#qti-history/schema.schema.ts`), derived from the bounds it rests on so that no sent document a
+ * write admits is refused by the column's CHECK.
  *
  * A stored source is the bytes its writer sent (Echo), each media address that munge slots written
  * as its placeholder ({@link placeholderBytes}). So it is at most the sent document, bounded whole

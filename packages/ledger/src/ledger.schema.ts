@@ -1,55 +1,65 @@
-import * as g from "@bjornpagen/grizzle/schema"
-import type { RefusalCode } from "@qti-pie/processing"
+import * as g from "@bjornpagen/grizzle/schema";
+import type { RefusalCode } from "@qti-pie/processing";
 import { type Declaration, layerName, levelOver } from "@qti-pie/qti/level.schema.ts";
 import { QtiIdentifier } from "@qti-pie/qti/qti/limits.schema.ts";
-import { BaseType, Cardinality, DeclarationKind, DocumentRoot } from "@qti-pie/qti/qti/rosters.schema.ts";
+import {
+  BaseType,
+  Cardinality,
+  DeclarationKind,
+  DocumentRoot,
+} from "@qti-pie/qti/qti/rosters.schema.ts";
 import { catRegistrationsOf } from "#ledger/cat/registrations.schema.ts";
-import { catSessionsOf } from "#ledger/cat-sessions.schema.ts"
+import { catSessionsOf } from "#ledger/cat-sessions.schema.ts";
 import { CreditKind } from "#ledger/credit.schema.ts";
-import { DeclineReason, Feedback, GraderReply, ReplyKind } from "#ledger/evaluations.schema.ts"
+import { DeclineReason, Feedback, GraderReply, ReplyKind } from "#ledger/evaluations.schema.ts";
 import { DecisionSeed, SittingKey } from "#ledger/keys.schema.ts";
 import { named } from "#ledger/laws.schema.ts";
 import { memberControlsOf } from "#ledger/member-controls.schema.ts";
 import type { RegistryLevel } from "#ledger/registry/levels.schema.ts";
 import { QtiFloat, QtiValue } from "#ledger/scalars.schema.ts";
-import { BrowserReading, Instant, sittingTablesOf } from "#ledger/sittings.schema.ts"
+import { BrowserReading, Instant, sittingTablesOf } from "#ledger/sittings.schema.ts";
 
 export { Instant } from "#ledger/sittings.schema.ts";
 
 /**
- * The UTF-8 bytes a learner's text may hold: the room the ledger's widest learner key, `SnapshotRecord`'s (child,
- * stage, package, path, at, variable, field), leaves it within PostgreSQL's 2704-byte B-tree entry, as grizzle's
- * engine sizes it from the key's other fields at their stored widths (KeySize's `besideRoom`: 2704 less 1901). A
- * type's byte bound is a count tsc must know (`g.TextWithin`), and grizzle's own measure of the room
- * (`g.keyTextBytes`) is one the engine computes, so the count is stated here, once; the engine is its judge,
- * refusing a learner one byte wider at `SnapshotRecord` (GZ0301), which `#ledger/learner-type.test.ts` holds. Every
+ * The UTF-8 bytes a learner's text may hold: the room the ledger's widest learner key,
+ * `SnapshotRecord`'s (child, stage, package, path, at, variable, field), leaves it within
+ * PostgreSQL's 2704-byte B-tree entry, as grizzle's engine sizes it from the key's other fields at
+ * their stored widths (KeySize's `besideRoom`: 2704 less 1901). A type's byte bound is a count tsc
+ * must know (`g.TextWithin`), and grizzle's own measure of the room (`g.keyTextBytes`) is one the
+ * engine computes, so the count is stated here, once; the engine is its judge, refusing a learner
+ * one byte wider at `SnapshotRecord` (GZ0301), which `#ledger/learner-type.test.ts` holds. Every
  * other learner key of the ledger, its sessions and its delivery is narrower.
  */
 export const learnerKeyBytes = 803;
 
 /**
- * A learner's type: the application's own, which QTI names nowhere (a candidate is the delivery system's own) and
- * qti-pie never declares, a named refinement over a text whose stated bound is at most {@link learnerKeyBytes} bytes
- * (`g.refinement(name, g.str.matchingWithin(pattern, bytes))`; metis's `TimebackUser`, a OneRoster
- * `sourcedId` of 1 to 255 printable ASCII characters, within 255), so its bytes fit every ledger key that holds it. An
- * application passes it to {@link ledgerOf}, and every learner position of the ledger, each `child` attribute, the
- * Learner lock group's key and each read's `child` parameter, is typed by it, so a learner is nominal: the grader's
- * scope finds the learner's columns by the refinement's name, whatever they are called
- * (`#ledger/grader-access.schema.ts`). A refinement of a text of no stated bound, or of one wider than
- * {@link learnerKeyBytes}, is a tsc error at {@link ledgerOf}.
+ * A learner's type: the application's own, which QTI names nowhere (a candidate is the delivery
+ * system's own) and qti-pie never declares, a named refinement over a text whose stated bound is at
+ * most {@link learnerKeyBytes} bytes (`g.refinement(name, g.str.matchingWithin(pattern, bytes))`;
+ * metis's `TimebackUser`, a OneRoster `sourcedId` of 1 to 255 printable ASCII characters, within
+ * 255), so its bytes fit every ledger key that holds it. An application passes it to
+ * {@link ledgerOf}, and every learner position of the ledger, each `child` attribute, the Learner
+ * lock group's key and each read's `child` parameter, is typed by it, so a learner is nominal: the
+ * grader's scope finds the learner's columns by the refinement's name, whatever they are called
+ * (`#ledger/grader-access.schema.ts`). A refinement of a text of no stated bound, or of one wider
+ * than {@link learnerKeyBytes}, is a tsc error at {@link ledgerOf}.
  */
-export type LearnerType = g.Refinement<string, g.Text, string> & g.TextWithin<typeof learnerKeyBytes>;
+export type LearnerType = g.Refinement<string, g.Text, string> &
+  g.TextWithin<typeof learnerKeyBytes>;
 
 /**
- * The application's learner, given once at its root and read by everything that scopes, pins or types a learner: its
- * type, the layer that declares its session's claims and the mapping from a claim to a learner, the claims record
- * (metis's `Session`), the claim's key in it (`"sub"`), the mapping relation (metis's `ClerkAccount`), and that
- * relation's two columns, the claim's, of the claim's type, and the learner's, of the learner type `L` (another type is
- * a tsc error). {@link ledgerOf} stands the ledger over `layer`, so every program can join the mapping and read the
- * claim; the grader's scope (`#ledger/grader-access.schema.ts`, grizzle's `g.scopeThrough`) and every learner-keyed
- * program's pin read these same values, so the learner a program acts as is the one its session's claim maps to,
- * named nowhere else. A layer above the ledger cannot be given: a layer is built over layers that already exist, and
- * the ledger's is built inside {@link ledgerOf}, after this binding.
+ * The application's learner, given once at its root and read by everything that scopes, pins or
+ * types a learner: its type, the layer that declares its session's claims and the mapping from a
+ * claim to a learner, the claims record (metis's `Session`), the claim's key in it (`"sub"`), the
+ * mapping relation (metis's `ClerkAccount`), and that relation's two columns, the claim's, of the
+ * claim's type, and the learner's, of the learner type `L` (another type is a tsc error).
+ * {@link ledgerOf} stands the ledger over `layer`, so every program can join the mapping and read
+ * the claim; the grader's scope (`#ledger/grader-access.schema.ts`, grizzle's `g.scopeThrough`) and
+ * every learner-keyed program's pin read these same values, so the learner a program acts as is the
+ * one its session's claim maps to, named nowhere else. A layer above the ledger cannot be given: a
+ * layer is built over layers that already exist, and the ledger's is built inside {@link ledgerOf},
+ * after this binding.
  */
 export interface LearnerBinding<
   L extends LearnerType,
@@ -57,23 +67,33 @@ export interface LearnerBinding<
   K extends keyof C & string,
   H extends g.Heading,
 > {
-  /** The learner's type, a named refinement the application declares. */
+  /**
+   * The learner's type, a named refinement the application declares.
+   */
   readonly type: L;
   /**
-   * The layer declaring `claims` and `mapping`, which the ledger stands over: a layer holding its relations. Bound by a
-   * record of none, so a binding of any layer meets it while {@link AnyLearnerBinding} adds no relation of unknown
-   * name to the levels above; a binding's own layer brings its relations, by name, to every level over it.
+   * The layer declaring `claims` and `mapping`, which the ledger stands over: a layer holding its
+   * relations. Bound by a record of none, so a binding of any layer meets it while
+   * {@link AnyLearnerBinding} adds no relation of unknown name to the levels above; a binding's own
+   * layer brings its relations, by name, to every level over it.
    */
   readonly layer: g.Layer<string> & g.HoldsRelations<{}>;
-  /** The claims the session's token carries. */
+  /**
+   * The claims the session's token carries.
+   */
   readonly claims: g.Claims<C, string>;
-  /** The claim the mapping is read at. */
+  /**
+   * The claim the mapping is read at.
+   */
   readonly claimKey: K;
-  /** The relation mapping a claim to the learner it acts as: a stored one, which grizzle's scope reads by its key. */
+  /**
+   * The relation mapping a claim to the learner it acts as: a stored one, which grizzle's scope
+   * reads by its key.
+   */
   readonly mapping: g.Relation<string, H, "insertOnly" | "mutable">;
   /**
-   * The mapping's claim column and learner column, read off its row. A method, so a binding at its own heading meets
-   * {@link AnyLearnerBinding}.
+   * The mapping's claim column and learner column, read off its row. A method, so a binding at its
+   * own heading meets {@link AnyLearnerBinding}.
    *
    * @param row - The mapping's row.
    * @returns Its claim column and its learner column.
@@ -87,15 +107,17 @@ export interface LearnerBinding<
 export type AnyLearnerBinding = LearnerBinding<LearnerType, g.Heading, string, g.Heading>;
 
 /**
- * The session's learner, pinned, for every learner-keyed program: a rule takes `mapping` as a source
- * (`r.vars({ sessionLearner: pin.mapping }).sessionLearner`), `pin.of(row)` gives the learner and the mapping's bindings,
- * and the atom `r.atom(pin.mapping, bindings)` holds the claim column to the session's claim, so the learner is the one
- * the session's claim maps to and no caller names it (grizzle refuses a scoped program any parameter reaching the
- * learner type). The ledger stands over the binding's layer, so its layer and every one above it reach the mapping;
- * the mapping is handed to rules as a relation of no name their layer's names must hold (`never`), since a level's
- * names are typed by its own record and the binding's mapping is the application's, which no qti-pie level names.
- * grizzle's describe and compile check the reach at run time. The binding's `columns` holds the learner column to the
- * learner type, which a rule's variable row of the widened mapping does not show: the learner is read at that type.
+ * The session's learner, pinned, for every learner-keyed program: a rule takes `mapping` as a
+ * source (`r.vars({ sessionLearner: pin.mapping }).sessionLearner`), `pin.of(row)` gives the
+ * learner and the mapping's bindings, and the atom `r.atom(pin.mapping, bindings)` holds the claim
+ * column to the session's claim, so the learner is the one the session's claim maps to and no
+ * caller names it (grizzle refuses a scoped program any parameter reaching the learner type). The
+ * ledger stands over the binding's layer, so its layer and every one above it reach the mapping;
+ * the mapping is handed to rules as a relation of no name their layer's names must hold (`never`),
+ * since a level's names are typed by its own record and the binding's mapping is the application's,
+ * which no qti-pie level names. grizzle's describe and compile check the reach at run time. The
+ * binding's `columns` holds the learner column to the learner type, which a rule's variable row of
+ * the widened mapping does not show: the learner is read at that type.
  *
  * @param binding - The application's learner, a level's `learner`.
  * @returns The mapping as a rule's source, and the pin of a variable row of it.
@@ -105,16 +127,21 @@ export const learnerPinOf = <B extends AnyLearnerBinding>(binding: B) => {
   const [claimColumn, learnerColumn] = binding.columns(binding.mapping.row);
   const claim = binding.claims.claim[binding.claimKey];
   if (claim === undefined) {
-    throw new Error(`the learner's claims ${binding.claims.name} have no claim ${binding.claimKey}: give the binding one`);
+    throw new Error(
+      `the learner's claims ${binding.claims.name} have no claim ${binding.claimKey}: give the binding one`,
+    );
   }
   /**
-   * The mapping as a source of no name a level's names must hold: a rule's atom over a relation of a heading a type
-   * parameter holds is not read as itself at the vendored grizzle (210968a6), and callers reach the binding at
-   * AnyLearnerBinding, whose mapping's name is no literal of a layer's names. grizzle's N-SURFACE finding (the mapping
-   * atom over a generic heading) reads it as itself from next 0fcb3d40, which retires this cast.
+   * The mapping as a source of no name a level's names must hold: a rule's atom over a relation of
+   * a heading a type parameter holds is not read as itself at the vendored grizzle (210968a6), and
+   * callers reach the binding at AnyLearnerBinding, whose mapping's name is no literal of a layer's
+   * names. grizzle's N-SURFACE finding (the mapping atom over a generic heading) reads it as itself
+   * from next 0fcb3d40, which retires this cast.
    */
   const mapping = binding.mapping as g.Relation<never, g.Heading, g.Mode>;
-  const of = (row: { readonly [attribute: string]: g.Expr<g.Heading[string]["ty"], string> | undefined }) => {
+  const of = (row: {
+    readonly [attribute: string]: g.Expr<g.Heading[string]["ty"], string> | undefined;
+  }) => {
     const learner = row[learnerColumn.attribute];
     if (learner === undefined) {
       throw new Error(
@@ -123,11 +150,12 @@ export const learnerPinOf = <B extends AnyLearnerBinding>(binding: B) => {
       );
     }
     /**
-     * The learner is the mapping atom's own variable, which grizzle's lowering holds bound; through the widened row its
-     * id is not a literal, so it is typed as reading none, as the mapping is typed as naming none. A binding stating its
-     * learner variable at its type (`learnerOf(vars)`) does not retire it at 210968a6: a variable read at a learner of
-     * id `string` meets no head or atom its rules project; grizzle next 0fcb3d40's invariant Var binds the learner at
-     * its type directly.
+     * The learner is the mapping atom's own variable, which grizzle's lowering holds bound; through
+     * the widened row its id is not a literal, so it is typed as reading none, as the mapping is
+     * typed as naming none. A binding stating its learner variable at its type (`learnerOf(vars)`)
+     * does not retire it at 210968a6: a variable read at a learner of id `string` meets no head or
+     * atom its rules project; grizzle next 0fcb3d40's invariant Var binds the learner at its type
+     * directly.
      */
     const child = learner as g.Expr<B["type"]["ty"], never>;
     const bindings: { readonly [attribute: string]: g.Expr<g.Heading[string]["ty"], never> } = {
@@ -218,16 +246,25 @@ export const ProcessingKind = g.unorderedEnumeration("ProcessingKind", ["pending
  * a rubric group a person's value), `processed` with the completion status its processing left
  * (QTI 3.0.1 §2.2.2.3) where one does.
  */
-export const AttemptProcessing = g.sum("AttemptProcessing", ProcessingKind, {
-  pending: {},
-  processed: { completionStatus: CompletionStatus.one },
-}, { pending: g.noCheck, processed: g.noCheck });
+export const AttemptProcessing = g.sum(
+  "AttemptProcessing",
+  ProcessingKind,
+  {
+    pending: {},
+    processed: { completionStatus: CompletionStatus.one },
+  },
+  { pending: g.noCheck, processed: g.noCheck },
+);
 
 /**
  * What an attempt submitted, the arms of {@link Submission}: a save, every response at its
  * default, or the values posted with it.
  */
-export const SubmissionKind = g.unorderedEnumeration("SubmissionKind", ["default", "posted", "save"]);
+export const SubmissionKind = g.unorderedEnumeration("SubmissionKind", [
+  "default",
+  "posted",
+  "save",
+]);
 
 /**
  * What an attempt submitted, made in a read's head by three rules, never stored: `save`, the
@@ -235,11 +272,16 @@ export const SubmissionKind = g.unorderedEnumeration("SubmissionKind", ["default
  * default submission (`DefaultSubmission`, QTI 3.0.1 Table 7.19.6); `posted`, neither, its own
  * snapshot holding the responses posted with it.
  */
-export const Submission = g.sum("Submission", SubmissionKind, {
-  default: {},
-  posted: {},
-  save: { at: Instant },
-}, { default: g.noCheck, posted: g.noCheck, save: g.noCheck });
+export const Submission = g.sum(
+  "Submission",
+  SubmissionKind,
+  {
+    default: {},
+    posted: {},
+    save: { at: Instant },
+  },
+  { default: g.noCheck, posted: g.noCheck, save: g.noCheck },
+);
 
 /**
  * The processed attempt an attempt's grade followed, the arms of {@link PriorGrade}: none, its
@@ -253,10 +295,15 @@ export const PriorKind = g.unorderedEnumeration("PriorKind", ["after", "first"])
  * (`GradedOn`'s `prior`) and the completion status its processing left where `GradedOn` does
  * ("One prior an attempt" holds exactly one of the two at a graded attempt).
  */
-export const PriorGrade = g.sum("PriorGrade", PriorKind, {
-  after: { at: Instant, completionStatus: CompletionStatus.one },
-  first: {},
-}, { after: g.noCheck, first: g.noCheck });
+export const PriorGrade = g.sum(
+  "PriorGrade",
+  PriorKind,
+  {
+    after: { at: Instant, completionStatus: CompletionStatus.one },
+    first: {},
+  },
+  { after: g.noCheck, first: g.noCheck },
+);
 
 /**
  * QTI 3.0.1's built-in session variables: the responses `numAttempts` and `duration` (information
@@ -269,10 +316,6 @@ type BuiltIn = "completionStatus" | "duration" | "numAttempts";
  * an item's (information model §4.1, AssessmentItem) and a test's (§3.1, AssessmentTest).
  */
 export const compiledRoots = [DocumentRoot.value.item, DocumentRoot.value.test] as const;
-
-
-
-
 
 /**
  * The ledger, `ledger` in PostgreSQL: QTI 3.0.1's session facts, what each learner was served and
@@ -307,8 +350,8 @@ export const compiledRoots = [DocumentRoot.value.item, DocumentRoot.value.test] 
  *   responses after the last attempt (`allowReview`), and whether responses are validated
  *   (`validateResponses`). An item stage has no test whose scopes state them, so the application's
  *   decision states them, writing this beside the stage's item sessions, and the ledger derives
- *   what each session takes and shows from it (`#ledger/session-control.schema.ts`); a test sitting holds
- *   none, its members' controls being its test's.
+ *   what each session takes and shows from it (`#ledger/session-control.schema.ts`); a test sitting
+ *   holds none, its members' controls being its test's.
  * - **ResponseSnapshot**: the response and outcome values an item session held at an instant, the one
  *   header of its values, of a kind (`SnapshotKind`): an attempt, or a save, the response values
  *   pending or suspended, no response processing run; an attempt is a snapshot of kind `attempt`, a
@@ -383,9 +426,9 @@ export const compiledRoots = [DocumentRoot.value.item, DocumentRoot.value.test] 
  *
  * @param root - The installation's root, which names its layer (`${root}_ledger`).
  * @param qti - The registry's level it stands over.
- * @param learner - The application's learner ({@link LearnerBinding}): its type, which every learner position of the
- *   ledger is typed by, and its session's claim and mapping, whose layer the ledger stands over and which the level
- *   carries up as `learner`.
+ * @param learner - The application's learner ({@link LearnerBinding}): its type, which every
+ *   learner position of the ledger is typed by, and its session's claim and mapping, whose layer
+ *   the ledger stands over and which the level carries up as `learner`.
  * @returns The ledger's level.
  */
 export const ledgerOf = <const Root extends string, const Learner extends AnyLearnerBinding>(
@@ -408,9 +451,9 @@ export const ledgerOf = <const Root extends string, const Learner extends AnyLea
   const { ItemMode, LateSubmission, MaxTime, TestMember, TestPart, TestRoot } = qti.relations;
 
   /**
-   * The learner's type as the ledger's own relations hold it: the application's `learner`, the value
-   * itself, typed as any learner type ({@link LearnerType}). grizzle's rule builder decides which
-   * variables an atom binds by a conditional type over the variable's type (`MustBind`,
+   * The learner's type as the ledger's own relations hold it: the application's `learner`, the
+   * value itself, typed as any learner type ({@link LearnerType}). grizzle's rule builder decides
+   * which variables an atom binds by a conditional type over the variable's type (`MustBind`,
    * `@bjornpagen/grizzle/schema` rule.ts), which a type parameter defers, so no rule over a column
    * typed by `Learner` could project; the ledger's bodies hold the learner at the one concrete type
    * every learner type is, and the level carries the application's own up as `learner`.
@@ -420,7 +463,9 @@ export const ledgerOf = <const Root extends string, const Learner extends AnyLea
   /**
    * A rule over the registry's level, as a query's rule body receives it.
    */
-  type LedgerRule = Parameters<g.RuleBody<Extract<keyof typeof qti.relations, string>, g.NoParams, object>>[0];
+  type LedgerRule = Parameters<
+    g.RuleBody<Extract<keyof typeof qti.relations, string>, g.NoParams, object>
+  >[0];
 
   /**
    * QTI's typed item variables (§2.2.2): every variable an item declares with a base type, by its
@@ -448,7 +493,27 @@ export const ledgerOf = <const Root extends string, const Learner extends AnyLea
   };
   const declaredVariables = g.query("declaredVariables", qti.layer).rule(declaredRule);
 
-  const ItemVariable = g.derivedRelation("ItemVariable", (r) => { const source = declaredVariables.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { baseType: row.baseType, cardinality: row.cardinality, declarationKind: row.declarationKind, identifier: row.identifier, package: row.package, path: row.path }).project({ baseType: row.baseType, cardinality: row.cardinality, declarationKind: row.declarationKind, identifier: row.identifier, package: row.package, path: row.path }) });
+  const ItemVariable = g.derivedRelation("ItemVariable", (r) => {
+    const source = declaredVariables.bind({});
+    const { row } = r.vars({ row: source });
+    return r
+      .atom(source, {
+        baseType: row.baseType,
+        cardinality: row.cardinality,
+        declarationKind: row.declarationKind,
+        identifier: row.identifier,
+        package: row.package,
+        path: row.path,
+      })
+      .project({
+        baseType: row.baseType,
+        cardinality: row.cardinality,
+        declarationKind: row.declarationKind,
+        identifier: row.identifier,
+        package: row.package,
+        path: row.path,
+      });
+  });
 
   /**
    * Each member of a test as a sitting's laws read it, by its item ref's place: its item's package
@@ -461,35 +526,36 @@ export const ledgerOf = <const Root extends string, const Learner extends AnyLea
    * write", a defect grizzle is fixing), and accepts the same join over a stored derived relation
    * of the unit. It goes once a pin holds grizzle's fix, the four laws then matching `TestMember`.
    */
-  const SittingMember = g.derivedRelation(
-    "SittingMember",
-    (r) => {
-      const { document, itemPackage, package: pkg, part, path, start } = r.vars({ member: TestMember }).member;
-      const { test } = r.vars({ memberTest: TestRoot }).memberTest;
+  const SittingMember = g.derivedRelation("SittingMember", (r) => {
+    const {
+      document,
+      itemPackage,
+      package: pkg,
+      part,
+      path,
+      start,
+    } = r.vars({ member: TestMember }).member;
+    const { test } = r.vars({ memberTest: TestRoot }).memberTest;
 
-      return r
-        .atom(TestMember, { document, itemPackage, package: pkg, part, path, start })
-        .atom(TestRoot, { package: pkg, path, test })
-        .project({ document, itemPackage, package: pkg, part, path, start, test });
-    },
-  );
+    return r
+      .atom(TestMember, { document, itemPackage, package: pkg, part, path, start })
+      .atom(TestRoot, { package: pkg, path, test })
+      .project({ document, itemPackage, package: pkg, part, path, start, test });
+  });
 
   /**
    * Each part of a test as "Linear never back" reads it, by its place, with its navigation mode
    * and its test's identifier: stored at founding, as {@link SittingMember} is and for its reason.
    */
-  const SittingPart = g.derivedRelation(
-    "SittingPart",
-    (r) => {
-      const { navigation, package: pkg, path, start } = r.vars({ part: TestPart }).part;
-      const { test } = r.vars({ partTest: TestRoot }).partTest;
+  const SittingPart = g.derivedRelation("SittingPart", (r) => {
+    const { navigation, package: pkg, path, start } = r.vars({ part: TestPart }).part;
+    const { test } = r.vars({ partTest: TestRoot }).partTest;
 
-      return r
-        .atom(TestPart, { navigation, package: pkg, path, start })
-        .atom(TestRoot, { package: pkg, path, test })
-        .project({ navigation, package: pkg, path, start, test });
-    },
-  );
+    return r
+      .atom(TestPart, { navigation, package: pkg, path, start })
+      .atom(TestRoot, { package: pkg, path, test })
+      .project({ navigation, package: pkg, path, start, test });
+  });
 
   /**
    * An item's built-in session variable, by its name among QTI's ({@link BuiltIn}), as a
@@ -569,7 +635,12 @@ export const ledgerOf = <const Root extends string, const Learner extends AnyLea
    * `record`.
    */
   const recordVariables = g.query("recordVariables", qti.layer).rule((r) => {
-    const { package: pkg, path, identifier, declarationKind } = r.vars({ declaration: DeclarationName }).declaration;
+    const {
+      package: pkg,
+      path,
+      identifier,
+      declarationKind,
+    } = r.vars({ declaration: DeclarationName }).declaration;
 
     return r
       .atom(DeclarationName, {
@@ -581,33 +652,77 @@ export const ledgerOf = <const Root extends string, const Learner extends AnyLea
       })
       .project({ declarationKind, identifier, package: pkg, path });
   });
-  const ItemRecordVariable = g.derivedRelation("ItemRecordVariable", (r) => { const source = recordVariables.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { declarationKind: row.declarationKind, identifier: row.identifier, package: row.package, path: row.path }).project({ declarationKind: row.declarationKind, identifier: row.identifier, package: row.package, path: row.path }) });
-
-  /** The rules of SessionVariableName, one per arm of its union. */
-const SessionVariableNameRules = g
-      .query("SessionVariableNameRules", qti.layer)
-      .rule((r) => {
-        const { declarationKind, identifier, package: pkg, path } = r.vars({ typed: sessionVariables.bind({}) }).typed;
-
-        return r
-          .atom(sessionVariables.bind({}), { declarationKind, identifier, package: pkg, path })
-          .project({ declarationKind, identifier, package: pkg, path });
+  const ItemRecordVariable = g.derivedRelation("ItemRecordVariable", (r) => {
+    const source = recordVariables.bind({});
+    const { row } = r.vars({ row: source });
+    return r
+      .atom(source, {
+        declarationKind: row.declarationKind,
+        identifier: row.identifier,
+        package: row.package,
+        path: row.path,
       })
-      .rule((r) => {
-        const { declarationKind, identifier, package: pkg, path } = r.vars({ record: recordVariables.bind({}) }).record;
+      .project({
+        declarationKind: row.declarationKind,
+        identifier: row.identifier,
+        package: row.package,
+        path: row.path,
+      });
+  });
 
-        return r
-          .atom(recordVariables.bind({}), { declarationKind, identifier, package: pkg, path })
-          .project({ declarationKind, identifier, package: pkg, path });
-      })
+  /**
+   * The rules of SessionVariableName, one per arm of its union.
+   */
+  const SessionVariableNameRules = g
+    .query("SessionVariableNameRules", qti.layer)
+    .rule((r) => {
+      const {
+        declarationKind,
+        identifier,
+        package: pkg,
+        path,
+      } = r.vars({ typed: sessionVariables.bind({}) }).typed;
 
-/**
+      return r
+        .atom(sessionVariables.bind({}), { declarationKind, identifier, package: pkg, path })
+        .project({ declarationKind, identifier, package: pkg, path });
+    })
+    .rule((r) => {
+      const {
+        declarationKind,
+        identifier,
+        package: pkg,
+        path,
+      } = r.vars({ record: recordVariables.bind({}) }).record;
+
+      return r
+        .atom(recordVariables.bind({}), { declarationKind, identifier, package: pkg, path })
+        .project({ declarationKind, identifier, package: pkg, path });
+    });
+
+  /**
    * Every variable an item's session holds, by its package, the item's `identifier` and the
    * variable's name, with the kind of its declaration: a typed one or a built-in
    * ({@link ItemSessionVariable}'s rows) and a record ({@link ItemRecordVariable}'s). What a
    * session's start record is made of (`StartVariable`), a record's among them.
    */
-  const SessionVariableName = g.derivedRelation("SessionVariableName", (r) => { const source = SessionVariableNameRules.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { declarationKind: row.declarationKind, identifier: row.identifier, package: row.package, path: row.path }).project({ declarationKind: row.declarationKind, identifier: row.identifier, package: row.package, path: row.path }) });
+  const SessionVariableName = g.derivedRelation("SessionVariableName", (r) => {
+    const source = SessionVariableNameRules.bind({});
+    const { row } = r.vars({ row: source });
+    return r
+      .atom(source, {
+        declarationKind: row.declarationKind,
+        identifier: row.identifier,
+        package: row.package,
+        path: row.path,
+      })
+      .project({
+        declarationKind: row.declarationKind,
+        identifier: row.identifier,
+        package: row.package,
+        path: row.path,
+      });
+  });
 
   /**
    * The timed parts whose time limits allow late submission, by their test and their place: the
@@ -644,13 +759,19 @@ const SessionVariableNameRules = g
    * learner part's judge reads at every timed response's and presentation's COMMIT ("Response in
    * time", "Presented in time"), so it reads the table, never the time limits again.
    */
-  const LatePart = g.derivedRelation("LatePart", (r) => { const source = lateParts.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { package: row.package, part: row.part, path: row.path }).project({ package: row.package, part: row.part, path: row.path }) });
+  const LatePart = g.derivedRelation("LatePart", (r) => {
+    const source = lateParts.bind({});
+    const { row } = r.vars({ row: source });
+    return r
+      .atom(source, { package: row.package, part: row.part, path: row.path })
+      .project({ package: row.package, part: row.part, path: row.path });
+  });
 
   /**
-   * The item-session control of each member of a test (`#ledger/member-controls.schema.ts`), a test's
-   * content, each stored at publication by the sealed Package, so a sitting's every read and law
-   * probes them by the member's key, its test and its item ref's place, where each derived every
-   * scope, setting and nearest one of the package's members anew:
+   * The item-session control of each member of a test (`#ledger/member-controls.schema.ts`), a
+   * test's content, each stored at publication by the sealed Package, so a sitting's every read and
+   * law probes them by the member's key, its test and its item ref's place, where each derived
+   * every scope, setting and nearest one of the package's members anew:
    *
    * - **MemberControl**: each member's `max-attempts`, `show-feedback`, `show-solution` and
    *   `allow-review` in force, beside its item's package and document, what an item session is
@@ -667,19 +788,45 @@ const SessionVariableNameRules = g
     const source = controls.memberControls.bind({});
     const { row } = r.vars({ row: source });
 
-    return r.atom(source, { allowReview: row.allowReview, document: row.document, itemPackage: row.itemPackage, maxAttempts: row.maxAttempts, package: row.package, path: row.path, showFeedback: row.showFeedback, showSolution: row.showSolution, start: row.start }).project({ allowReview: row.allowReview, document: row.document, itemPackage: row.itemPackage, maxAttempts: row.maxAttempts, package: row.package, path: row.path, showFeedback: row.showFeedback, showSolution: row.showSolution, start: row.start });
+    return r
+      .atom(source, {
+        allowReview: row.allowReview,
+        document: row.document,
+        itemPackage: row.itemPackage,
+        maxAttempts: row.maxAttempts,
+        package: row.package,
+        path: row.path,
+        showFeedback: row.showFeedback,
+        showSolution: row.showSolution,
+        start: row.start,
+      })
+      .project({
+        allowReview: row.allowReview,
+        document: row.document,
+        itemPackage: row.itemPackage,
+        maxAttempts: row.maxAttempts,
+        package: row.package,
+        path: row.path,
+        showFeedback: row.showFeedback,
+        showSolution: row.showSolution,
+        start: row.start,
+      });
   });
   const ValidatedMember = g.derivedRelation("ValidatedMember", (r) => {
     const source = controls.validatedMembers.bind({});
     const { row } = r.vars({ row: source });
 
-    return r.atom(source, { item: row.item, package: row.package, path: row.path, start: row.start }).project({ item: row.item, package: row.package, path: row.path, start: row.start });
+    return r
+      .atom(source, { item: row.item, package: row.package, path: row.path, start: row.start })
+      .project({ item: row.item, package: row.package, path: row.path, start: row.start });
   });
   const UnlimitedMember = g.derivedRelation("UnlimitedMember", (r) => {
     const source = controls.unlimitedMembers.bind({});
     const { row } = r.vars({ row: source });
 
-    return r.atom(source, { item: row.item, package: row.package, path: row.path, start: row.start }).project({ item: row.item, package: row.package, path: row.path, start: row.start });
+    return r
+      .atom(source, { item: row.item, package: row.package, path: row.path, start: row.start })
+      .project({ item: row.item, package: row.package, path: row.path, start: row.start });
   });
 
   /**
@@ -753,24 +900,21 @@ const SessionVariableNameRules = g
    * candidate is the document's statement too, so such a document has no credit at all, never
    * `normal-maximum`'s.
    */
-  const MaximumOutcome = g.derivedRelation(
-    "MaximumOutcome",
-    (r) => {
-      const { package: pkg, path, start } = r.vars({ score: scoreDeclared.bind({}) }).score;
-      const { start: maximumStart } = r.vars({ maximum: candidateOutcomes.bind({}) }).maximum;
+  const MaximumOutcome = g.derivedRelation("MaximumOutcome", (r) => {
+    const { package: pkg, path, start } = r.vars({ score: scoreDeclared.bind({}) }).score;
+    const { start: maximumStart } = r.vars({ maximum: candidateOutcomes.bind({}) }).maximum;
 
-      return r
-        .atom(scoreDeclared.bind({}), { package: pkg, path, start })
-        .atom(candidateOutcomes.bind({}), {
-          cardinality: Cardinality.value.single,
-          identifier: QtiIdentifier.of("MAXSCORE"),
-          package: pkg,
-          path,
-          start: maximumStart,
-        })
-        .project({ package: pkg, path });
-    },
-  );
+    return r
+      .atom(scoreDeclared.bind({}), { package: pkg, path, start })
+      .atom(candidateOutcomes.bind({}), {
+        cardinality: Cardinality.value.single,
+        identifier: QtiIdentifier.of("MAXSCORE"),
+        package: pkg,
+        path,
+        start: maximumStart,
+      })
+      .project({ package: pkg, path });
+  });
 
   /**
    * The documents whose credit's maximum is their SCORE's `normal-maximum`, by `(package, path)`,
@@ -783,26 +927,23 @@ const SessionVariableNameRules = g
    * Decision 3). A text that names no double is one pantry's value domain refuses, so the rule
    * holds no row of it; an infinite maximum is one the credit reads as none (`credit`).
    */
-  const MaximumNormal = g.derivedRelation(
-    "MaximumNormal",
-    (r) => {
-      const { package: pkg, path, start } = r.vars({ score: scoreDeclared.bind({}) }).score;
-      const { value: maximum } = r.vars({ normal: NormalMaximum }).normal;
+  const MaximumNormal = g.derivedRelation("MaximumNormal", (r) => {
+    const { package: pkg, path, start } = r.vars({ score: scoreDeclared.bind({}) }).score;
+    const { value: maximum } = r.vars({ normal: NormalMaximum }).normal;
 
-      return r
-        .atom(scoreDeclared.bind({}), { package: pkg, path, start })
-        .atom(NormalMaximum, { package: pkg, path, start, value: maximum })
-        .select(
-          r.antijoin(DeclarationName, {
-            declarationKind: "outcome",
-            identifier: "MAXSCORE",
-            package: pkg,
-            path,
-          }),
-        )
-        .project({ maximum, package: pkg, path });
-    },
-  );
+    return r
+      .atom(scoreDeclared.bind({}), { package: pkg, path, start })
+      .atom(NormalMaximum, { package: pkg, path, start, value: maximum })
+      .select(
+        r.antijoin(DeclarationName, {
+          declarationKind: "outcome",
+          identifier: "MAXSCORE",
+          package: pkg,
+          path,
+        }),
+      )
+      .project({ maximum, package: pkg, path });
+  });
 
   /**
    * A package as the ledger names it: the name it is published under, pantry's.
@@ -825,7 +966,9 @@ const SessionVariableNameRules = g
    */
   const VariableName = QtiIdentifier;
 
-  /** A term of {@link QtiValue}, the sum a cell's `value` holds. */
+  /**
+   * A term of {@link QtiValue}, the sum a cell's `value` holds.
+   */
   type QtiValueTerm = g.Expr<typeof QtiValue extends g.FieldType<infer T> ? T : never, never>;
 
   /**
@@ -841,9 +984,10 @@ const SessionVariableNameRules = g
    * A multiple's member's cell: its base type (`tagged`) and `image`, the SHA-256 of its value's
    * identity, generated by PostgreSQL and never written, which keys the member, so a multiple holds
    * its distinct values as the cell's one equality tells them apart (`-0` and `0` two values, every
-   * NaN one) and a string of any length by 32 bytes. The identity is grizzle's `sumDigest` of the sum
-   * cell, v1's `QtiValue.digest` byte for byte (a boolean, a text, a float8 by its bits with one NaN, an integral
-   * numeric), so a stored v1 image keys the same member in Next and the crossing recomputes none.
+   * NaN one) and a string of any length by 32 bytes. The identity is grizzle's `sumDigest` of the
+   * sum cell, v1's `QtiValue.digest` byte for byte (a boolean, a text, a float8 by its bits with
+   * one NaN, an integral numeric), so a stored v1 image keys the same member in Next and the
+   * crossing recomputes none.
    */
   const imaged = (row: { readonly value: QtiValueTerm }) => ({
     ...tagged(row),
@@ -852,18 +996,25 @@ const SessionVariableNameRules = g
 
   /**
    * The learner is the lock group, not the sitting: every relation keyed leading with the child is
-   * declared under it (`g.relationUnder`, `g.mutable`), and an attempt's key carries no stage, every learner key
-   * leads with the child, and a child sits one live test session at a time, so holding the child
-   * queues nothing but the child's own calls (the read-committed cutover, 2026-11-23). A sitting's
-   * presence windows and part clocks sit in it too, keyed `(child, stage, …)`, so a sign of
-   * presence and an end of one sitting take turns; grizzle admits no unit of the sitting beside it,
-   * since two units whose headings nest are refused (`docs/grizzle-findings.md`). A rule within
-   * the unit is judged by reading the units a write wrote whole ("Unit-local rules are judged
-   * whole"), so every law that quantifies over a sitting's windows or stretches is a containment
-   * or a row check of stored fields (`#ledger/sittings.schema.ts`), each probed from the rows a write
-   * writes: a sign's law checks are its few rows' probes whatever the sitting's history.
+   * declared under it (`g.relationUnder`, `g.mutable`), and an attempt's key carries no stage,
+   * every learner key leads with the child, and a child sits one live test session at a time, so
+   * holding the child queues nothing but the child's own calls (the read-committed cutover,
+   * 2026-11-23). A sitting's presence windows and part clocks sit in it too, keyed `(child, stage,
+   * …)`, so a sign of presence and an end of one sitting take turns; grizzle admits no unit of the
+   * sitting beside it, since two units whose headings nest are refused
+   * (`docs/grizzle-findings.md`). A rule within the unit is judged by reading the units a write
+   * wrote whole ("Unit-local rules are judged whole"), so every law that quantifies over a
+   * sitting's windows or stretches is a containment or a row check of stored fields
+   * (`#ledger/sittings.schema.ts`), each probed from the rows a write writes: a sign's law checks
+   * are its few rows' probes whatever the sitting's history.
    */
-  const learnerUnit = g.lockGroup("Learner", { child: learnerField }, g.anyFirstInsert, g.keyed, g.kept);
+  const learnerUnit = g.lockGroup(
+    "Learner",
+    { child: learnerField },
+    g.anyFirstInsert,
+    g.keyed,
+    g.kept,
+  );
 
   /**
    * An item session's key's fields: the child, its sitting and the item.
@@ -882,10 +1033,10 @@ const SessionVariableNameRules = g
   const snapshotFields = { ...sessionFields, at: Instant } as const;
 
   /**
-   * The key's fields of a fact written only in its snapshot's call (a save's admission, a default or saved submission,
-   * the browser's reading): its snapshot's, its instant a stamp of the child's clock, which grizzle gives every row of
-   * one call at the child's key once, so exactly its snapshot's (carried by its inclusion into `ResponseSnapshot`);
-   * no caller states it.
+   * The key's fields of a fact written only in its snapshot's call (a save's admission, a default
+   * or saved submission, the browser's reading): its snapshot's, its instant a stamp of the child's
+   * clock, which grizzle gives every row of one call at the child's key once, so exactly its
+   * snapshot's (carried by its inclusion into `ResponseSnapshot`); no caller states it.
    */
   const stampedFields = { ...sessionFields, at: g.stamp(Instant) } as const;
 
@@ -942,17 +1093,14 @@ const SessionVariableNameRules = g
    * The documents a publication compiles, by their key: every item's and every test's, what
    * `@qti-pie/processing`'s `compileItem` and `compileTest` read (`#ledger/publication.ts`).
    */
-  const CompiledDocument = g.derivedRelation(
-    "CompiledDocument",
-    (r) => {
-      const { package: pkg, path, root: documentRoot } = r.vars({ compiled: Document }).compiled;
+  const CompiledDocument = g.derivedRelation("CompiledDocument", (r) => {
+    const { package: pkg, path, root: documentRoot } = r.vars({ compiled: Document }).compiled;
 
-      return r
-        .atom(Document, { package: pkg, path, root: documentRoot })
-        .select(g.isIn(documentRoot, compiledRoots))
-        .project({ package: pkg, path });
-    },
-  );
+    return r
+      .atom(Document, { package: pkg, path, root: documentRoot })
+      .select(g.isIn(documentRoot, compiledRoots))
+      .project({ package: pkg, path });
+  });
 
   /**
    * The compile's verdict on each published item and test, by its document: `compiled`, or the
@@ -986,7 +1134,11 @@ const SessionVariableNameRules = g
    */
   const RecordedItemRef = named(
     "Recorded at its item",
-    g.relation("RecordedItemRef", { package: LedgerPackageName, path: ItemPath, start: g.natural }, (r) => [r.package, r.path, r.start]),
+    g.relation(
+      "RecordedItemRef",
+      { package: LedgerPackageName, path: ItemPath, start: g.natural },
+      (r) => [r.package, r.path, r.start],
+    ),
   );
 
   /**
@@ -1003,29 +1155,39 @@ const SessionVariableNameRules = g
    * "Every recorded item stated" holds to a {@link RecordedItemRef}. It reads the item's package,
    * another than the item ref's for a `qti-package:` ref, so it is live.
    */
-  const RefRecordedItem = g.derivedRelation(
-    "RefRecordedItem",
-    (r) => {
-      const { document, itemPackage, package: pkg, path, start } = r.vars({ refItem: TestMember }).refItem;
+  const RefRecordedItem = g.derivedRelation("RefRecordedItem", (r) => {
+    const {
+      document,
+      itemPackage,
+      package: pkg,
+      path,
+      start,
+    } = r.vars({ refItem: TestMember }).refItem;
 
-      return r
-        .atom(TestMember, { document, itemPackage, package: pkg, path, start })
-        .atom(recordedItems.bind({}), { package: itemPackage, path: document })
-        .project({ package: pkg, path, start });
-    },
-  );
+    return r
+      .atom(TestMember, { document, itemPackage, package: pkg, path, start })
+      .atom(recordedItems.bind({}), { package: itemPackage, path: document })
+      .project({ package: pkg, path, start });
+  });
 
   /**
    * {@link recordedItems} as a relation of the ledger level: `RecordedItem (package, path)`, which
    * "Recorded at its item" holds a {@link RecordedItemRef}'s item to.
    */
-  const RecordedItem = g.derivedRelation("RecordedItem", (r) => { const source = recordedItems.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { package: row.package, path: row.path }).project({ package: row.package, path: row.path }) });
+  const RecordedItem = g.derivedRelation("RecordedItem", (r) => {
+    const source = recordedItems.bind({});
+    const { row } = r.vars({ row: source });
+    return r
+      .atom(source, { package: row.package, path: row.path })
+      .project({ package: row.package, path: row.path });
+  });
 
   /**
-   * A response snapshot: the response and outcome values an item session held at an instant, its `at` a stamp of the
-   * child's clock (`g.stamp(Instant)`, {@link Instant}), so "Snapshot instant" holds by construction: each instant is
-   * greater than every instant the child's clock gave before it, so than every instant of its session. Every fact of a
-   * snapshot holds its instant by an inclusion into it on (child, stage, package, path, at).
+   * A response snapshot: the response and outcome values an item session held at an instant, its
+   * `at` a stamp of the child's clock (`g.stamp(Instant)`, {@link Instant}), so "Snapshot instant"
+   * holds by construction: each instant is greater than every instant the child's clock gave before
+   * it, so than every instant of its session. Every fact of a snapshot holds its instant by an
+   * inclusion into it on (child, stage, package, path, at).
    */
   const ResponseSnapshot = named(
     "Snapshot instant",
@@ -1034,7 +1196,7 @@ const SessionVariableNameRules = g
       "ResponseSnapshot",
       { ...stampedFields, kind: SnapshotKind.one },
       (r) => [r.child, r.stage, r.package, r.path, r.at],
-    )
+    ),
   );
   /**
    * A snapshot's key over the snapshots of one kind: an attempt's (`attempt`), which every fact of
@@ -1042,7 +1204,9 @@ const SessionVariableNameRules = g
    */
   const snapshotOf = (kind: keyof typeof SnapshotKind.value) =>
     g.on(
-      g.select(ResponseSnapshot, (s) => g.eq(s.kind, SnapshotKind.one.of(kind))), (x) => [x.child, x.stage, x.package, x.path, x.at]);
+      g.select(ResponseSnapshot, (s) => g.eq(s.kind, SnapshotKind.one.of(kind))),
+      (x) => [x.child, x.stage, x.package, x.path, x.at],
+    );
   /**
    * An attempt whose response processing ran, with QTI's built-in completion status after it
    * (§2.2.2.3): the one home of `completionStatus`, which no value relation holds. An attempt with
@@ -1057,7 +1221,7 @@ const SessionVariableNameRules = g
       "ProcessedAttempt",
       { ...snapshotFields, completionStatus: CompletionStatus.one },
       (r) => [r.child, r.stage, r.package, r.path, r.at],
-    )
+    ),
   );
   /**
    * An attempt that submitted every response at its default in force, posting none (QTI 3.0.1 Table
@@ -1071,12 +1235,13 @@ const SessionVariableNameRules = g
    */
   const DefaultSubmission = named(
     "Snapshot instant",
-    g.relationUnder(
-      learnerUnit,
-      "DefaultSubmission",
-      stampedFields,
-      (r) => [r.child, r.stage, r.package, r.path, r.at],
-    )
+    g.relationUnder(learnerUnit, "DefaultSubmission", stampedFields, (r) => [
+      r.child,
+      r.stage,
+      r.package,
+      r.path,
+      r.at,
+    ]),
   );
   /**
    * A processed attempt's credit, the owner's rule (proposal 2026-11-18-grading-in-sql, Decision 3)
@@ -1091,7 +1256,7 @@ const SessionVariableNameRules = g
       "AttemptCredit",
       { ...snapshotFields, earned: QtiFloat, kind: CreditKind.one, maximum: QtiFloat },
       (r) => [r.child, r.stage, r.package, r.path, r.at],
-    )
+    ),
   );
   /**
    * A processed attempt its grade found unscored (`@qti-pie/processing`'s `unscored` result): every
@@ -1103,12 +1268,13 @@ const SessionVariableNameRules = g
    */
   const AttemptUnscored = named(
     "One verdict an unscored attempt",
-    g.relationUnder(
-      learnerUnit,
-      "AttemptUnscored",
-      snapshotFields,
-      (r) => [r.child, r.stage, r.package, r.path, r.at],
-    )
+    g.relationUnder(learnerUnit, "AttemptUnscored", snapshotFields, (r) => [
+      r.child,
+      r.stage,
+      r.package,
+      r.path,
+      r.at,
+    ]),
   );
   /**
    * A processed attempt's marks (D5), as its grade computed them against the correct response in
@@ -1122,7 +1288,13 @@ const SessionVariableNameRules = g
       learnerUnit,
       "AttemptMark",
       g.withComputed(
-        { ...snapshotValue, copies: g.natural, mark: MarkKind.one, place: g.natural, value: QtiValue },
+        {
+          ...snapshotValue,
+          copies: g.natural,
+          mark: MarkKind.one,
+          place: g.natural,
+          value: QtiValue,
+        },
         imaged,
       ),
       (r) => [r.child, r.stage, r.package, r.path, r.at, r.variable, r.place, r.mark, r.image],
@@ -1136,12 +1308,13 @@ const SessionVariableNameRules = g
    */
   const SubmittedSave = named(
     "One save an attempt",
-    g.relationUnder(
-      learnerUnit,
-      "SubmittedSave",
-      { ...stampedFields, saved: Instant },
-      (r) => [r.child, r.stage, r.package, r.path, r.at],
-    )
+    g.relationUnder(learnerUnit, "SubmittedSave", { ...stampedFields, saved: Instant }, (r) => [
+      r.child,
+      r.stage,
+      r.package,
+      r.path,
+      r.at,
+    ]),
   );
   /**
    * The processed attempt an attempt's grade followed (its `prior`, L4): the instant of the latest
@@ -1151,12 +1324,13 @@ const SessionVariableNameRules = g
    */
   const GradedOn = named(
     "One prior an attempt",
-    g.relationUnder(
-      learnerUnit,
-      "GradedOn",
-      { ...snapshotFields, prior: Instant },
-      (r) => [r.child, r.stage, r.package, r.path, r.at],
-    )
+    g.relationUnder(learnerUnit, "GradedOn", { ...snapshotFields, prior: Instant }, (r) => [
+      r.child,
+      r.stage,
+      r.package,
+      r.path,
+      r.at,
+    ]),
   );
   /**
    * An attempt whose grade followed no processed attempt of its item session: its first processed
@@ -1164,12 +1338,13 @@ const SessionVariableNameRules = g
    */
   const GradedFirst = named(
     "One prior an attempt",
-    g.relationUnder(
-      learnerUnit,
-      "GradedFirst",
-      snapshotFields,
-      (r) => [r.child, r.stage, r.package, r.path, r.at],
-    )
+    g.relationUnder(learnerUnit, "GradedFirst", snapshotFields, (r) => [
+      r.child,
+      r.stage,
+      r.package,
+      r.path,
+      r.at,
+    ]),
   );
   /**
    * The attempt a save's admission read its session at (its `prior`): the instant of its item
@@ -1180,12 +1355,13 @@ const SessionVariableNameRules = g
    */
   const SavedOn = named(
     "One admission a save",
-    g.relationUnder(
-      learnerUnit,
-      "SavedOn",
-      { ...stampedFields, prior: Instant },
-      (r) => [r.child, r.stage, r.package, r.path, r.at],
-    )
+    g.relationUnder(learnerUnit, "SavedOn", { ...stampedFields, prior: Instant }, (r) => [
+      r.child,
+      r.stage,
+      r.package,
+      r.path,
+      r.at,
+    ]),
   );
   /**
    * A save admitted with no attempt of its item session: under the values in force before the first
@@ -1193,12 +1369,13 @@ const SessionVariableNameRules = g
    */
   const SavedFirst = named(
     "One admission a save",
-    g.relationUnder(
-      learnerUnit,
-      "SavedFirst",
-      stampedFields,
-      (r) => [r.child, r.stage, r.package, r.path, r.at],
-    )
+    g.relationUnder(learnerUnit, "SavedFirst", stampedFields, (r) => [
+      r.child,
+      r.stage,
+      r.package,
+      r.path,
+      r.at,
+    ]),
   );
   /**
    * The read a graded attempt's grade was computed from (G5 §3, its proof's `readAt`): the read's
@@ -1215,7 +1392,7 @@ const SessionVariableNameRules = g
       "GradedRead",
       { ...snapshotFields, duration: g.natural, inputDigest: g.sha256, readAt: g.natural },
       (r) => [r.child, r.stage, r.package, r.path, r.at],
-    )
+    ),
   );
   /**
    * The read a test part's end's grade was computed from, by the part's place (`PartEnd.part`): its
@@ -1248,12 +1425,14 @@ const SessionVariableNameRules = g
    */
   const EndPending = named(
     "One pending member an attempt",
-    g.relationUnder(
-      learnerUnit,
-      "EndPending",
-      { ...snapshotFields, part: g.natural },
-      (r) => [r.child, r.stage, r.package, r.path, r.at, r.part],
-    )
+    g.relationUnder(learnerUnit, "EndPending", { ...snapshotFields, part: g.natural }, (r) => [
+      r.child,
+      r.stage,
+      r.package,
+      r.path,
+      r.at,
+      r.part,
+    ]),
   );
   /**
    * Each item session's presented time an ended sitting's grade read, in microseconds, its member's
@@ -1262,12 +1441,12 @@ const SessionVariableNameRules = g
    */
   const EndDuration = named(
     "One end duration a session",
-    g.relationUnder(
-      learnerUnit,
-      "EndDuration",
-      { ...sessionFields, micros: g.natural },
-      (r) => [r.child, r.stage, r.package, r.path],
-    )
+    g.relationUnder(learnerUnit, "EndDuration", { ...sessionFields, micros: g.natural }, (r) => [
+      r.child,
+      r.stage,
+      r.package,
+      r.path,
+    ]),
   );
   /**
    * A sitting's response snapshot with `given`, the browser's reading of the database's clock when
@@ -1284,7 +1463,7 @@ const SessionVariableNameRules = g
       "SnapshotGiven",
       { ...stampedFields, given: BrowserReading },
       (r) => [r.child, r.stage, r.package, r.path, r.at],
-    )
+    ),
   );
 
   /**
@@ -1311,7 +1490,7 @@ const SessionVariableNameRules = g
       "SnapshotMultiple",
       g.withComputed({ ...snapshotValue, count: g.natural, value: QtiValue }, imaged),
       (r) => [r.child, r.stage, r.package, r.path, r.at, r.variable, r.image],
-    )
+    ),
   );
   /**
    * A snapshot's ordered variable's values at their places from 0, gapless.
@@ -1323,7 +1502,7 @@ const SessionVariableNameRules = g
       "SnapshotOrdered",
       g.withComputed({ ...snapshotValue, place: g.natural, value: QtiValue }, tagged),
       (r) => [r.child, r.stage, r.package, r.path, r.at, r.variable, r.place],
-    )
+    ),
   );
 
   /**
@@ -1368,12 +1547,7 @@ const SessionVariableNameRules = g
 
   const TestOutcomeRun = named(
     "Run instant",
-    g.relationUnder(
-      learnerUnit,
-      "TestOutcomeRun",
-      runFields,
-      (r) => [r.child, r.stage, r.at],
-    ),
+    g.relationUnder(learnerUnit, "TestOutcomeRun", runFields, (r) => [r.child, r.stage, r.at]),
   );
 
   /**
@@ -1386,7 +1560,11 @@ const SessionVariableNameRules = g
    * type its declaration states; no row is a context the engine does not bind, whose declared
    * default stands.
    */
-  const contextFields = { child: learnerField, identifier: VariableName, stage: SittingKey } as const;
+  const contextFields = {
+    child: learnerField,
+    identifier: VariableName,
+    stage: SittingKey,
+  } as const;
   const SessionContext = named(
     "One context value",
     g.relationUnder(
@@ -1412,7 +1590,7 @@ const SessionVariableNameRules = g
       "TestOutcomeMultiple",
       g.withComputed({ ...runValue, count: g.natural, value: QtiValue }, imaged),
       (r) => [r.child, r.stage, r.at, r.variable, r.image],
-    )
+    ),
   );
   const TestOutcomeOrdered = named(
     "One value a place",
@@ -1421,7 +1599,7 @@ const SessionVariableNameRules = g
       "TestOutcomeOrdered",
       g.withComputed({ ...runValue, place: g.natural, value: QtiValue }, tagged),
       (r) => [r.child, r.stage, r.at, r.variable, r.place],
-    )
+    ),
   );
   const TestOutcomeRecord = named(
     "One value a field",
@@ -1446,7 +1624,7 @@ const SessionVariableNameRules = g
       "ApplicationDemand",
       { ...snapshotFields, operator: g.natural },
       (r) => [r.child, r.stage, r.package, r.path, r.at, r.operator],
-    )
+    ),
   );
   const OperatorEvaluation = named(
     "Evaluation instant",
@@ -1518,7 +1696,7 @@ const SessionVariableNameRules = g
       "OperatorFeedback",
       { ...snapshotFields, evaluated: g.timestamp, feedback: Feedback, operator: g.natural },
       (r) => [r.child, r.stage, r.package, r.path, r.at, r.operator, r.evaluated],
-    )
+    ),
   );
 
   /**
@@ -1535,7 +1713,7 @@ const SessionVariableNameRules = g
       "ApplicationRubric",
       { ...snapshotFields, family: QtiIdentifier, operator: g.natural, version: g.natural },
       (r) => [r.child, r.stage, r.package, r.path, r.at, r.operator],
-    )
+    ),
   );
 
   /**
@@ -1551,10 +1729,16 @@ const SessionVariableNameRules = g
   const catRegistrations = catRegistrationsOf(qti);
 
   /**
-   * The sittings' CAT 1.0 candidate sessions (`#ledger/cat-sessions.schema.ts`): each sitting's passage
-   * through one adaptive section of its test.
+   * The sittings' CAT 1.0 candidate sessions (`#ledger/cat-sessions.schema.ts`): each sitting's
+   * passage through one adaptive section of its test.
    */
-  const catSessions = catSessionsOf(qti, catRegistrations, sittings.tables, learnerUnit, learnerField);
+  const catSessions = catSessionsOf(
+    qti,
+    catRegistrations,
+    sittings.tables,
+    learnerUnit,
+    learnerField,
+  );
 
   /**
    * The variables a snapshot records: its responses and its outcomes.
@@ -1576,35 +1760,169 @@ const SessionVariableNameRules = g
           g.eq(i.cardinality, Cardinality.one.of(cardinality)),
           g.isIn(i.declarationKind, recorded),
         ),
-      ), (x) => [x.package, x.path, x.identifier, x.baseType]);
+      ),
+      (x) => [x.package, x.path, x.identifier, x.baseType],
+    );
 
-  const level = levelOver(layerName(root, "ledger"), [qti, { layer: learner.layer, relations: {} }], [ItemStage, SittingMember, SittingPart, LatePart, MemberControl, ValidatedMember, UnlimitedMember, StageControl, CompiledDocument, CompileVerdict, RecordedItemRef, RecordedItem, RefRecordedItem, ResponseSnapshot, ProcessedAttempt, DefaultSubmission, AttemptCredit, AttemptUnscored, AttemptMark, SubmittedSave, GradedOn, GradedFirst, SavedOn, SavedFirst, GradedRead, EndRead, EndPending, EndDuration, SnapshotGiven, SnapshotSingle, SnapshotMultiple, SnapshotOrdered, SnapshotRecord, SessionContext, TestOutcomeRun, TestOutcomeSingle, TestOutcomeMultiple, TestOutcomeOrdered, TestOutcomeRecord, ApplicationDemand, OperatorEvaluation, OperatorLevel, OperatorFeedback, OperatorDecline, ApplicationRubric, sittings.tables.TestSession, sittings.tables.TestMoment, sittings.tables.TestVisit, sittings.tables.TestSuspension, sittings.tables.PartBudget, sittings.tables.PartUnlimited, sittings.tables.TestPresented, sittings.tables.SittingFinal, sittings.tables.PartEnd, sittings.tables.PartClock, sittings.tables.PartStretch, sittings.tables.Presence, sittings.tables.PresenceLatest, sittings.tables.PresenceSessionLast, sittings.tables.ShuffleRank, sittings.tables.MemberPlace, ItemVariable, ItemSessionVariable, ItemRecordVariable, SessionVariableName, MaximumOutcome, MaximumNormal, catRegistrations.tables.CatSectionMoment, catRegistrations.tables.CatSectionRequest, catRegistrations.tables.CatSectionRequestUsagedata, catRegistrations.tables.CatSectionRequestMetadata, catRegistrations.tables.CatSection, catRegistrations.tables.CatSectionRead, catRegistrations.tables.CatSectionReadItem, catRegistrations.tables.CatSectionReadSection, catRegistrations.tables.CatSectionReadUsagedata, catRegistrations.tables.CatSectionReadMetadata, catRegistrations.tables.CatSectionEnd, catRegistrations.tables.CatSectionIncident, catRegistrations.tables.CatSectionIncidentStatus, catRegistrations.tables.CatSectionIncidentMinor, catRegistrations.tables.CatSectionIncidentDescription, catRegistrations.tables.CatSectionIncidentInvalid, catSessions.tables.CatSessionRequest, catSessions.tables.CatSessionPnp, catSessions.tables.CatPriorData, catSessions.tables.CatSession, catSessions.tables.CatStage, catSessions.tables.CatStageItem, catSessions.tables.CatStageLength, catSessions.tables.CatSessionState, catSessions.tables.CatSubmission, catSessions.tables.CatSubmissionClosing, catSessions.tables.CatSubmissionAnswer, catSessions.tables.CatSubmissionAttempt, catSessions.tables.CatOutcome, catSessions.tables.CatOutcomeItem, catSessions.tables.CatOutcomeBaseType, catSessions.tables.CatOutcomeView, catSessions.tables.CatOutcomeInterpretation, catSessions.tables.CatOutcomeLongInterpretation, catSessions.tables.CatOutcomeNormalMaximum, catSessions.tables.CatOutcomeNormalMinimum, catSessions.tables.CatOutcomeMasteryValue, catSessions.tables.CatOutcomeValue, catSessions.tables.CatOutcomeValueField, catSessions.tables.CatEngineContext, catSessions.tables.CatOutcomeFeeds, catSessions.tables.CatOutcomeIgnored, catSessions.tables.CatTestOutcomeLatest, catSessions.tables.CatItemOutcomeLatest, catSessions.tables.CatSessionEnd, catSessions.tables.CatSessionAbort, catSessions.tables.CatSessionCall, catSessions.tables.CatSessionIncident, catSessions.tables.CatSessionIncidentStatus, catSessions.tables.CatSessionIncidentMinor, catSessions.tables.CatSessionIncidentDescription, catSessions.tables.CatSessionIncidentInvalid], [
+  const level = levelOver(
+    layerName(root, "ledger"),
+    [qti, { layer: learner.layer, relations: {} }],
+    [
+      ItemStage,
+      SittingMember,
+      SittingPart,
+      LatePart,
+      MemberControl,
+      ValidatedMember,
+      UnlimitedMember,
+      StageControl,
+      CompiledDocument,
+      CompileVerdict,
+      RecordedItemRef,
+      RecordedItem,
+      RefRecordedItem,
+      ResponseSnapshot,
+      ProcessedAttempt,
+      DefaultSubmission,
+      AttemptCredit,
+      AttemptUnscored,
+      AttemptMark,
+      SubmittedSave,
+      GradedOn,
+      GradedFirst,
+      SavedOn,
+      SavedFirst,
+      GradedRead,
+      EndRead,
+      EndPending,
+      EndDuration,
+      SnapshotGiven,
+      SnapshotSingle,
+      SnapshotMultiple,
+      SnapshotOrdered,
+      SnapshotRecord,
+      SessionContext,
+      TestOutcomeRun,
+      TestOutcomeSingle,
+      TestOutcomeMultiple,
+      TestOutcomeOrdered,
+      TestOutcomeRecord,
+      ApplicationDemand,
+      OperatorEvaluation,
+      OperatorLevel,
+      OperatorFeedback,
+      OperatorDecline,
+      ApplicationRubric,
+      sittings.tables.TestSession,
+      sittings.tables.TestMoment,
+      sittings.tables.TestVisit,
+      sittings.tables.TestSuspension,
+      sittings.tables.PartBudget,
+      sittings.tables.PartUnlimited,
+      sittings.tables.TestPresented,
+      sittings.tables.SittingFinal,
+      sittings.tables.PartEnd,
+      sittings.tables.PartClock,
+      sittings.tables.PartStretch,
+      sittings.tables.Presence,
+      sittings.tables.PresenceLatest,
+      sittings.tables.PresenceSessionLast,
+      sittings.tables.ShuffleRank,
+      sittings.tables.MemberPlace,
+      ItemVariable,
+      ItemSessionVariable,
+      ItemRecordVariable,
+      SessionVariableName,
+      MaximumOutcome,
+      MaximumNormal,
+      catRegistrations.tables.CatSectionMoment,
+      catRegistrations.tables.CatSectionRequest,
+      catRegistrations.tables.CatSectionRequestUsagedata,
+      catRegistrations.tables.CatSectionRequestMetadata,
+      catRegistrations.tables.CatSection,
+      catRegistrations.tables.CatSectionRead,
+      catRegistrations.tables.CatSectionReadItem,
+      catRegistrations.tables.CatSectionReadSection,
+      catRegistrations.tables.CatSectionReadUsagedata,
+      catRegistrations.tables.CatSectionReadMetadata,
+      catRegistrations.tables.CatSectionEnd,
+      catRegistrations.tables.CatSectionIncident,
+      catRegistrations.tables.CatSectionIncidentStatus,
+      catRegistrations.tables.CatSectionIncidentMinor,
+      catRegistrations.tables.CatSectionIncidentDescription,
+      catRegistrations.tables.CatSectionIncidentInvalid,
+      catSessions.tables.CatSessionRequest,
+      catSessions.tables.CatSessionPnp,
+      catSessions.tables.CatPriorData,
+      catSessions.tables.CatSession,
+      catSessions.tables.CatStage,
+      catSessions.tables.CatStageItem,
+      catSessions.tables.CatStageLength,
+      catSessions.tables.CatSessionState,
+      catSessions.tables.CatSubmission,
+      catSessions.tables.CatSubmissionClosing,
+      catSessions.tables.CatSubmissionAnswer,
+      catSessions.tables.CatSubmissionAttempt,
+      catSessions.tables.CatOutcome,
+      catSessions.tables.CatOutcomeItem,
+      catSessions.tables.CatOutcomeBaseType,
+      catSessions.tables.CatOutcomeView,
+      catSessions.tables.CatOutcomeInterpretation,
+      catSessions.tables.CatOutcomeLongInterpretation,
+      catSessions.tables.CatOutcomeNormalMaximum,
+      catSessions.tables.CatOutcomeNormalMinimum,
+      catSessions.tables.CatOutcomeMasteryValue,
+      catSessions.tables.CatOutcomeValue,
+      catSessions.tables.CatOutcomeValueField,
+      catSessions.tables.CatEngineContext,
+      catSessions.tables.CatOutcomeFeeds,
+      catSessions.tables.CatOutcomeIgnored,
+      catSessions.tables.CatTestOutcomeLatest,
+      catSessions.tables.CatItemOutcomeLatest,
+      catSessions.tables.CatSessionEnd,
+      catSessions.tables.CatSessionAbort,
+      catSessions.tables.CatSessionCall,
+      catSessions.tables.CatSessionIncident,
+      catSessions.tables.CatSessionIncidentStatus,
+      catSessions.tables.CatSessionIncidentMinor,
+      catSessions.tables.CatSessionIncidentDescription,
+      catSessions.tables.CatSessionIncidentInvalid,
+    ],
+    [
       learnerUnit,
       named(
         "Compiled at publication",
         g.inclusion(
-          "CompiledDocument_package_path_in_CompileVerdict_package_path", g.hidden, g.on(CompiledDocument, (x) => [x.package, x.path]),
+          "CompiledDocument_package_path_in_CompileVerdict_package_path",
+          g.hidden,
+          g.on(CompiledDocument, (x) => [x.package, x.path]),
           g.on(CompileVerdict, (x) => [x.package, x.path]),
         ),
       ),
       named(
         "Recorded at its item",
         g.inclusion(
-          "RecordedItemRef_package_path_start_in_TestMember", g.hidden, g.on(RecordedItemRef, (x) => [x.package, x.path, x.start]),
+          "RecordedItemRef_package_path_start_in_TestMember",
+          g.hidden,
+          g.on(RecordedItemRef, (x) => [x.package, x.path, x.start]),
           g.on(TestMember, (x) => [x.package, x.path, x.start]),
         ),
       ),
       named(
         "Every recorded item stated",
         g.inclusion(
-          "RefRecordedItem_package_path_start_in_RecordedItemRef", g.hidden, g.on(RefRecordedItem, (x) => [x.package, x.path, x.start]),
+          "RefRecordedItem_package_path_start_in_RecordedItemRef",
+          g.hidden,
+          g.on(RefRecordedItem, (x) => [x.package, x.path, x.start]),
           g.on(RecordedItemRef, (x) => [x.package, x.path, x.start]),
         ),
       ),
       named(
         "Compiled at publication",
         g.inclusion(
-          "CompileVerdict_package_path_in_CompiledDocument_package_path", g.hidden, g.on(CompileVerdict, (x) => [x.package, x.path]),
+          "CompileVerdict_package_path_in_CompiledDocument_package_path",
+          g.hidden,
+          g.on(CompileVerdict, (x) => [x.package, x.path]),
           g.on(CompiledDocument, (x) => [x.package, x.path]),
         ),
       ),
@@ -1614,181 +1932,244 @@ const SessionVariableNameRules = g
       ),
       named(
         "Item of the content",
-        g.inclusion("ItemStage_package_path_in_Document_package_path", g.hidden, g.on(ItemStage, (x) => [x.package, x.path]), g.on(Document, (x) => [x.package, x.path])),
+        g.inclusion(
+          "ItemStage_package_path_in_Document_package_path",
+          g.hidden,
+          g.on(ItemStage, (x) => [x.package, x.path]),
+          g.on(Document, (x) => [x.package, x.path]),
+        ),
       ),
       named(
         "Attempt of an item's mode",
-        g.inclusion("ProcessedAttempt_package_path_in_ItemMode_package_path", g.hidden, g.on(ProcessedAttempt, (x) => [x.package, x.path]), g.on(ItemMode, (x) => [x.package, x.path])),
+        g.inclusion(
+          "ProcessedAttempt_package_path_in_ItemMode_package_path",
+          g.hidden,
+          g.on(ProcessedAttempt, (x) => [x.package, x.path]),
+          g.on(ItemMode, (x) => [x.package, x.path]),
+        ),
       ),
       named(
         "Given snapshot",
         g.inclusion(
-          "SnapshotGiven_child_stage_package_path_at_in_ResponseSnapshot", g.hidden, g.on(SnapshotGiven, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+          "SnapshotGiven_child_stage_package_path_at_in_ResponseSnapshot",
+          g.hidden,
+          g.on(SnapshotGiven, (x) => [x.child, x.stage, x.package, x.path, x.at]),
           g.on(ResponseSnapshot, (x) => [x.child, x.stage, x.package, x.path, x.at]),
         ),
       ),
       named(
         "Processed attempt",
         g.inclusion(
-          "ProcessedAttempt_child_stage_package_path_at_in_attempt", g.hidden, g.on(ProcessedAttempt, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+          "ProcessedAttempt_child_stage_package_path_at_in_attempt",
+          g.hidden,
+          g.on(ProcessedAttempt, (x) => [x.child, x.stage, x.package, x.path, x.at]),
           snapshotOf("attempt"),
         ),
       ),
       named(
         "Default submission",
         g.inclusion(
-          "DefaultSubmission_child_stage_package_path_at_in_attempt", g.hidden, g.on(DefaultSubmission, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+          "DefaultSubmission_child_stage_package_path_at_in_attempt",
+          g.hidden,
+          g.on(DefaultSubmission, (x) => [x.child, x.stage, x.package, x.path, x.at]),
           snapshotOf("attempt"),
         ),
       ),
       named(
         "Credit of a processed attempt",
         g.inclusion(
-          "AttemptCredit_child_stage_package_path_at_in_ProcessedAttempt", g.hidden, g.on(AttemptCredit, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+          "AttemptCredit_child_stage_package_path_at_in_ProcessedAttempt",
+          g.hidden,
+          g.on(AttemptCredit, (x) => [x.child, x.stage, x.package, x.path, x.at]),
           g.on(ProcessedAttempt, (x) => [x.child, x.stage, x.package, x.path, x.at]),
         ),
       ),
       named(
         "Unscored a processed attempt",
         g.inclusion(
-          "AttemptUnscored_child_stage_package_path_at_in_ProcessedAttempt", g.hidden, g.on(AttemptUnscored, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+          "AttemptUnscored_child_stage_package_path_at_in_ProcessedAttempt",
+          g.hidden,
+          g.on(AttemptUnscored, (x) => [x.child, x.stage, x.package, x.path, x.at]),
           g.on(ProcessedAttempt, (x) => [x.child, x.stage, x.package, x.path, x.at]),
         ),
       ),
       named(
         "Marks of a processed attempt",
         g.inclusion(
-          "AttemptMark_child_stage_package_path_at_in_ProcessedAttempt", g.hidden, g.on(AttemptMark, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+          "AttemptMark_child_stage_package_path_at_in_ProcessedAttempt",
+          g.hidden,
+          g.on(AttemptMark, (x) => [x.child, x.stage, x.package, x.path, x.at]),
           g.on(ProcessedAttempt, (x) => [x.child, x.stage, x.package, x.path, x.at]),
         ),
       ),
       named(
         "Submitted by an attempt",
         g.inclusion(
-          "SubmittedSave_child_stage_package_path_at_in_attempt", g.hidden, g.on(SubmittedSave, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+          "SubmittedSave_child_stage_package_path_at_in_attempt",
+          g.hidden,
+          g.on(SubmittedSave, (x) => [x.child, x.stage, x.package, x.path, x.at]),
           snapshotOf("attempt"),
         ),
       ),
       named(
         "Submitted save",
         g.inclusion(
-          "SubmittedSave_child_stage_package_path_saved_in_save", g.hidden, g.on(SubmittedSave, (x) => [x.child, x.stage, x.package, x.path, x.saved]),
+          "SubmittedSave_child_stage_package_path_saved_in_save",
+          g.hidden,
+          g.on(SubmittedSave, (x) => [x.child, x.stage, x.package, x.path, x.saved]),
           snapshotOf("save"),
         ),
       ),
       named(
         "Graded after its prior",
         g.inclusion(
-          "GradedOn_child_stage_package_path_at_in_attempt", g.hidden, g.on(GradedOn, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+          "GradedOn_child_stage_package_path_at_in_attempt",
+          g.hidden,
+          g.on(GradedOn, (x) => [x.child, x.stage, x.package, x.path, x.at]),
           snapshotOf("attempt"),
         ),
       ),
       named(
         "Graded after its prior",
         g.inclusion(
-          "GradedOn_child_stage_package_path_prior_in_ProcessedAttempt", g.hidden, g.on(GradedOn, (x) => [x.child, x.stage, x.package, x.path, x.prior]),
+          "GradedOn_child_stage_package_path_prior_in_ProcessedAttempt",
+          g.hidden,
+          g.on(GradedOn, (x) => [x.child, x.stage, x.package, x.path, x.prior]),
           g.on(ProcessedAttempt, (x) => [x.child, x.stage, x.package, x.path, x.at]),
         ),
       ),
       named(
         "Graded after its prior",
         g.inclusion(
-          "GradedFirst_child_stage_package_path_at_in_attempt", g.hidden, g.on(GradedFirst, (x) => [x.child, x.stage, x.package, x.path, x.at]),
-          snapshotOf("attempt"),
-        ),
-      ),
-      named(
-        "Admission of a save",
-        g.inclusion("SavedOn_child_stage_package_path_at_in_save", g.hidden, g.on(SavedOn, (x) => [x.child, x.stage, x.package, x.path, x.at]), snapshotOf("save")),
-      ),
-      named(
-        "Admission of a save",
-        g.inclusion(
-          "SavedOn_child_stage_package_path_prior_in_attempt", g.hidden, g.on(SavedOn, (x) => [x.child, x.stage, x.package, x.path, x.prior]),
+          "GradedFirst_child_stage_package_path_at_in_attempt",
+          g.hidden,
+          g.on(GradedFirst, (x) => [x.child, x.stage, x.package, x.path, x.at]),
           snapshotOf("attempt"),
         ),
       ),
       named(
         "Admission of a save",
         g.inclusion(
-          "SavedFirst_child_stage_package_path_at_in_save", g.hidden, g.on(SavedFirst, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+          "SavedOn_child_stage_package_path_at_in_save",
+          g.hidden,
+          g.on(SavedOn, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+          snapshotOf("save"),
+        ),
+      ),
+      named(
+        "Admission of a save",
+        g.inclusion(
+          "SavedOn_child_stage_package_path_prior_in_attempt",
+          g.hidden,
+          g.on(SavedOn, (x) => [x.child, x.stage, x.package, x.path, x.prior]),
+          snapshotOf("attempt"),
+        ),
+      ),
+      named(
+        "Admission of a save",
+        g.inclusion(
+          "SavedFirst_child_stage_package_path_at_in_save",
+          g.hidden,
+          g.on(SavedFirst, (x) => [x.child, x.stage, x.package, x.path, x.at]),
           snapshotOf("save"),
         ),
       ),
       named(
         "Read of its attempt",
         g.inclusion(
-          "GradedRead_child_stage_package_path_at_in_attempt", g.hidden, g.on(GradedRead, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+          "GradedRead_child_stage_package_path_at_in_attempt",
+          g.hidden,
+          g.on(GradedRead, (x) => [x.child, x.stage, x.package, x.path, x.at]),
           snapshotOf("attempt"),
         ),
       ),
       named(
         "Graded on a read",
         g.inclusion(
-          "attempt_in_GradedRead_child_stage_package_path_at", g.hidden, snapshotOf("attempt"),
+          "attempt_in_GradedRead_child_stage_package_path_at",
+          g.hidden,
+          snapshotOf("attempt"),
           g.on(GradedRead, (x) => [x.child, x.stage, x.package, x.path, x.at]),
         ),
       ),
       named(
         "Read of an end",
         g.inclusion(
-          "EndRead_child_stage_part_in_sittings", g.hidden, g.on(EndRead, (x) => [x.child, x.stage, x.part]),
+          "EndRead_child_stage_part_in_sittings",
+          g.hidden,
+          g.on(EndRead, (x) => [x.child, x.stage, x.part]),
           g.on(sittings.tables.PartEnd, (x) => [x.child, x.stage, x.part]),
         ),
       ),
       named(
         "Pending at its end",
         g.inclusion(
-          "EndPending_child_stage_package_path_at_in_ApplicationDemand", g.hidden, g.on(EndPending, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+          "EndPending_child_stage_package_path_at_in_ApplicationDemand",
+          g.hidden,
+          g.on(EndPending, (x) => [x.child, x.stage, x.package, x.path, x.at]),
           g.on(ApplicationDemand, (x) => [x.child, x.stage, x.package, x.path, x.at]),
         ),
       ),
       named(
         "Pending at its end",
         g.inclusion(
-          "EndPending_child_stage_part_in_sittings", g.hidden, g.on(EndPending, (x) => [x.child, x.stage, x.part]),
+          "EndPending_child_stage_part_in_sittings",
+          g.hidden,
+          g.on(EndPending, (x) => [x.child, x.stage, x.part]),
           g.on(sittings.tables.PartEnd, (x) => [x.child, x.stage, x.part]),
         ),
       ),
       named(
         "Ended on a read",
         g.inclusion(
-          "sittings_tables_PartEnd_child_stage_part_in_EndRead", g.hidden, g.on(sittings.tables.PartEnd, (x) => [x.child, x.stage, x.part]),
+          "sittings_tables_PartEnd_child_stage_part_in_EndRead",
+          g.hidden,
+          g.on(sittings.tables.PartEnd, (x) => [x.child, x.stage, x.part]),
           g.on(EndRead, (x) => [x.child, x.stage, x.part]),
         ),
       ),
       named(
         "Read of an end",
         g.inclusion(
-          "EndDuration_child_stage_in_sittings_tables_PartEnd_child_stage", g.hidden, g.on(EndDuration, (x) => [x.child, x.stage]),
+          "EndDuration_child_stage_in_sittings_tables_PartEnd_child_stage",
+          g.hidden,
+          g.on(EndDuration, (x) => [x.child, x.stage]),
           g.on(sittings.tables.PartEnd, (x) => [x.child, x.stage]),
         ),
       ),
       named(
         "Value in its header",
         g.inclusion(
-          "SnapshotSingle_child_stage_package_path_at_in_ResponseSnapshot", g.hidden, g.on(SnapshotSingle, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+          "SnapshotSingle_child_stage_package_path_at_in_ResponseSnapshot",
+          g.hidden,
+          g.on(SnapshotSingle, (x) => [x.child, x.stage, x.package, x.path, x.at]),
           g.on(ResponseSnapshot, (x) => [x.child, x.stage, x.package, x.path, x.at]),
         ),
       ),
       named(
         "Declared type",
         g.inclusion(
-          "SnapshotSingle_package_path_variable_baseType_in_single", g.hidden, g.on(SnapshotSingle, (x) => [x.package, x.path, x.variable, x.baseType]),
+          "SnapshotSingle_package_path_variable_baseType_in_single",
+          g.hidden,
+          g.on(SnapshotSingle, (x) => [x.package, x.path, x.variable, x.baseType]),
           recordedOf("single"),
         ),
       ),
       named(
         "Value in its header",
         g.inclusion(
-          "SnapshotMultiple_in_ResponseSnapshot", g.hidden, g.on(SnapshotMultiple, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+          "SnapshotMultiple_in_ResponseSnapshot",
+          g.hidden,
+          g.on(SnapshotMultiple, (x) => [x.child, x.stage, x.package, x.path, x.at]),
           g.on(ResponseSnapshot, (x) => [x.child, x.stage, x.package, x.path, x.at]),
         ),
       ),
       named(
         "Declared type",
         g.inclusion(
-          "SnapshotMultiple_package_path_variable_baseType_in_multiple", g.hidden, g.on(SnapshotMultiple, (x) => [x.package, x.path, x.variable, x.baseType]),
+          "SnapshotMultiple_package_path_variable_baseType_in_multiple",
+          g.hidden,
+          g.on(SnapshotMultiple, (x) => [x.package, x.path, x.variable, x.baseType]),
           recordedOf("multiple"),
         ),
       ),
@@ -1799,205 +2180,314 @@ const SessionVariableNameRules = g
       named(
         "Value in its header",
         g.inclusion(
-          "SnapshotOrdered_child_stage_package_path_at_in_ResponseSnapshot", g.hidden, g.on(SnapshotOrdered, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+          "SnapshotOrdered_child_stage_package_path_at_in_ResponseSnapshot",
+          g.hidden,
+          g.on(SnapshotOrdered, (x) => [x.child, x.stage, x.package, x.path, x.at]),
           g.on(ResponseSnapshot, (x) => [x.child, x.stage, x.package, x.path, x.at]),
         ),
       ),
       named(
         "Declared type",
         g.inclusion(
-          "SnapshotOrdered_package_path_variable_baseType_in_ordered", g.hidden, g.on(SnapshotOrdered, (x) => [x.package, x.path, x.variable, x.baseType]),
+          "SnapshotOrdered_package_path_variable_baseType_in_ordered",
+          g.hidden,
+          g.on(SnapshotOrdered, (x) => [x.package, x.path, x.variable, x.baseType]),
           recordedOf("ordered"),
         ),
       ),
       named(
         "Ordered gapless",
         g.inclusion(
-          "SnapshotOrdered_in_SnapshotOrdered", g.hidden, g.on(
-            SnapshotOrdered, (x) => [x.child, x.stage, x.package, x.path, x.at, x.variable, g.pred(x.place)]),
-          g.on(SnapshotOrdered, (x) => [x.child, x.stage, x.package, x.path, x.at, x.variable, x.place]),
+          "SnapshotOrdered_in_SnapshotOrdered",
+          g.hidden,
+          g.on(SnapshotOrdered, (x) => [
+            x.child,
+            x.stage,
+            x.package,
+            x.path,
+            x.at,
+            x.variable,
+            g.pred(x.place),
+          ]),
+          g.on(SnapshotOrdered, (x) => [
+            x.child,
+            x.stage,
+            x.package,
+            x.path,
+            x.at,
+            x.variable,
+            x.place,
+          ]),
         ),
       ),
       named(
         "Value in its header",
         g.inclusion(
-          "SnapshotRecord_child_stage_package_path_at_in_ResponseSnapshot", g.hidden, g.on(SnapshotRecord, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+          "SnapshotRecord_child_stage_package_path_at_in_ResponseSnapshot",
+          g.hidden,
+          g.on(SnapshotRecord, (x) => [x.child, x.stage, x.package, x.path, x.at]),
           g.on(ResponseSnapshot, (x) => [x.child, x.stage, x.package, x.path, x.at]),
         ),
       ),
       named(
         "Record declared",
         g.inclusion(
-          "SnapshotRecord_in_ItemRecordVariable_where", g.hidden, g.on(SnapshotRecord, (x) => [x.package, x.path, x.variable]),
+          "SnapshotRecord_in_ItemRecordVariable_where",
+          g.hidden,
+          g.on(SnapshotRecord, (x) => [x.package, x.path, x.variable]),
           g.on(
-            g.select(ItemRecordVariable, (i) => g.isIn(i.declarationKind, recorded)), (x) => [x.package, x.path, x.identifier]),
+            g.select(ItemRecordVariable, (i) => g.isIn(i.declarationKind, recorded)),
+            (x) => [x.package, x.path, x.identifier],
+          ),
         ),
       ),
       named(
         "Demand of its attempt",
         g.inclusion(
-          "ApplicationDemand_child_stage_package_path_at_in_attempt", g.hidden, g.on(ApplicationDemand, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+          "ApplicationDemand_child_stage_package_path_at_in_attempt",
+          g.hidden,
+          g.on(ApplicationDemand, (x) => [x.child, x.stage, x.package, x.path, x.at]),
           snapshotOf("attempt"),
         ),
       ),
       named(
         "Demand of an application",
         g.inclusion(
-          "ApplicationDemand_package_path_operator_in_RecordedApplication", g.hidden, g.on(ApplicationDemand, (x) => [x.package, x.path, x.operator]),
+          "ApplicationDemand_package_path_operator_in_RecordedApplication",
+          g.hidden,
+          g.on(ApplicationDemand, (x) => [x.package, x.path, x.operator]),
           g.on(RecordedApplication, (x) => [x.package, x.path, x.start]),
         ),
       ),
       named(
         "Evaluation of a demand",
         g.inclusion(
-          "OperatorEvaluation_in_ApplicationDemand", g.hidden, g.on(OperatorEvaluation, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator]),
+          "OperatorEvaluation_in_ApplicationDemand",
+          g.hidden,
+          g.on(OperatorEvaluation, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator]),
           g.on(ApplicationDemand, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator]),
         ),
       ),
       named(
         "Evaluation key",
-        g.key("OperatorEvaluation_key", g.hidden, g.on(OperatorEvaluation, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator])),
+        g.key(
+          "OperatorEvaluation_key",
+          g.hidden,
+          g.on(OperatorEvaluation, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator]),
+        ),
       ),
       named(
         "Evaluation application",
         g.inclusion(
-          "OperatorEvaluation_in_RecordedApplication", g.hidden, g.on(OperatorEvaluation, (x) => [x.package, x.path, x.operator, x.class]),
+          "OperatorEvaluation_in_RecordedApplication",
+          g.hidden,
+          g.on(OperatorEvaluation, (x) => [x.package, x.path, x.operator, x.class]),
           g.on(RecordedApplication, (x) => [x.package, x.path, x.start, x.class]),
         ),
       ),
       named(
         "One decline a request",
         g.key(
-          "OperatorDecline_key", g.hidden, g.on(OperatorDecline, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.request]),
+          "OperatorDecline_key",
+          g.hidden,
+          g.on(OperatorDecline, (x) => [
+            x.child,
+            x.stage,
+            x.package,
+            x.path,
+            x.at,
+            x.operator,
+            x.request,
+          ]),
         ),
       ),
       named(
         "Decline of a demand",
         g.inclusion(
-          "OperatorDecline_in_ApplicationDemand", g.hidden, g.on(OperatorDecline, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator]),
+          "OperatorDecline_in_ApplicationDemand",
+          g.hidden,
+          g.on(OperatorDecline, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator]),
           g.on(ApplicationDemand, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator]),
         ),
       ),
       named(
         "Decline grader",
         g.inclusion(
-          "OperatorDecline_in_Grader", g.hidden, g.on(OperatorDecline, (x) => [x.grader, x.class]),
+          "OperatorDecline_in_Grader",
+          g.hidden,
+          g.on(OperatorDecline, (x) => [x.grader, x.class]),
           g.on(Grader, (x) => [x.version, x.class]),
         ),
       ),
       named(
         "Evaluation grader",
         g.inclusion(
-          "OperatorEvaluation_in_Grader", g.hidden, g.on(OperatorEvaluation, (x) => [x.grader, x.class]),
+          "OperatorEvaluation_in_Grader",
+          g.hidden,
+          g.on(OperatorEvaluation, (x) => [x.grader, x.class]),
           g.on(Grader, (x) => [x.version, x.class]),
         ),
       ),
       named(
         "Reply feedback",
         g.inclusion(
-          "OperatorFeedback_in_OperatorEvaluation", g.hidden, g.on(
-            OperatorFeedback, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.evaluated]),
-          g.on(
-            OperatorEvaluation, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.evaluated]),
+          "OperatorFeedback_in_OperatorEvaluation",
+          g.hidden,
+          g.on(OperatorFeedback, (x) => [
+            x.child,
+            x.stage,
+            x.package,
+            x.path,
+            x.at,
+            x.operator,
+            x.evaluated,
+          ]),
+          g.on(OperatorEvaluation, (x) => [
+            x.child,
+            x.stage,
+            x.package,
+            x.path,
+            x.at,
+            x.operator,
+            x.evaluated,
+          ]),
         ),
       ),
       named(
         "Rubric of a demand",
         g.inclusion(
-          "ApplicationRubric_in_ApplicationDemand", g.hidden, g.on(ApplicationRubric, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator]),
+          "ApplicationRubric_in_ApplicationDemand",
+          g.hidden,
+          g.on(ApplicationRubric, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator]),
           g.on(ApplicationDemand, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator]),
         ),
       ),
       named(
         "Rubric published",
         g.inclusion(
-          "ApplicationRubric_family_version_in_RubricVersion", g.hidden, g.on(ApplicationRubric, (x) => [x.family, x.version]),
+          "ApplicationRubric_family_version_in_RubricVersion",
+          g.hidden,
+          g.on(ApplicationRubric, (x) => [x.family, x.version]),
           g.on(RubricVersion, (x) => [x.family, x.version]),
         ),
       ),
       named(
         "Rubric of its item",
         g.inclusion(
-          "ApplicationRubric_package_path_family_version_in_RubricApplied", g.hidden, g.on(ApplicationRubric, (x) => [x.package, x.path, x.family, x.version]),
+          "ApplicationRubric_package_path_family_version_in_RubricApplied",
+          g.hidden,
+          g.on(ApplicationRubric, (x) => [x.package, x.path, x.family, x.version]),
           g.on(RubricApplied, (x) => [x.package, x.path, x.family, x.version]),
         ),
       ),
       named(
         "Levels of a levels reply",
         g.inclusion(
-          "OperatorLevel_in_OperatorEvaluation_where", g.hidden, g.on(OperatorLevel, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.evaluated]),
+          "OperatorLevel_in_OperatorEvaluation_where",
+          g.hidden,
+          g.on(OperatorLevel, (x) => [
+            x.child,
+            x.stage,
+            x.package,
+            x.path,
+            x.at,
+            x.operator,
+            x.evaluated,
+          ]),
           g.on(
-            g.select(OperatorEvaluation, (e) => g.eq(e.kind, ReplyKind.value.levels)), (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.evaluated]),
+            g.select(OperatorEvaluation, (e) => g.eq(e.kind, ReplyKind.value.levels)),
+            (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.evaluated],
+          ),
         ),
       ),
       named(
         "Run of its test session",
         g.inclusion(
-          "TestOutcomeRun_child_stage_in_sittings", g.hidden, g.on(TestOutcomeRun, (x) => [x.child, x.stage]),
+          "TestOutcomeRun_child_stage_in_sittings",
+          g.hidden,
+          g.on(TestOutcomeRun, (x) => [x.child, x.stage]),
           g.on(sittings.tables.TestSession, (x) => [x.child, x.stage]),
         ),
       ),
       named(
         "Final has its run",
         g.inclusion(
-          "sittings_tables_SittingFinal_child_stage_in_TestOutcomeRun", g.hidden, g.on(sittings.tables.SittingFinal, (x) => [x.child, x.stage]),
+          "sittings_tables_SittingFinal_child_stage_in_TestOutcomeRun",
+          g.hidden,
+          g.on(sittings.tables.SittingFinal, (x) => [x.child, x.stage]),
           g.on(TestOutcomeRun, (x) => [x.child, x.stage]),
         ),
       ),
       named(
         "Session context of its test session",
         g.inclusion(
-          "SessionContext_child_stage_in_sittings", g.hidden, g.on(SessionContext, (x) => [x.child, x.stage]),
+          "SessionContext_child_stage_in_sittings",
+          g.hidden,
+          g.on(SessionContext, (x) => [x.child, x.stage]),
           g.on(sittings.tables.TestSession, (x) => [x.child, x.stage]),
         ),
       ),
       named(
         "Value in its header",
         g.inclusion(
-          "TestOutcomeSingle_child_stage_at_in_TestOutcomeRun", g.hidden, g.on(TestOutcomeSingle, (x) => [x.child, x.stage, x.at]),
+          "TestOutcomeSingle_child_stage_at_in_TestOutcomeRun",
+          g.hidden,
+          g.on(TestOutcomeSingle, (x) => [x.child, x.stage, x.at]),
           g.on(TestOutcomeRun, (x) => [x.child, x.stage, x.at]),
         ),
       ),
       named(
         "Value in its header",
         g.inclusion(
-          "TestOutcomeMultiple_child_stage_at_in_TestOutcomeRun", g.hidden, g.on(TestOutcomeMultiple, (x) => [x.child, x.stage, x.at]),
+          "TestOutcomeMultiple_child_stage_at_in_TestOutcomeRun",
+          g.hidden,
+          g.on(TestOutcomeMultiple, (x) => [x.child, x.stage, x.at]),
           g.on(TestOutcomeRun, (x) => [x.child, x.stage, x.at]),
         ),
       ),
       named(
         "Some occurrence",
-        g.tupleConstraint("SomeOccurrence_2", g.hidden, TestOutcomeMultiple, (m) => g.ge(m.count, 1n)),
+        g.tupleConstraint("SomeOccurrence_2", g.hidden, TestOutcomeMultiple, (m) =>
+          g.ge(m.count, 1n),
+        ),
       ),
       named(
         "Value in its header",
         g.inclusion(
-          "TestOutcomeOrdered_child_stage_at_in_TestOutcomeRun", g.hidden, g.on(TestOutcomeOrdered, (x) => [x.child, x.stage, x.at]),
+          "TestOutcomeOrdered_child_stage_at_in_TestOutcomeRun",
+          g.hidden,
+          g.on(TestOutcomeOrdered, (x) => [x.child, x.stage, x.at]),
           g.on(TestOutcomeRun, (x) => [x.child, x.stage, x.at]),
         ),
       ),
       named(
         "Ordered gapless",
         g.inclusion(
-          "TestOutcomeOrdered_in_TestOutcomeOrdered", g.hidden, g.on(TestOutcomeOrdered, (x) => [x.child, x.stage, x.at, x.variable, g.pred(x.place)]),
+          "TestOutcomeOrdered_in_TestOutcomeOrdered",
+          g.hidden,
+          g.on(TestOutcomeOrdered, (x) => [x.child, x.stage, x.at, x.variable, g.pred(x.place)]),
           g.on(TestOutcomeOrdered, (x) => [x.child, x.stage, x.at, x.variable, x.place]),
         ),
       ),
       named(
         "Value in its header",
         g.inclusion(
-          "TestOutcomeRecord_child_stage_at_in_TestOutcomeRun", g.hidden, g.on(TestOutcomeRecord, (x) => [x.child, x.stage, x.at]),
+          "TestOutcomeRecord_child_stage_at_in_TestOutcomeRun",
+          g.hidden,
+          g.on(TestOutcomeRecord, (x) => [x.child, x.stage, x.at]),
           g.on(TestOutcomeRun, (x) => [x.child, x.stage, x.at]),
         ),
       ),
       ...sittings.laws,
       ...catRegistrations.laws,
       ...catSessions.laws,
-    ]);
+    ],
+  );
 
   /**
-   * The declarations the level builds, its base's first: the application's learner layer it stands over, its own
-   * layer, and every query its relations and laws read, the member controls' among them.
+   * The declarations the level builds, its base's first: the application's learner layer it stands
+   * over, its own layer, and every query its relations and laws read, the member controls' among
+   * them.
    */
   const declarations: ReadonlyArray<Declaration> = [
     ...qti.declarations,
@@ -2017,9 +2507,14 @@ const SessionVariableNameRules = g
   return {
     ...level,
     declarations,
-    /** The registry's roster enumerations, carried up so a level built on this one reads them. */
+    /**
+     * The registry's roster enumerations, carried up so a level built on this one reads them.
+     */
     enumerations: qti.enumerations,
-    /** The application's type of a learner, carried up so a level built on this one types its learners by it. */
+    /**
+     * The application's type of a learner, carried up so a level built on this one types its
+     * learners by it.
+     */
     learner,
   };
 };
@@ -2027,4 +2522,6 @@ const SessionVariableNameRules = g
 /**
  * The ledger's level, which the sessions level is built over.
  */
-export type LedgerLevel<Root extends string, Learner extends AnyLearnerBinding> = ReturnType<typeof ledgerOf<Root, Learner>>;
+export type LedgerLevel<Root extends string, Learner extends AnyLearnerBinding> = ReturnType<
+  typeof ledgerOf<Root, Learner>
+>;

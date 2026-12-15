@@ -7,7 +7,7 @@
  * @module
  */
 
-import * as g from "@bjornpagen/grizzle/schema"
+import * as g from "@bjornpagen/grizzle/schema";
 import { storedContentOf } from "@qti-pie/qti/qti/logins.schema.ts";
 import { DocumentRoot } from "@qti-pie/qti/qti/rosters.schema.ts";
 import {
@@ -97,7 +97,6 @@ const qti = TimebackLists.layer;
  * A key's identifier.
  */
 const DocumentIdentifier = DocumentKey.heading.identifier;
-
 
 /**
  * A created row's ordinal, its place in TimeBack's insert order, with the floor it was created
@@ -416,7 +415,6 @@ export const loadWrite = g.updateProgram(
   () => [],
 );
 
-
 /**
  * The loader's statement of MEDIA-CRAWL's verdicts, before any document: {@link mediaVerdictFacts}
  * and each configuration's `MediaFile`, every row the publisher's over the manifest's addresses and
@@ -467,7 +465,6 @@ export const floorWrite = g.updateProgram(
  * already stored is an exact repeat, which inserts nothing, so the pass resumes anywhere.
  */
 export const loadRawXml = g.updateProgram("loadRawXml", qti, g.call, rawXmlFacts, [], [], () => []);
-
 
 /**
  * `POST /api/assessment-items/metadata`: one change of each of many live items, atomically, each
@@ -558,7 +555,6 @@ export const itemsMetadataWrite = g.updateProgram(
   [],
   () => [],
 );
-
 
 /**
  * The facts a publish states beside pantry's package: the key each of its external references
@@ -754,7 +750,6 @@ export const loadTestPublished = g.updateProgram(
   [],
   () => [],
 );
-
 
 /**
  * The one revision floor, which every live write's revision is computed above. Absent until the
@@ -987,7 +982,6 @@ export const versionDigestsOf = g
       })
       .project({ digest: d.digest, identifier: k.identifier, kind: k.kind, number: k.number });
   });
-
 
 /**
  * The writer's reads: every read a write decides by, the current reply of a key among them

@@ -12,16 +12,16 @@
  *
  * @module
  */
-import type * as g from "@bjornpagen/grizzle/schema"
-import { layerName, rootLevel } from "#qti/level.schema.ts"
-import { declarationLaws, declarationRelations } from "#qti/qti/declarations.schema.ts"
-import { interactionLaws, interactionRelations } from "#qti/qti/interactions.schema.ts"
-import { operatorLaws, operatorRelations } from "#qti/qti/operators.schema.ts"
-import { packageLawsByName, packageRelations } from "#qti/qti/package.schema.ts"
-import { referenceLaws, referenceRelations } from "#qti/qti/references.schema.ts"
-import { RefKindRoot } from "#qti/qti/rosters.schema.ts"
-import { rubricLaws, rubricRelations } from "#qti/qti/rubrics.schema.ts"
-import { testLawsByName, testRelations } from "#qti/qti/tests.schema.ts"
+import type * as g from "@bjornpagen/grizzle/schema";
+import { layerName, rootLevel } from "#qti/level.schema.ts";
+import { declarationLaws, declarationRelations } from "#qti/qti/declarations.schema.ts";
+import { interactionLaws, interactionRelations } from "#qti/qti/interactions.schema.ts";
+import { operatorLaws, operatorRelations } from "#qti/qti/operators.schema.ts";
+import { packageLawsByName, packageRelations } from "#qti/qti/package.schema.ts";
+import { referenceLaws, referenceRelations } from "#qti/qti/references.schema.ts";
+import { RefKindRoot } from "#qti/qti/rosters.schema.ts";
+import { rubricLaws, rubricRelations } from "#qti/qti/rubrics.schema.ts";
+import { testLawsByName, testRelations } from "#qti/qti/tests.schema.ts";
 
 /**
  * The relations of `QtiStored`, by name: its closed relation (`RefKindRoot`), then each module's
@@ -69,8 +69,9 @@ export const storedLaws: readonly g.Member[] = Object.values(storedLawsByName).f
  * transaction and never changed or removed.
  *
  * @param root - The installation's root, which names the layer.
- * @returns The level: its layer, its relations by name, and `declarations`, its own layer ({@link rootLevel}'s): what
- *   the instantiating module exports in its one array of every level's declarations, so grizzle's descOf reaches it.
+ * @returns The level: its layer, its relations by name, and `declarations`, its own layer
+ *   ({@link rootLevel}'s): what the instantiating module exports in its one array of every level's
+ *   declarations, so grizzle's descOf reaches it.
  */
 export const qtiStoredOf = <const Root extends string>(root: Root) =>
   rootLevel(layerName(root, "documents"), Object.values(storedRelations), storedLaws);

@@ -31,25 +31,28 @@
  */
 import { Context } from "effect";
 
-
-
 /**
  * A `CatOperation` term.
  */
-import { catInvalidRuleTerms, catOperationTerms, codeMajorTerms, severityTerms, codeMinorTerms } from "#ledger/cat/seam.schema.ts"
-import type { catSectionOperationTerms, catSessionOperationTerms } from "#ledger/cat/seam.schema.ts"
+import {
+  catInvalidRuleTerms,
+  catOperationTerms,
+  codeMajorTerms,
+  severityTerms,
+  codeMinorTerms,
+} from "#ledger/cat/seam.schema.ts";
+import type {
+  catSectionOperationTerms,
+  catSessionOperationTerms,
+} from "#ledger/cat/seam.schema.ts";
 export type CatOperationTerm = (typeof catOperationTerms)[number];
 
 export type CatSectionOperationTerm = (typeof catSectionOperationTerms)[number];
-
-
 
 /**
  * A session operation's term.
  */
 export type CatSessionOperationTerm = (typeof catSessionOperationTerms)[number];
-
-
 
 /**
  * A `CatInvalidRule` term.
@@ -173,21 +176,15 @@ export const viewTerms = [
  */
 export type ViewTerm = (typeof viewTerms)[number];
 
-
-
 /**
  * An `imsx_CodeMajorEnum` term.
  */
 export type CodeMajorTerm = (typeof codeMajorTerms)[number];
 
-
-
 /**
  * An `imsx_SeverityEnum` term.
  */
 export type SeverityTerm = (typeof severityTerms)[number];
-
-
 
 /**
  * An `imsx_CodeMinorValueEnum` term.

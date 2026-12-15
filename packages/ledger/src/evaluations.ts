@@ -5,7 +5,7 @@
  * @module
  */
 import type { SumValueOf } from "#ledger/scalars.ts";
-import type { GraderReply } from "#ledger/evaluations.schema.ts"
+import type { GraderReply } from "#ledger/evaluations.schema.ts";
 /**
  * A grader's reply as the ledger holds it, a `GraderReply` cell's value.
  */

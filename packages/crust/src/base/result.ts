@@ -97,8 +97,8 @@ export const eachNonEmpty = <A, B, E>(
  * The engine's one door from a thrown signal to a Result: runs `f`, and an instance of `signal` it
  * throws is the failure; any other throw is a defect and propagates. A signal is internal control
  * flow, thrown deep inside a traversal and caught at its boundary: the kernel's Refusal, a catalog
- * recognizer's NoMatch, the regex parser's Failure. `Effect.try` holds the throw and `Effect.runSync`
- * rethrows a defect as the value thrown, unwrapped.
+ * recognizer's NoMatch, the regex parser's Failure. `Effect.try` holds the throw and
+ * `Effect.runSync` rethrows a defect as the value thrown, unwrapped.
  */
 export const catchSignal = <A, S>(
   signal: abstract new (...args: never) => S,

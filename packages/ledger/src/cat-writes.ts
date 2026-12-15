@@ -1,15 +1,15 @@
 /**
  * What a CAT 1.0 engine's calls write of a sitting's candidate session (docs/cat/resources.md,
  * "ledger: candidate sessions"), two strata of the graded write that made the calls
- * ({@link catStrataOf}): an answer's (`#ledger/grading/writes.schema.ts` catAnswerGradedOf), its facts in
- * the answer's first stratum and its reports after its grades, so they read the attempts and
- * processing the write's earlier strata stored, or a start's (`#ledger/grading/writes.schema.ts`
- * catStartGradedOf), its facts in the start's stratum. The engine answers in process, a pure
- * synchronous function (`#ledger/cat/seam.ts`), so the shell around the grade calls it between the
- * write's read and the write itself (`#ledger/cat-step.ts`), and every claim, its call and its
- * answer are these strata's rows, carried as relation parameters only the ledger's step builds
- * ({@link CatParams}), each row of the call's one sitting (`sittings`) and keyed by the adaptive
- * section's place in its test, `section`.
+ * ({@link catStrataOf}): an answer's (`#ledger/grading/writes.schema.ts` catAnswerGradedOf), its
+ * facts in the answer's first stratum and its reports after its grades, so they read the attempts
+ * and processing the write's earlier strata stored, or a start's
+ * (`#ledger/grading/writes.schema.ts` catStartGradedOf), its facts in the start's stratum. The
+ * engine answers in process, a pure synchronous function (`#ledger/cat/seam.ts`), so the shell
+ * around the grade calls it between the write's read and the write itself (`#ledger/cat-step.ts`),
+ * and every claim, its call and its answer are these strata's rows, carried as relation parameters
+ * only the ledger's step builds ({@link CatParams}), each row of the call's one sitting
+ * (`sittings`) and keyed by the adaptive section's place in its test, `section`.
  *
  * - A claim's instant is the write's (every clock of a call shares its instant), stamped beside the
  *   sitting's moment at it (`TestMoment`, "Every moment the sitting's"): a request
@@ -31,8 +31,8 @@
  *   feed each variable, put as its latest feed (`CatTestOutcomeLatest`, `CatItemOutcomeLatest`).
  * - A pool item presented, and the static members past a session's end, take their places
  *   (`MemberPlace`, each with the place before it), and a shuffling section's members among them
- *   their ranks (`ShuffleRank`, drawn as the take draws them: `#ledger/ordering.schema.ts` orderingRank of
- *   the sitting's seed).
+ *   their ranks (`ShuffleRank`, drawn as the take draws them: `#ledger/ordering.schema.ts`
+ *   orderingRank of the sitting's seed).
  *
  * @module
  */

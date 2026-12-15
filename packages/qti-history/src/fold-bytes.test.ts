@@ -16,11 +16,7 @@ import { assert, describe, it } from "@effect/vitest";
 import { Duration, Effect, Formatter, Option } from "effect";
 import { auroraLower, folded, TitleTooLong, titleBoundBreachOf } from "#qti-history/fold.ts";
 import { PromptTooLong, promptBoundBreachOf } from "#qti-history/list-facts.ts";
-import {
-  foldGrowth,
-  nfcTextMaxBytes,
-  titleMaxBytes,
-} from "#qti-history/bounds.schema.ts";
+import { foldGrowth, nfcTextMaxBytes, titleMaxBytes } from "#qti-history/bounds.schema.ts";
 import {
   identifierFoldMaxBytes,
   identifierMaxBytes,

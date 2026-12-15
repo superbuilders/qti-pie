@@ -2,10 +2,10 @@
  * The processing facts of an item or a test (design T, section (a), "Declaration and processing
  * facts"): each custom operator and its operands, the registry's reads of a `qti-custom-operator`
  * (`CustomOperatorCall`, `CustomOperatorDefinition`, `CustomOperatorOperand`, `OperandVariable`,
- * `OperandLiteral`,
- * `#qti/qti/operators.schema.ts`), and each rubric block's views and each scorer rubric's id and use
- * (`RubricBlockView`, `ScorerRubric`, `#qti/qti/rubrics.schema.ts`), read from the document's
- * canonical tree, each at the `start` `walk` (`#qti/grammar/judge.ts`) numbers its element by.
+ * `OperandLiteral`, `#qti/qti/operators.schema.ts`), and each rubric block's views and each scorer
+ * rubric's id and use (`RubricBlockView`, `ScorerRubric`, `#qti/qti/rubrics.schema.ts`), read from
+ * the document's canonical tree, each at the `start` `walk` (`#qti/grammar/judge.ts`) numbers its
+ * element by.
  *
  * Each fact ports what the shredded store derived and the ledger's registry read, at commits
  * 5fa6c9af (pantry) and c94de380 (ledger):
@@ -42,7 +42,7 @@
  *
  * @module
  */
-import type * as g from "@bjornpagen/grizzle/schema"
+import type * as g from "@bjornpagen/grizzle/schema";
 import { Option } from "effect";
 import { handleOf } from "#qti/import/handles.ts";
 import { rubricViewValues } from "#qti/qti/rosters.schema.ts";

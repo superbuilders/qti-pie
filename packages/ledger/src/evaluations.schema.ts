@@ -1,6 +1,6 @@
-import * as g from "@bjornpagen/grizzle/schema"
-import { graderChecks } from "@qti-pie/processing/operator.schema.ts"
-import { named } from "#ledger/laws.schema.ts"
+import * as g from "@bjornpagen/grizzle/schema";
+import { graderChecks } from "@qti-pie/processing/operator.schema.ts";
+import { named } from "#ledger/laws.schema.ts";
 
 /**
  * Why a completed reply holds no value: the model refused to answer, its reply failed the class's
@@ -40,7 +40,12 @@ export const ReplyKind = g.enumeration("ReplyKind", ["levels", "zero-check"]);
  * A grader's reply as one cell: its kind, and a zero-check's check, so a reply is one or the other,
  * never both.
  */
-export const GraderReply = g.sum("GraderReply", ReplyKind, {
-  levels: {},
-  "zero-check": { check: GraderCheck.one },
-}, { levels: g.noCheck, "zero-check": g.noCheck });
+export const GraderReply = g.sum(
+  "GraderReply",
+  ReplyKind,
+  {
+    levels: {},
+    "zero-check": { check: GraderCheck.one },
+  },
+  { levels: g.noCheck, "zero-check": g.noCheck },
+);

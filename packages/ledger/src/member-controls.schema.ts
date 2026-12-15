@@ -37,7 +37,7 @@
  * A delivered test admits validate-responses true and max-attempts 0 at an individual ref's own
  * scope alone, so for those two the ref's own control is the one in force.
  */
-import * as g from "@bjornpagen/grizzle/schema"
+import * as g from "@bjornpagen/grizzle/schema";
 import { SessionSetting, SubmissionMode } from "@qti-pie/qti/qti/rosters.schema.ts";
 import type { Declaration } from "@qti-pie/qti/level.schema.ts";
 import type { RegistryLevel } from "#ledger/registry/levels.schema.ts";
@@ -49,17 +49,12 @@ import type { RegistryLevel } from "#ledger/registry/levels.schema.ts";
  * @param qti The level holding pantry's test views: the Registry, or a level above it.
  * @returns `memberControls`, each member's settings in force, and `individualRefs`,
  *   `validatedMembers` and `unlimitedMembers`, each keyed by the test's package and path and the
- *   item ref's place, `start`, with its identifier, `item`; and `declarations`, every query built here.
+ *   item ref's place, `start`, with its identifier, `item`; and `declarations`, every query built
+ *   here.
  */
 export const memberControlsOf = (qti: RegistryLevel<string>) => {
-  const {
-    ItemRefSection,
-    MaxAttempts,
-    SessionControl,
-    TestMember,
-    TestPart,
-    UnlimitedAttempts,
-  } = qti.relations;
+  const { ItemRefSection, MaxAttempts, SessionControl, TestMember, TestPart, UnlimitedAttempts } =
+    qti.relations;
 
   /**
    * Each scope of an item ref, by the ref's place and the scope's: the ref itself, each section
@@ -78,7 +73,12 @@ export const memberControlsOf = (qti: RegistryLevel<string>) => {
       });
     })
     .rule((r) => {
-      const { package: pkg, path, section, start } = r.vars({ sectionScope: ItemRefSection }).sectionScope;
+      const {
+        package: pkg,
+        path,
+        section,
+        start,
+      } = r.vars({ sectionScope: ItemRefSection }).sectionScope;
 
       return r.atom(ItemRefSection, { package: pkg, path, section, start }).project({
         package: pkg,
@@ -102,7 +102,12 @@ export const memberControlsOf = (qti: RegistryLevel<string>) => {
    * Each scope of an item ref that writes a boolean setting, by the ref, the setting and the scope.
    */
   const statingScopes = g.query("statingScopes", qti.layer).rule((r) => {
-    const { package: pkg, path, scope, start } = r.vars({ statingScope: refScopes.bind({}) }).statingScope;
+    const {
+      package: pkg,
+      path,
+      scope,
+      start,
+    } = r.vars({ statingScope: refScopes.bind({}) }).statingScope;
     const { setting } = r.vars({ stated: SessionControl }).stated;
 
     return r
@@ -116,7 +121,13 @@ export const memberControlsOf = (qti: RegistryLevel<string>) => {
    * nearest such scope, the one that starts last.
    */
   const nearestSettings = g.query("nearestSettings", qti.layer).rule((r) => {
-    const { package: pkg, path, scope, setting, start } = r.vars({ nearestScope: statingScopes.bind({}) }).nearestScope;
+    const {
+      package: pkg,
+      path,
+      scope,
+      setting,
+      start,
+    } = r.vars({ nearestScope: statingScopes.bind({}) }).nearestScope;
 
     return r
       .atom(statingScopes.bind({}), { package: pkg, path, scope, setting, start })
@@ -127,7 +138,13 @@ export const memberControlsOf = (qti: RegistryLevel<string>) => {
    * Each boolean setting in force for an item ref that some scope of it writes, with its value.
    */
   const settingsInForce = g.query("settingsInForce", qti.layer).rule((r) => {
-    const { package: pkg, path, scope, setting, start } = r.vars({ nearest: nearestSettings.bind({}) }).nearest;
+    const {
+      package: pkg,
+      path,
+      scope,
+      setting,
+      start,
+    } = r.vars({ nearest: nearestSettings.bind({}) }).nearest;
     const { value } = r.vars({ inForce: SessionControl }).inForce;
 
     return r
@@ -143,7 +160,12 @@ export const memberControlsOf = (qti: RegistryLevel<string>) => {
   const attemptScopes = g
     .query("attemptScopes", qti.layer)
     .rule((r) => {
-      const { package: pkg, path, scope, start } = r.vars({ attemptScope: refScopes.bind({}) }).attemptScope;
+      const {
+        package: pkg,
+        path,
+        scope,
+        start,
+      } = r.vars({ attemptScope: refScopes.bind({}) }).attemptScope;
 
       return r
         .atom(refScopes.bind({}), { package: pkg, path, scope, start })
@@ -151,7 +173,12 @@ export const memberControlsOf = (qti: RegistryLevel<string>) => {
         .project({ package: pkg, path, scope, start });
     })
     .rule((r) => {
-      const { package: pkg, path, scope, start } = r.vars({ unlimitedScope: refScopes.bind({}) }).unlimitedScope;
+      const {
+        package: pkg,
+        path,
+        scope,
+        start,
+      } = r.vars({ unlimitedScope: refScopes.bind({}) }).unlimitedScope;
 
       return r
         .atom(refScopes.bind({}), { package: pkg, path, scope, start })
@@ -163,7 +190,12 @@ export const memberControlsOf = (qti: RegistryLevel<string>) => {
    * The nearest scope of an item ref that writes a `max-attempts`, the one that starts last.
    */
   const nearestAttempts = g.query("nearestAttempts", qti.layer).rule((r) => {
-    const { package: pkg, path, scope, start } = r.vars({ nearestAttemptScope: attemptScopes.bind({}) }).nearestAttemptScope;
+    const {
+      package: pkg,
+      path,
+      scope,
+      start,
+    } = r.vars({ nearestAttemptScope: attemptScopes.bind({}) }).nearestAttemptScope;
 
     return r
       .atom(attemptScopes.bind({}), { package: pkg, path, scope, start })
@@ -177,7 +209,12 @@ export const memberControlsOf = (qti: RegistryLevel<string>) => {
   const attemptsInForce = g
     .query("attemptsInForce", qti.layer)
     .rule((r) => {
-      const { package: pkg, path, scope, start } = r.vars({ stated: nearestAttempts.bind({}) }).stated;
+      const {
+        package: pkg,
+        path,
+        scope,
+        start,
+      } = r.vars({ stated: nearestAttempts.bind({}) }).stated;
       const { attempts } = r.vars({ attemptsInForce: MaxAttempts }).attemptsInForce;
 
       return r
@@ -186,7 +223,12 @@ export const memberControlsOf = (qti: RegistryLevel<string>) => {
         .project({ maxAttempts: g.cast(g.int8, attempts), package: pkg, path, start });
     })
     .rule((r) => {
-      const { package: pkg, path, scope, start } = r.vars({ statedUnlimited: nearestAttempts.bind({}) }).statedUnlimited;
+      const {
+        package: pkg,
+        path,
+        scope,
+        start,
+      } = r.vars({ statedUnlimited: nearestAttempts.bind({}) }).statedUnlimited;
 
       return r
         .atom(nearestAttempts.bind({}), { package: pkg, path, scope, start })
@@ -218,7 +260,12 @@ export const memberControlsOf = (qti: RegistryLevel<string>) => {
     g
       .query(name, qti.layer)
       .rule((r) => {
-        const { package: pkg, path, start, value } = r.vars({ stated: settingsInForce.bind({}) }).stated;
+        const {
+          package: pkg,
+          path,
+          start,
+          value,
+        } = r.vars({ stated: settingsInForce.bind({}) }).stated;
 
         return r
           .atom(settingsInForce.bind({}), {
@@ -260,7 +307,13 @@ export const memberControlsOf = (qti: RegistryLevel<string>) => {
    * names, spec reading `package-item-ref`), by which an item session reads its control.
    */
   const memberControls = g.query("memberControls", qti.layer).rule((r) => {
-    const { document, itemPackage, package: pkg, path, start } = r.vars({ controlled: TestMember }).controlled;
+    const {
+      document,
+      itemPackage,
+      package: pkg,
+      path,
+      start,
+    } = r.vars({ controlled: TestMember }).controlled;
     const { maxAttempts } = r.vars({ memberAttempts: attemptsInForce.bind({}) }).memberAttempts;
     const { value: showFeedback } = r.vars({ memberFeedback: feedbackInForce }).memberFeedback;
     const { value: showSolution } = r.vars({ memberSolution: solutionInForce }).memberSolution;
@@ -289,7 +342,13 @@ export const memberControlsOf = (qti: RegistryLevel<string>) => {
    * Each item reference of a part whose submission mode is individual, by its test and its place.
    */
   const individualRefs = g.query("individualRefs", qti.layer).rule((r) => {
-    const { item, package: pkg, part, path, start } = r.vars({ individualRef: TestMember }).individualRef;
+    const {
+      item,
+      package: pkg,
+      part,
+      path,
+      start,
+    } = r.vars({ individualRef: TestMember }).individualRef;
 
     return r
       .atom(TestMember, { item, package: pkg, part, path, start })
@@ -306,7 +365,12 @@ export const memberControlsOf = (qti: RegistryLevel<string>) => {
    * Each individual ref whose `validate-responses` in force is true.
    */
   const validatedMembers = g.query("validatedMembers", qti.layer).rule((r) => {
-    const { item, package: pkg, path, start } = r.vars({ validatedRef: individualRefs.bind({}) }).validatedRef;
+    const {
+      item,
+      package: pkg,
+      path,
+      start,
+    } = r.vars({ validatedRef: individualRefs.bind({}) }).validatedRef;
 
     return r
       .atom(individualRefs.bind({}), { item, package: pkg, path, start })
@@ -324,7 +388,12 @@ export const memberControlsOf = (qti: RegistryLevel<string>) => {
    * Each individual ref whose `max-attempts` in force is 0, no limit.
    */
   const unlimitedMembers = g.query("unlimitedMembers", qti.layer).rule((r) => {
-    const { item, package: pkg, path, start } = r.vars({ unlimitedRef: individualRefs.bind({}) }).unlimitedRef;
+    const {
+      item,
+      package: pkg,
+      path,
+      start,
+    } = r.vars({ unlimitedRef: individualRefs.bind({}) }).unlimitedRef;
     const { maxAttempts } = r.vars({ noLimit: attemptsInForce.bind({}) }).noLimit;
 
     return r
@@ -334,7 +403,10 @@ export const memberControlsOf = (qti: RegistryLevel<string>) => {
       .project({ item, package: pkg, path, start });
   });
 
-  /** Every query built here, for the level to carry up to the module that exports it (descOf reaches none other). */
+  /**
+   * Every query built here, for the level to carry up to the module that exports it (descOf reaches
+   * none other).
+   */
   const declarations: ReadonlyArray<Declaration> = [
     refScopes,
     statingScopes,
@@ -352,5 +424,11 @@ export const memberControlsOf = (qti: RegistryLevel<string>) => {
     unlimitedMembers,
   ];
 
-  return { declarations, individualRefs, memberControls, unlimitedMembers, validatedMembers } as const;
+  return {
+    declarations,
+    individualRefs,
+    memberControls,
+    unlimitedMembers,
+    validatedMembers,
+  } as const;
 };

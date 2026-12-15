@@ -11,7 +11,7 @@
  *
  * @module
  */
-import type * as g from "@bjornpagen/grizzle/schema"
+import type * as g from "@bjornpagen/grizzle/schema";
 import { Effect } from "effect";
 import type { DocumentRoot, MediaEntry, QtiPackage } from "#qti/import/admit.ts";
 import { factsOf, insertNamed } from "#qti/import/extract.ts";
@@ -143,11 +143,11 @@ export const foreignTraitsOf = <Trait, E, R>(
 
 /**
  * The traits of the items of a batch's own packages, by package, as `itemTraitsOf` reads a stored
- * package's (`ItemTrait` of `#qti/qti/traits.schema.ts`): `adaptive` and `templateProcessing` from an
- * item's `ItemMode`, `upload` where it holds an upload interaction, `fileDeclaration` where it
+ * package's (`ItemTrait` of `#qti/qti/traits.schema.ts`): `adaptive` and `templateProcessing` from
+ * an item's `ItemMode`, `upload` where it holds an upload interaction, `fileDeclaration` where it
  * declares a variable of base type `file`, and `unscored` where it declares no outcome `SCORE` of
- * single cardinality and base type float. A test of the batch that names an item of another
- * package of the batch states them before either is stored.
+ * single cardinality and base type float. A test of the batch that names an item of another package
+ * of the batch states them before either is stored.
  *
  * @param programs - The batch's programs.
  * @returns Each package's item traits, by its name's hex.

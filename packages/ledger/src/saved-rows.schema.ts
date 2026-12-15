@@ -6,14 +6,14 @@
  * `#ledger/served-item.ts` `resumedOf` starts the item from. An application nests it under its
  * own read of the sitting, so every member's save is part of that read's one statement.
  *
- * The latest save is the derivation of `#ledger/sitting-queries.schema.ts` `latestSavesOf`, the close's,
- * read at the sitting's key (`latestSavesAtOf`), since a nested read binds a query's scalar
- * parameters alone. Each shape is one read of its relation at the save's key, each value a cell
- * (`QtiValue`).
+ * The latest save is the derivation of `#ledger/sitting-queries.schema.ts` `latestSavesOf`, the
+ * close's, read at the sitting's key (`latestSavesAtOf`), since a nested read binds a query's
+ * scalar parameters alone. Each shape is one read of its relation at the save's key, each value a
+ * cell (`QtiValue`).
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema"
+import * as g from "@bjornpagen/grizzle/schema";
 import { declaring, perLevel } from "#ledger/declaring.schema.ts";
 import type { Instant } from "#ledger/ledger.schema.ts";
 import type { DeliveryLevel, DeliveryRead, OuterTerm } from "#ledger/sitting-programs.schema.ts";

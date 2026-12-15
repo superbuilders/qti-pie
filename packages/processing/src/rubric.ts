@@ -35,7 +35,7 @@ import { regex } from "arkregex";
 /**
  * One criterion of a rubric version: its identifier and its top level.
  */
-import { rubricBodySource, rubricForms } from "#processing/rubric.schema.ts"
+import { rubricBodySource, rubricForms } from "#processing/rubric.schema.ts";
 export interface Criterion {
   readonly criterion: string;
   readonly top: number;
@@ -68,8 +68,6 @@ export type Combine =
     }
   | { readonly k: number; readonly kind: "k-of-n" }
   | { readonly kind: "weighted"; readonly weights: ReadonlyMap<string, number> };
-
-
 
 /**
  * A form a version's text takes.
@@ -132,8 +130,6 @@ export const rubricsOf = (versions: readonly Rubric[]): Rubrics =>
  * The field names a rubric-score record holds beside its criteria, which no criterion may take.
  */
 export const reservedFields: ReadonlySet<string> = new Set(["feedback", "score", "zero-check"]);
-
-
 
 /**
  * A canonical body ({@link rubricBodySource}).

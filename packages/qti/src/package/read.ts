@@ -1,7 +1,7 @@
 import { availableParallelism } from "node:os";
 import { Data, Effect, FileSystem, Option, Result, Schema } from "effect";
 import type { PlatformError } from "effect";
-import type * as g from "@bjornpagen/grizzle/schema"
+import type * as g from "@bjornpagen/grizzle/schema";
 import { checkBudget, checkCount, packageBudget, readZip } from "#qti/package/zip.ts";
 import type { PackageTooLarge, ZipRefusal } from "#qti/package/zip.ts";
 import { parsePackagePath } from "#qti/qti/limits.ts";

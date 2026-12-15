@@ -14,7 +14,7 @@
  *
  * @module
  */
-import type * as g from "@bjornpagen/grizzle/schema"
+import type * as g from "@bjornpagen/grizzle/schema";
 import { vocabularyNamespaces } from "#qti/vocab/namespaces.ts";
 import { Option } from "effect";
 import { handleOf } from "#qti/import/handles.ts";
@@ -49,7 +49,11 @@ import type {
   Scope,
   UndeliverableTest,
 } from "#qti/qti/tests.schema.ts";
-import { navigationModeValues, submissionModeValues, undeliveredRuleValues } from "#qti/qti/rosters.schema.ts";
+import {
+  navigationModeValues,
+  submissionModeValues,
+  undeliveredRuleValues,
+} from "#qti/qti/rosters.schema.ts";
 
 /**
  * The traits a delivery of a test reads of an item its member names (pantry's old `ItemTrait`,

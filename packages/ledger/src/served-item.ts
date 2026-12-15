@@ -13,14 +13,13 @@
  * typed, and the application decodes the post once at its boundary with plate's `PostedResponses`
  * (`@qti-pie/plate/codec`), reading nothing first. Nothing here decides what an item session takes
  * either: the database derives the control it is delivered under and whether it takes another
- * attempt (`#ledger/session-control.schema.ts`), and every page of it shows what that derives, QTI 3.0.1's
- * rule ({@link showingOf}, {@link reviewShowsOf}), so a host passes it through and decides nothing:
- * the item's solution and its correct responses exist only where that rule shows them
- * ({@link solutionOf}, {@link correctOf}).
- * The values the reads give back cross to plate as `@qti-pie/processing`'s values, read by the
- * ledger's one cell codec (`#ledger/value-cells.ts` valuesOf) against the item's compiled
- * declarations, and the record an item session begins with is its take, computed here once
- * ({@link openSessionItem}).
+ * attempt (`#ledger/session-control.schema.ts`), and every page of it shows what that derives, QTI
+ * 3.0.1's rule ({@link showingOf}, {@link reviewShowsOf}), so a host passes it through and decides
+ * nothing: the item's solution and its correct responses exist only where that rule shows them
+ * ({@link solutionOf}, {@link correctOf}). The values the reads give back cross to plate as
+ * `@qti-pie/processing`'s values, read by the ledger's one cell codec (`#ledger/value-cells.ts`
+ * valuesOf) against the item's compiled declarations, and the record an item session begins with is
+ * its take, computed here once ({@link openSessionItem}).
  *
  * @module
  */
@@ -129,8 +128,8 @@ export interface ReviewShows {
 
 /**
  * The item-session control an item session is delivered under, as the database derives it
- * (`#ledger/session-control.schema.ts` ItemSessionControl): a test member's its test's, by the nearest
- * scope, an item stage's the one the application's decision states. `maxAttempts` is QTI's
+ * (`#ledger/session-control.schema.ts` ItemSessionControl): a test member's its test's, by the
+ * nearest scope, an item stage's the one the application's decision states. `maxAttempts` is QTI's
  * `max-attempts`, 0 no limit; `showFeedback` and `showSolution` are QTI's show-feedback and
  * show-solution, which govern the feedback and the solution once the session closes, and
  * `allowReview` QTI's allow-review, which governs whether a review is served at all once it closes

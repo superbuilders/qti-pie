@@ -8,7 +8,7 @@
  * @module
  */
 
-import * as g from "@bjornpagen/grizzle/schema"
+import * as g from "@bjornpagen/grizzle/schema";
 import { DocumentRoot } from "@qti-pie/qti/qti/rosters.schema.ts";
 import {
   ChangeRevision,
@@ -404,10 +404,11 @@ const putVersion = {
  */
 export const putAdvanced = g
   .query("putAdvanced", qti)
-  .over(
-    [putLiveWritable, putGreatestVersion, putMetadataChange, putOwnerClaim, putToolsChange],
-    { identifier: DocumentIdentifier, kind: DocumentRoot.one, sentKey: SentKey },
-  )
+  .over([putLiveWritable, putGreatestVersion, putMetadataChange, putOwnerClaim, putToolsChange], {
+    identifier: DocumentIdentifier,
+    kind: DocumentRoot.one,
+    sentKey: SentKey,
+  })
   .rule((r, p, [admitted, greatest, metadataChange, ownerClaim, toolsChange]) => {
     const { c, t, f, s } = r.vars({ c: admitted, f: RevisionFloor, s: VersionSent, t: greatest });
     const newVersion = g.ne(g.sha256Of(g.fromBase64(p.sentKey)), s.sent);
@@ -538,12 +539,12 @@ const versionRows = {
  * call's changes read.
  *
  * Its three refusals never write one key in one call, so they are three branches of one change to
- * `PutAttempt` (grizzle's GZ0606 judges each two disjoint by a semijoin in one and an antijoin in the
- * other of one served query): `missing` holds where the key has no live change (`putLive` empty);
- * `forbidden` only where it has one, since `putForbidden` reads the live change; and `mismatch` only
- * at a writable live change, `putLiveWritable` being the live change less the forbidden one. So
- * `forbidden` and `mismatch` each state `putLive`, and `mismatch` states it is not `putForbidden`,
- * which the queries they read already imply.
+ * `PutAttempt` (grizzle's GZ0606 judges each two disjoint by a semijoin in one and an antijoin in
+ * the other of one served query): `missing` holds where the key has no live change (`putLive`
+ * empty); `forbidden` only where it has one, since `putForbidden` reads the live change; and
+ * `mismatch` only at a writable live change, `putLiveWritable` being the live change less the
+ * forbidden one. So `forbidden` and `mismatch` each state `putLive`, and `mismatch` states it is
+ * not `putForbidden`, which the queries they read already imply.
  *
  * @param reply - The key's reply query.
  * @returns The facts, unbound.
@@ -711,20 +712,25 @@ const putFactsOf = (reply: ReplyBody) =>
           u.insert(VersionItemType, (r) => {
             const { a, d } = decided(r);
             const { s } = r.vars({ s: p.versionItemType });
-            return d.select(a.newVersion).atom(p.versionItemType, { itemType: s.itemType }).project({
-              identifier: p.identifier,
-              itemType: s.itemType,
-              kind: p.kind,
-              number: a.number,
-            });
+            return d
+              .select(a.newVersion)
+              .atom(p.versionItemType, { itemType: s.itemType })
+              .project({
+                identifier: p.identifier,
+                itemType: s.itemType,
+                kind: p.kind,
+                number: a.number,
+              });
           }),
           u.insert(VersionItemCount, (r) => {
             const { a, d } = decided(r);
             const { s } = r.vars({ s: p.versionItemCount });
-            return d
-              .select(a.newVersion)
-              .atom(p.versionItemCount, { items: s.items })
-              .project({ identifier: p.identifier, items: s.items, kind: p.kind, number: a.number });
+            return d.select(a.newVersion).atom(p.versionItemCount, { items: s.items }).project({
+              identifier: p.identifier,
+              items: s.items,
+              kind: p.kind,
+              number: a.number,
+            });
           }),
           u.insert(VersionTestMode, (r) => {
             const { a, d } = decided(r);
@@ -814,7 +820,12 @@ const putFactsOf = (reply: ReplyBody) =>
             const { n } = r.vars({ n: p.gapRenames });
             return d
               .select(a.newVersion)
-              .atom(p.gapRenames, { copy: n.copy, gap: n.gap, place: n.place, response: n.response })
+              .atom(p.gapRenames, {
+                copy: n.copy,
+                gap: n.gap,
+                place: n.place,
+                response: n.response,
+              })
               .project({
                 copy: n.copy,
                 gap: n.gap,
@@ -972,19 +983,18 @@ const putFactsOf = (reply: ReplyBody) =>
               });
           }),
           u.insert(PutAttempt, (r) =>
-            r
-              .select(r.antijoin(live, {}))
-              .project({ identifier: p.identifier, kind: p.kind, outcome: PutOutcome.value.missing }),
+            r.select(r.antijoin(live, {})).project({
+              identifier: p.identifier,
+              kind: p.kind,
+              outcome: PutOutcome.value.missing,
+            }),
           ),
           u.insert(PutAttempt, (r) =>
-            r
-              .select(r.semijoin(live, {}))
-              .select(r.semijoin(forbidden, {}))
-              .project({
-                identifier: p.identifier,
-                kind: p.kind,
-                outcome: PutOutcome.value.forbidden,
-              }),
+            r.select(r.semijoin(live, {})).select(r.semijoin(forbidden, {})).project({
+              identifier: p.identifier,
+              kind: p.kind,
+              outcome: PutOutcome.value.forbidden,
+            }),
           ),
           u.insert(PutAttempt, (r) => {
             const { w } = r.vars({ w: writable });

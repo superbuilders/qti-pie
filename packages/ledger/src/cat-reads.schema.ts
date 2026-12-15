@@ -26,8 +26,8 @@
  * end at where it ends the sitting after its last adaptive section (`#ledger/cat-step.ts`
  * CatFinish).
  *
- * Nested under the row (`g.many`), each keyed by the sitting, the test's read through the row's own package and
- * document, as it holds them:
+ * Nested under the row (`g.many`), each keyed by the sitting, the test's read through the row's own
+ * package and document, as it holds them:
  *
  * - `members`: its test's members, each by its item document, its item ref's identifier and place,
  *   its part's and its section's places;
@@ -39,8 +39,8 @@
  *   each (`UnlimitedMember`), so an answer to one closes nothing by itself;
  * - `adaptive`: the places of its test's adaptive sections (`AdaptiveSection`);
  * - `shuffled`: the places of its test's shuffling sections (`SectionShuffle`), and `ranks`, each
- *   member of one with its rank in the sitting (`#ledger/ordering.schema.ts` orderingRank of the row's
- *   seed, as the take draws it);
+ *   member of one with its rank in the sitting (`#ledger/ordering.schema.ts` orderingRank of the
+ *   row's seed, as the take draws it);
  * - `places`: its members placed (`MemberPlace`), each by its item document with its place;
  * - `registrations`: each adaptive section's registration with its engine and section identifier
  *   (`CatSection`): a requested section's, the one its request names (`CatSessionRequest`), and
@@ -55,10 +55,10 @@
  *   sitting's context values; `pending`, each attempt whose processing waits, with what a rebuild
  *   of its grade reads; and `started`, the instant of the sitting's first visit, none before its
  *   start: with its seed, what a run of the test's outcome processing at a submission's claim reads
- *   (`#ledger/grading/reads.schema.ts` endReadsOf, as an end's read; reading `cat-maximal-report`); and
- *   `graded`, each item session's latest attempt by its item with the instant of the read its grade
- *   was computed from (`GradedRead`), the datestamp a report gives the item it closed (reading
- *   `cat-datestamps`);
+ *   (`#ledger/grading/reads.schema.ts` endReadsOf, as an end's read; reading `cat-maximal-report`);
+ *   and `graded`, each item session's latest attempt by its item with the instant of the read its
+ *   grade was computed from (`GradedRead`), the datestamp a report gives the item it closed
+ *   (reading `cat-datestamps`);
  * - `keptTest` and `keptItems`: each variable an engine fed, the test's (with the engine of the
  *   session that fed it, its owner) and its items' (by item document), at its latest feed
  *   (`CatTestOutcomeLatest`, `CatItemOutcomeLatest`): the outcome that fed it, with its name and
@@ -71,7 +71,7 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema"
+import * as g from "@bjornpagen/grizzle/schema";
 import { declaring, perLevel } from "#ledger/declaring.schema.ts";
 import { endReadsOf, sittingReadsOf } from "#ledger/grading/reads.schema.ts";
 import {
@@ -89,16 +89,21 @@ import type { SittingTerms } from "#ledger/saved-rows.schema.ts";
 import { learnerPinOf } from "#ledger/ledger.schema.ts";
 import { takenHeading } from "#ledger/sitting-queries.schema.ts";
 import type { SittingsSource } from "#ledger/sittings-query.schema.ts";
-import type { DeliveryLevel, DeliveryNames, DeliveryRead, OuterTerm } from "#ledger/sitting-programs.schema.ts";
+import type {
+  DeliveryLevel,
+  DeliveryNames,
+  DeliveryRead,
+  OuterTerm,
+} from "#ledger/sitting-programs.schema.ts";
 import { NavigationMode, SubmissionMode } from "@qti-pie/qti/qti/rosters.schema.ts";
 import type { EntryPath, PackageName } from "@qti-pie/qti/qti/limits.schema.ts";
 
 /**
  * The prior data an application gives a section's request (IM §7.1.7 `priorData`; reading
- * `cat-pnp-demographics-prior`), the `catPriorDataOf` relation parameter's heading: by the sitting's
- * key `stage`, the adaptive section's place and the pair's place `k`, from 1, its `key` and `value`.
- * It names no learner: the read's learner is the session's, pinned, and a row is matched to the
- * read's sitting by its key alone.
+ * `cat-pnp-demographics-prior`), the `catPriorDataOf` relation parameter's heading: by the
+ * sitting's key `stage`, the adaptive section's place and the pair's place `k`, from 1, its `key`
+ * and `value`. It names no learner: the read's learner is the session's, pinned, and a row is
+ * matched to the read's sitting by its key alone.
  */
 export const catPriorDataHeading = {
   k: g.natural,
@@ -131,8 +136,8 @@ type CatPriorDataRead = Parameters<
 >[0];
 
 /**
- * The CAT read's row as it carries it to the reads nested under it: the sitting's key, its test's package and
- * document, and its decision's seed.
+ * The CAT read's row as it carries it to the reads nested under it: the sitting's key, its test's
+ * package and document, and its decision's seed.
  */
 type CatSittingTerms = SittingTerms &
   Readonly<{
@@ -172,7 +177,7 @@ type ReportedTerms = Readonly<{
  *
  * @param delivery - The Delivery level.
  * @returns The reads, by name.
- *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
+ * It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
 const reportedReadsOf = perLevel((delivery: DeliveryLevel) => {
   const f = delivery.relations;
@@ -188,7 +193,9 @@ const reportedReadsOf = perLevel((delivery: DeliveryLevel) => {
     baseTypes: g
       .query("baseTypes", delivery.layer)
       .rule((r) => {
-        const { child, o, s, section, stage } = r.vars({ statedBaseTypeOutcome: f.CatOutcome }).statedBaseTypeOutcome;
+        const { child, o, s, section, stage } = r.vars({
+          statedBaseTypeOutcome: f.CatOutcome,
+        }).statedBaseTypeOutcome;
         const { baseType } = r.vars({ statedBaseType: f.CatOutcomeBaseType }).statedBaseType;
 
         return r
@@ -204,7 +211,9 @@ const reportedReadsOf = perLevel((delivery: DeliveryLevel) => {
           });
       })
       .rule((r) => {
-        const { child, o, s, section, stage } = r.vars({ unstatedBaseTypeOutcome: f.CatOutcome }).unstatedBaseTypeOutcome;
+        const { child, o, s, section, stage } = r.vars({
+          unstatedBaseTypeOutcome: f.CatOutcome,
+        }).unstatedBaseTypeOutcome;
 
         return r
           .atom(f.CatOutcome, { child, o, s, section, stage })
@@ -220,8 +229,12 @@ const reportedReadsOf = perLevel((delivery: DeliveryLevel) => {
     interpretations: g
       .query("interpretations", delivery.layer)
       .rule((r) => {
-        const { child, o, s, section, stage } = r.vars({ statedInterpretationOutcome: f.CatOutcome }).statedInterpretationOutcome;
-        const { text } = r.vars({ statedInterpretation: f.CatOutcomeInterpretation }).statedInterpretation;
+        const { child, o, s, section, stage } = r.vars({
+          statedInterpretationOutcome: f.CatOutcome,
+        }).statedInterpretationOutcome;
+        const { text } = r.vars({
+          statedInterpretation: f.CatOutcomeInterpretation,
+        }).statedInterpretation;
 
         return r
           .atom(f.CatOutcome, { child, o, s, section, stage })
@@ -236,7 +249,9 @@ const reportedReadsOf = perLevel((delivery: DeliveryLevel) => {
           });
       })
       .rule((r) => {
-        const { child, o, s, section, stage } = r.vars({ unstatedInterpretationOutcome: f.CatOutcome }).unstatedInterpretationOutcome;
+        const { child, o, s, section, stage } = r.vars({
+          unstatedInterpretationOutcome: f.CatOutcome,
+        }).unstatedInterpretationOutcome;
 
         return r
           .atom(f.CatOutcome, { child, o, s, section, stage })
@@ -253,8 +268,12 @@ const reportedReadsOf = perLevel((delivery: DeliveryLevel) => {
     longInterpretations: g
       .query("longInterpretations", delivery.layer)
       .rule((r) => {
-        const { child, o, s, section, stage } = r.vars({ statedLongInterpretationOutcome: f.CatOutcome }).statedLongInterpretationOutcome;
-        const { uri } = r.vars({ statedLongInterpretation: f.CatOutcomeLongInterpretation }).statedLongInterpretation;
+        const { child, o, s, section, stage } = r.vars({
+          statedLongInterpretationOutcome: f.CatOutcome,
+        }).statedLongInterpretationOutcome;
+        const { uri } = r.vars({
+          statedLongInterpretation: f.CatOutcomeLongInterpretation,
+        }).statedLongInterpretation;
 
         return r
           .atom(f.CatOutcome, { child, o, s, section, stage })
@@ -269,7 +288,9 @@ const reportedReadsOf = perLevel((delivery: DeliveryLevel) => {
           });
       })
       .rule((r) => {
-        const { child, o, s, section, stage } = r.vars({ unstatedLongInterpretationOutcome: f.CatOutcome }).unstatedLongInterpretationOutcome;
+        const { child, o, s, section, stage } = r.vars({
+          unstatedLongInterpretationOutcome: f.CatOutcome,
+        }).unstatedLongInterpretationOutcome;
 
         return r
           .atom(f.CatOutcome, { child, o, s, section, stage })
@@ -286,8 +307,12 @@ const reportedReadsOf = perLevel((delivery: DeliveryLevel) => {
     masteryValues: g
       .query("masteryValues", delivery.layer)
       .rule((r) => {
-        const { child, o, s, section, stage } = r.vars({ statedMasteryValueOutcome: f.CatOutcome }).statedMasteryValueOutcome;
-        const { value } = r.vars({ statedMasteryValue: f.CatOutcomeMasteryValue }).statedMasteryValue;
+        const { child, o, s, section, stage } = r.vars({
+          statedMasteryValueOutcome: f.CatOutcome,
+        }).statedMasteryValueOutcome;
+        const { value } = r.vars({
+          statedMasteryValue: f.CatOutcomeMasteryValue,
+        }).statedMasteryValue;
 
         return r
           .atom(f.CatOutcome, { child, o, s, section, stage })
@@ -302,7 +327,9 @@ const reportedReadsOf = perLevel((delivery: DeliveryLevel) => {
           });
       })
       .rule((r) => {
-        const { child, o, s, section, stage } = r.vars({ unstatedMasteryValueOutcome: f.CatOutcome }).unstatedMasteryValueOutcome;
+        const { child, o, s, section, stage } = r.vars({
+          unstatedMasteryValueOutcome: f.CatOutcome,
+        }).unstatedMasteryValueOutcome;
 
         return r
           .atom(f.CatOutcome, { child, o, s, section, stage })
@@ -319,8 +346,12 @@ const reportedReadsOf = perLevel((delivery: DeliveryLevel) => {
     normalMaximums: g
       .query("normalMaximums", delivery.layer)
       .rule((r) => {
-        const { child, o, s, section, stage } = r.vars({ statedNormalMaximumOutcome: f.CatOutcome }).statedNormalMaximumOutcome;
-        const { value } = r.vars({ statedNormalMaximum: f.CatOutcomeNormalMaximum }).statedNormalMaximum;
+        const { child, o, s, section, stage } = r.vars({
+          statedNormalMaximumOutcome: f.CatOutcome,
+        }).statedNormalMaximumOutcome;
+        const { value } = r.vars({
+          statedNormalMaximum: f.CatOutcomeNormalMaximum,
+        }).statedNormalMaximum;
 
         return r
           .atom(f.CatOutcome, { child, o, s, section, stage })
@@ -335,7 +366,9 @@ const reportedReadsOf = perLevel((delivery: DeliveryLevel) => {
           });
       })
       .rule((r) => {
-        const { child, o, s, section, stage } = r.vars({ unstatedNormalMaximumOutcome: f.CatOutcome }).unstatedNormalMaximumOutcome;
+        const { child, o, s, section, stage } = r.vars({
+          unstatedNormalMaximumOutcome: f.CatOutcome,
+        }).unstatedNormalMaximumOutcome;
 
         return r
           .atom(f.CatOutcome, { child, o, s, section, stage })
@@ -352,8 +385,12 @@ const reportedReadsOf = perLevel((delivery: DeliveryLevel) => {
     normalMinimums: g
       .query("normalMinimums", delivery.layer)
       .rule((r) => {
-        const { child, o, s, section, stage } = r.vars({ statedNormalMinimumOutcome: f.CatOutcome }).statedNormalMinimumOutcome;
-        const { value } = r.vars({ statedNormalMinimum: f.CatOutcomeNormalMinimum }).statedNormalMinimum;
+        const { child, o, s, section, stage } = r.vars({
+          statedNormalMinimumOutcome: f.CatOutcome,
+        }).statedNormalMinimumOutcome;
+        const { value } = r.vars({
+          statedNormalMinimum: f.CatOutcomeNormalMinimum,
+        }).statedNormalMinimum;
 
         return r
           .atom(f.CatOutcome, { child, o, s, section, stage })
@@ -368,7 +405,9 @@ const reportedReadsOf = perLevel((delivery: DeliveryLevel) => {
           });
       })
       .rule((r) => {
-        const { child, o, s, section, stage } = r.vars({ unstatedNormalMinimumOutcome: f.CatOutcome }).unstatedNormalMinimumOutcome;
+        const { child, o, s, section, stage } = r.vars({
+          unstatedNormalMinimumOutcome: f.CatOutcome,
+        }).unstatedNormalMinimumOutcome;
 
         return r
           .atom(f.CatOutcome, { child, o, s, section, stage })
@@ -407,7 +446,8 @@ const reportedReadsOf = perLevel((delivery: DeliveryLevel) => {
 });
 
 /**
- * The CAT read's nested children, each a read of the row it is nested under ({@link CatSittingTerms}).
+ * The CAT read's nested children, each a read of the row it is nested under ({@link
+ * CatSittingTerms}).
  *
  * @param delivery - The Delivery level.
  * @returns The children, by name, each nested `g.many`.
@@ -474,27 +514,66 @@ const catAttachmentsOf = perLevel((delivery: DeliveryLevel) => {
     keptItems: (c: DeliveryRead, sitting: CatSittingTerms) =>
       c
         .rule((r) => {
-          const { child, o, package: pkg, path, s, section, stage, target } = r.vars({ catKeptItem: f.CatItemOutcomeLatest }).catKeptItem;
-          const { cardinality, identifier } = r.vars({ catKeptItemOutcome: f.CatOutcome }).catKeptItemOutcome;
+          const {
+            child,
+            o,
+            package: pkg,
+            path,
+            s,
+            section,
+            stage,
+            target,
+          } = r.vars({ catKeptItem: f.CatItemOutcomeLatest }).catKeptItem;
+          const { cardinality, identifier } = r.vars({
+            catKeptItemOutcome: f.CatOutcome,
+          }).catKeptItemOutcome;
           const baseTypes = reported.baseTypes.bind({});
           const interpretations = reported.interpretations.bind({});
           const longInterpretations = reported.longInterpretations.bind({});
           const masteryValues = reported.masteryValues.bind({});
           const normalMaximums = reported.normalMaximums.bind({});
           const normalMinimums = reported.normalMinimums.bind({});
-          const { attribute: baseType } = r.vars({ catKeptItemBaseType: baseTypes }).catKeptItemBaseType;
-          const { attribute: interpretation } = r.vars({ catKeptItemInterpretation: interpretations }).catKeptItemInterpretation;
-          const { attribute: longInterpretation } = r.vars({ catKeptItemLongInterpretation: longInterpretations }).catKeptItemLongInterpretation;
-          const { attribute: masteryValue } = r.vars({ catKeptItemMasteryValue: masteryValues }).catKeptItemMasteryValue;
-          const { attribute: normalMaximum } = r.vars({ catKeptItemNormalMaximum: normalMaximums }).catKeptItemNormalMaximum;
-          const { attribute: normalMinimum } = r.vars({ catKeptItemNormalMinimum: normalMinimums }).catKeptItemNormalMinimum;
+          const { attribute: baseType } = r.vars({
+            catKeptItemBaseType: baseTypes,
+          }).catKeptItemBaseType;
+          const { attribute: interpretation } = r.vars({
+            catKeptItemInterpretation: interpretations,
+          }).catKeptItemInterpretation;
+          const { attribute: longInterpretation } = r.vars({
+            catKeptItemLongInterpretation: longInterpretations,
+          }).catKeptItemLongInterpretation;
+          const { attribute: masteryValue } = r.vars({
+            catKeptItemMasteryValue: masteryValues,
+          }).catKeptItemMasteryValue;
+          const { attribute: normalMaximum } = r.vars({
+            catKeptItemNormalMaximum: normalMaximums,
+          }).catKeptItemNormalMaximum;
+          const { attribute: normalMinimum } = r.vars({
+            catKeptItemNormalMinimum: normalMinimums,
+          }).catKeptItemNormalMinimum;
 
           return r
-            .atom(f.CatItemOutcomeLatest, { child, o, package: pkg, path, s, section, stage, target })
+            .atom(f.CatItemOutcomeLatest, {
+              child,
+              o,
+              package: pkg,
+              path,
+              s,
+              section,
+              stage,
+              target,
+            })
             .atom(f.CatOutcome, { cardinality, child, identifier, o, s, section, stage })
             .atom(baseTypes, { attribute: baseType, child, o, s, section, stage })
             .atom(interpretations, { attribute: interpretation, child, o, s, section, stage })
-            .atom(longInterpretations, { attribute: longInterpretation, child, o, s, section, stage })
+            .atom(longInterpretations, {
+              attribute: longInterpretation,
+              child,
+              o,
+              s,
+              section,
+              stage,
+            })
             .atom(masteryValues, { attribute: masteryValue, child, o, s, section, stage })
             .atom(normalMaximums, { attribute: normalMaximum, child, o, s, section, stage })
             .atom(normalMinimums, { attribute: normalMinimum, child, o, s, section, stage })
@@ -522,21 +601,37 @@ const catAttachmentsOf = perLevel((delivery: DeliveryLevel) => {
     keptTest: (c: DeliveryRead, sitting: CatSittingTerms) =>
       c
         .rule((r) => {
-          const { child, o, s, section, stage, target } = r.vars({ catKeptTest: f.CatTestOutcomeLatest }).catKeptTest;
+          const { child, o, s, section, stage, target } = r.vars({
+            catKeptTest: f.CatTestOutcomeLatest,
+          }).catKeptTest;
           const { engine } = r.vars({ catKeptTestSession: f.CatSession }).catKeptTestSession;
-          const { cardinality, identifier } = r.vars({ catKeptTestOutcome: f.CatOutcome }).catKeptTestOutcome;
+          const { cardinality, identifier } = r.vars({
+            catKeptTestOutcome: f.CatOutcome,
+          }).catKeptTestOutcome;
           const baseTypes = reported.baseTypes.bind({});
           const interpretations = reported.interpretations.bind({});
           const longInterpretations = reported.longInterpretations.bind({});
           const masteryValues = reported.masteryValues.bind({});
           const normalMaximums = reported.normalMaximums.bind({});
           const normalMinimums = reported.normalMinimums.bind({});
-          const { attribute: baseType } = r.vars({ catKeptTestBaseType: baseTypes }).catKeptTestBaseType;
-          const { attribute: interpretation } = r.vars({ catKeptTestInterpretation: interpretations }).catKeptTestInterpretation;
-          const { attribute: longInterpretation } = r.vars({ catKeptTestLongInterpretation: longInterpretations }).catKeptTestLongInterpretation;
-          const { attribute: masteryValue } = r.vars({ catKeptTestMasteryValue: masteryValues }).catKeptTestMasteryValue;
-          const { attribute: normalMaximum } = r.vars({ catKeptTestNormalMaximum: normalMaximums }).catKeptTestNormalMaximum;
-          const { attribute: normalMinimum } = r.vars({ catKeptTestNormalMinimum: normalMinimums }).catKeptTestNormalMinimum;
+          const { attribute: baseType } = r.vars({
+            catKeptTestBaseType: baseTypes,
+          }).catKeptTestBaseType;
+          const { attribute: interpretation } = r.vars({
+            catKeptTestInterpretation: interpretations,
+          }).catKeptTestInterpretation;
+          const { attribute: longInterpretation } = r.vars({
+            catKeptTestLongInterpretation: longInterpretations,
+          }).catKeptTestLongInterpretation;
+          const { attribute: masteryValue } = r.vars({
+            catKeptTestMasteryValue: masteryValues,
+          }).catKeptTestMasteryValue;
+          const { attribute: normalMaximum } = r.vars({
+            catKeptTestNormalMaximum: normalMaximums,
+          }).catKeptTestNormalMaximum;
+          const { attribute: normalMinimum } = r.vars({
+            catKeptTestNormalMinimum: normalMinimums,
+          }).catKeptTestNormalMinimum;
 
           return r
             .atom(f.CatTestOutcomeLatest, { child, o, s, section, stage, target })
@@ -544,7 +639,14 @@ const catAttachmentsOf = perLevel((delivery: DeliveryLevel) => {
             .atom(f.CatOutcome, { cardinality, child, identifier, o, s, section, stage })
             .atom(baseTypes, { attribute: baseType, child, o, s, section, stage })
             .atom(interpretations, { attribute: interpretation, child, o, s, section, stage })
-            .atom(longInterpretations, { attribute: longInterpretation, child, o, s, section, stage })
+            .atom(longInterpretations, {
+              attribute: longInterpretation,
+              child,
+              o,
+              s,
+              section,
+              stage,
+            })
             .atom(masteryValues, { attribute: masteryValue, child, o, s, section, stage })
             .atom(normalMaximums, { attribute: normalMaximum, child, o, s, section, stage })
             .atom(normalMinimums, { attribute: normalMinimum, child, o, s, section, stage })
@@ -584,7 +686,9 @@ const catAttachmentsOf = perLevel((delivery: DeliveryLevel) => {
       }),
     members: (c: DeliveryRead, sitting: CatSittingTerms) =>
       c.rule((r) => {
-        const { document, item, itemPackage, part, section, start } = r.vars({ catMember: f.TestMember }).catMember;
+        const { document, item, itemPackage, part, section, start } = r.vars({
+          catMember: f.TestMember,
+        }).catMember;
 
         return r
           .atom(f.TestMember, {
@@ -641,7 +745,9 @@ const catAttachmentsOf = perLevel((delivery: DeliveryLevel) => {
       }),
     ranks: (c: DeliveryRead, sitting: CatSittingTerms) =>
       c.rule((r) => {
-        const { document, item, itemPackage, section } = r.vars({ catRanked: f.TestMember }).catRanked;
+        const { document, item, itemPackage, section } = r.vars({
+          catRanked: f.TestMember,
+        }).catRanked;
 
         return r
           .atom(f.TestMember, {
@@ -667,7 +773,9 @@ const catAttachmentsOf = perLevel((delivery: DeliveryLevel) => {
       c
         .rule((r) => {
           const { n, section } = r.vars({ catRequestedOn: f.CatSessionRequest }).catRequestedOn;
-          const { engine, identifier } = r.vars({ catRequestedSection: f.CatSection }).catRequestedSection;
+          const { engine, identifier } = r.vars({
+            catRequestedSection: f.CatSection,
+          }).catRequestedSection;
 
           return r
             .atom(f.CatSessionRequest, {
@@ -688,7 +796,9 @@ const catAttachmentsOf = perLevel((delivery: DeliveryLevel) => {
         })
         .rule((r) => {
           const { n, section } = r.vars({ catUsableOn: f.CatSectionUsable }).catUsableOn;
-          const { engine, identifier } = r.vars({ catUsableSection: f.CatSection }).catUsableSection;
+          const { engine, identifier } = r.vars({
+            catUsableSection: f.CatSection,
+          }).catUsableSection;
 
           return r
             .atom(f.CatSectionUsable, {
@@ -716,7 +826,11 @@ const catAttachmentsOf = perLevel((delivery: DeliveryLevel) => {
         }),
     reported: (c: DeliveryRead, sitting: CatSittingTerms) =>
       c.rule((r) => {
-        const { package: pkg, path, section } = r.vars({ catReported: f.CatSubmissionAttempt }).catReported;
+        const {
+          package: pkg,
+          path,
+          section,
+        } = r.vars({ catReported: f.CatSubmissionAttempt }).catReported;
 
         return r
           .atom(f.CatSubmissionAttempt, {
@@ -842,7 +956,9 @@ const catAttachmentsOf = perLevel((delivery: DeliveryLevel) => {
     usable: (c: DeliveryRead, sitting: CatSittingTerms) =>
       c
         .rule((r) => {
-          const { n, section } = r.vars({ catStillRequested: f.CatSessionRequest }).catStillRequested;
+          const { n, section } = r.vars({
+            catStillRequested: f.CatSessionRequest,
+          }).catStillRequested;
 
           return r
             .atom(f.CatSessionRequest, {
@@ -883,7 +999,6 @@ const catAttachmentsOf = perLevel((delivery: DeliveryLevel) => {
   return declaring({ children }, [reads, ended, reported]);
 });
 
-
 /**
  * The tags a sittings query projects: the sitting's key (`#ledger/sittings-query.schema.ts`).
  */
@@ -894,10 +1009,10 @@ type SittingTags = { readonly stage: (typeof SittingKey)["ty"] };
  * the application's sittings query gives (metis's claim-pinned `sessionOpenSitting`), matched at
  * the session's own learner (`#ledger/ledger.schema.ts` learnerPinOf), where its test has an
  * adaptive section. No parameter names the learner or the sitting: its served parameters are the
- * sittings query's, followed by its own, the prior data ({@link catPriorDataParams}). It is built at
- * the source's layer, the application's, which stands above the delivery level and reaches both
- * the sittings query and every relation the read joins. Built again over the same level and source, it is
- * the same declaration (grizzle's identity by content), so no caller holds a build to reuse.
+ * sittings query's, followed by its own, the prior data ({@link catPriorDataParams}). It is built
+ * at the source's layer, the application's, which stands above the delivery level and reaches both
+ * the sittings query and every relation the read joins. Built again over the same level and source,
+ * it is the same declaration (grizzle's identity by content), so no caller holds a build to reuse.
  *
  * @param delivery - The Delivery level.
  * @param source - The application's sittings: its layer, and its served sittings query, whose head
@@ -905,7 +1020,10 @@ type SittingTags = { readonly stage: (typeof SittingKey)["ty"] };
  * @returns The read, over the sittings query's parameters and `catPriorDataOf`.
  *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
-export const catInputsOf = <N extends string, S extends g.AnyQueryProgram & g.Bindable<never, SittingTags>>(
+export const catInputsOf = <
+  N extends string,
+  S extends g.AnyQueryProgram & g.Bindable<never, SittingTags>,
+>(
   delivery: DeliveryLevel,
   source: SittingsSource<N, S>,
 ) => {
@@ -914,8 +1032,9 @@ export const catInputsOf = <N extends string, S extends g.AnyQueryProgram & g.Bi
   const pin = learnerPinOf(delivery.learner);
   const sittings: S = source.sittings;
   /**
-   * The source's layer stands above the delivery level, so its names hold the delivery level's; TypeScript states no
-   * lower bound on N, so the layer is read at the delivery level's names (grizzle's describe checks the reach).
+   * The source's layer stands above the delivery level, so its names hold the delivery level's;
+   * TypeScript states no lower bound on N, so the layer is read at the delivery level's names
+   * (grizzle's describe checks the reach).
    */
   const layer = source.layer as unknown as Parameters<typeof g.query<DeliveryNames>>[1];
 
@@ -924,11 +1043,14 @@ export const catInputsOf = <N extends string, S extends g.AnyQueryProgram & g.Bi
     .params({ ...(sittings.params as g.NoParams), ...catPriorDataParams })
     .rule((r, p) => {
       /**
-       * The sittings query bound to the read's own parameters of the same names, which `.params` declared from its own.
+       * The sittings query bound to the read's own parameters of the same names, which `.params`
+       * declared from its own.
        */
       const terms: Readonly<Record<string, unknown>> = p;
       const own = sittings.bind(
-        Object.fromEntries(Object.keys(sittings.params).map((name) => [name, terms[name]])) as never,
+        Object.fromEntries(
+          Object.keys(sittings.params).map((name) => [name, terms[name]]),
+        ) as never,
       );
       const { bindings, child } = pin.of(r.vars({ catLearner: pin.mapping }).catLearner);
       const { stage } = r.vars({ catSitting: own }).catSitting;
@@ -950,8 +1072,12 @@ export const catInputsOf = <N extends string, S extends g.AnyQueryProgram & g.Bi
         });
     })
     .nest(attachments.children, g.many);
-  /** The served parameters as built: the sittings query's, then the read's own. */
-  const served = built as typeof built & { readonly params: S["params"] & typeof catPriorDataParams };
+  /**
+   * The served parameters as built: the sittings query's, then the read's own.
+   */
+  const served = built as typeof built & {
+    readonly params: S["params"] & typeof catPriorDataParams;
+  };
 
   return declaring(served, [served, attachments]);
 };
@@ -1007,11 +1133,11 @@ export const catOpenInputsOf = perLevel((delivery: DeliveryLevel) => {
  * `cat-luid`), as the session's learner may see it: the registration (`CatSection`, content, no
  * learner's) of the call's `engine` that holds the call's `identifier`, and the session's own
  * learner's candidate session (`CatSession`) of that engine that holds it, a row each. The read is
- * the learner's by construction, its `CatSession` atom bound to the learner the session's claim maps
- * to (`#ledger/ledger.schema.ts` learnerPinOf), which no caller names. Another learner's session
- * holding the identifier is no row here: its reuse is refused at the write, by `CatSession`'s key
- * `CatSession_engine_identifier_key` on (engine, identifier), which holds across learners whatever
- * a principal's policies admit.
+ * the learner's by construction, its `CatSession` atom bound to the learner the session's claim
+ * maps to (`#ledger/ledger.schema.ts` learnerPinOf), which no caller names. Another learner's
+ * session holding the identifier is no row here: its reuse is refused at the write, by
+ * `CatSession`'s key `CatSession_engine_identifier_key` on (engine, identifier), which holds across
+ * learners whatever a principal's policies admit.
  *
  * @param delivery - The Delivery level.
  * @returns The read, over the call's `engine` and `identifier`.
@@ -1038,7 +1164,9 @@ export const catLuidOf = perLevel((delivery: DeliveryLevel) => {
     .rule((r, p) => {
       const { n } = r.vars({ luidSection: CatSection }).luidSection;
 
-      return r.atom(CatSection, { engine: p.engine, identifier: p.identifier, n }).project({ identifier: p.identifier });
+      return r
+        .atom(CatSection, { engine: p.engine, identifier: p.identifier, n })
+        .project({ identifier: p.identifier });
     });
 
   return declaring(built, [built]);

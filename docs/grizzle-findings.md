@@ -5052,6 +5052,7 @@ Met on lane LA's mirror installation (an insert joining the open session's secon
 ## Engine forms not yet implemented that the per-child snapshot clock meets (grizzle gaps; at next `9a61a3e6`, lane LA, 2026-12-15)
 
 Each GZ0090, its unimplemented form named at `compiler/core/src/Grizzle/Refusal/Format.idr`:
+
 - `u.put(SnapshotClock, ...)` while `ResponseSnapshot(child) <= SnapshotClock(child)` is a declared inclusion: "a put of a relation another includes over columns outside its key" (`:729`, PutBesideOtherConstraint).
 - a tuple constraint over a derived relation reading `SnapshotClock` (`SnapshotPastClock`: a snapshot past its child's clock) with `u.put(SnapshotClock)`: "planning a probe of the rows a derived relation gains otherwise than by an insert" (`:795`, ProbeDerivedGainsOtherwise).
 - two `u.insert(ResponseSnapshot)` in one transition, the stamp's clock arm and its no-clock arm: "a change of two branches" (`:733`, ChangeBranches; N-STRATA's, already routed).
@@ -5065,6 +5066,7 @@ Each GZ0090, its unimplemented form named at `compiler/core/src/Grizzle/Refusal/
 ## Rechecked at grizzle 210968a6 (Desc v42) with the child's clock on `g.stamp` (lane LA, 2026-12-15)
 
 Repro: `~/.cache/qti-pie/LA/repro3/` (grizzle only; `run.sh`, log `~/.cache/qti-pie/LA/repro3-2.log`), at `engines/210968a6`:
+
 - ICE 1 (one insert rule joining two bound queries): its form is gone. At this sha a query bound at its reader's
   same-named parameters is read through `.over`, and an insert over two served queries (`.over([target, stages])`,
   variant `two-served`) generates. CLOSED at 210968a6.

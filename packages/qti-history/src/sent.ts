@@ -20,7 +20,7 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema"
+import * as g from "@bjornpagen/grizzle/schema";
 import { readXml } from "@qti-pie/crust/read.ts";
 import type { Child, Element } from "@qti-pie/crust/tree.ts";
 import { regex } from "arkregex";

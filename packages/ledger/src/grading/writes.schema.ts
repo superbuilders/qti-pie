@@ -4,10 +4,10 @@
  * result, so no other value reaches them. The database stamps every instant, so a grade's rows join
  * the attempts an earlier stratum of the same write inserted, by their item session.
  *
- * - {@link endPartGradedOf}: an end through a part the call names (`#ledger/sitting-programs.schema.ts`
- *   endPart, every unended part through it, at one instant), then {@link closeOf};
- *   {@link catEndPartGradedOf}, the same with a CAT 1.0 step's facts beside its end and its reports
- *   after its grades, where the end meets candidate sessions.
+ * - {@link endPartGradedOf}: an end through a part the call names
+ *   (`#ledger/sitting-programs.schema.ts` endPart, every unended part through it, at one instant),
+ *   then {@link closeOf}; {@link catEndPartGradedOf}, the same with a CAT 1.0 step's facts beside
+ *   its end and its reports after its grades, where the end meets candidate sessions.
  * - {@link presentGradedOf}: a presentation (`presentItem`), which ends every part it leaves, then
  *   {@link closeOf}.
  * - {@link showGradedOf}: a page's show (`showTest`), a suspended sitting's resumption at the member
@@ -25,13 +25,13 @@
  *   `event`, beside the end's read, its pending members and their presented times, so the sitting
  *   settles and turns final in the same write.
  * - {@link closeOf}: what each part's end the write stored submits: an attempt for each member its
- *   end submits (the close rule, `#ledger/sitting-queries.schema.ts` closeReadsParamsOf), naming the save
- *   it submitted (`SubmittedSave`, X9) or submitting its defaults (`DefaultSubmission`), its values
- *   never copied, beside the end's read (`EndRead`, one a part's end: no part's end is stored
- *   ungraded, "Ended on a read") and its pending members (`EndPending`), and, at the sitting's end
- *   (`SittingEnd`, its last part's), its members' presented times (`EndDuration`); each attempt's
- *   grade; and, at the sitting's end where nothing is pending, the test's outcome run and the
- *   sitting turning final.
+ *   end submits (the close rule, `#ledger/sitting-queries.schema.ts` closeReadsParamsOf), naming
+ *   the save it submitted (`SubmittedSave`, X9) or submitting its defaults (`DefaultSubmission`),
+ *   its values never copied, beside the end's read (`EndRead`, one a part's end: no part's end is
+ *   stored ungraded, "Ended on a read") and its pending members (`EndPending`), and, at the
+ *   sitting's end (`SittingEnd`, its last part's), its members' presented times (`EndDuration`);
+ *   each attempt's grade; and, at the sitting's end where nothing is pending, the test's outcome
+ *   run and the sitting turning final.
  * - {@link evaluationGradedOf}: the evaluator's replies, feedbacks and declines, then the completion
  *   of every attempt whose grade waited on them, and the sitting's run and finality where it is
  *   done.
@@ -53,7 +53,7 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema"
+import * as g from "@bjornpagen/grizzle/schema";
 import { declaring, perLevel } from "#ledger/declaring.schema.ts";
 import { catStrataOf } from "#ledger/cat-writes.schema.ts";
 import { evaluationProgramsOf } from "#ledger/evaluation-programs.schema.ts";
@@ -66,8 +66,8 @@ import { QtiIdentifier } from "@qti-pie/qti/qti/limits.schema.ts";
 
 /**
  * The relations the graded writes insert beside the sitting programs'
- * (`#ledger/sitting-programs.schema.ts` sittingWrites), by name and by the mode a role writes each by,
- * each closed, so a role's insert list names it: an attempt and a save (`ResponseSnapshot`), a
+ * (`#ledger/sitting-programs.schema.ts` sittingWrites), by name and by the mode a role writes each
+ * by, each closed, so a role's insert list names it: an attempt and a save (`ResponseSnapshot`), a
  * default submission, the processed attempt a grade followed or none, an attempt's processing, its
  * demands, its credit and marks and its outcomes' cells, and a sitting's run, its test outcomes'
  * cells and its turning final. A sitting's member's and an item stage's attempts alike.
@@ -313,177 +313,177 @@ export const gradesOf = perLevel((delivery: DeliveryLevel) => {
    * @returns The inserts.
    */
   const resultsOf: Parameters<typeof overResults.changes>[0] = (u, _p, [attempt]) => [
-      u.insert(f.ProcessedAttempt, (r, p) => {
-                const processed = p.processed;
-        const pin = learnerPinOf(delivery.learner);
-        const { bindings, child } = pin.of(
-          r.vars({ processedAttemptLearner: pin.mapping }).processedAttemptLearner,
-        );
-        const {
-          at,
-          stage,
-          package: pkg,
-          path,
-        } = r.vars({ processedAttempt: attempt }).processedAttempt;
-        const { completionStatus } = r.vars({ processedStatus: processed }).processedStatus;
+    u.insert(f.ProcessedAttempt, (r, p) => {
+      const processed = p.processed;
+      const pin = learnerPinOf(delivery.learner);
+      const { bindings, child } = pin.of(
+        r.vars({ processedAttemptLearner: pin.mapping }).processedAttemptLearner,
+      );
+      const {
+        at,
+        stage,
+        package: pkg,
+        path,
+      } = r.vars({ processedAttempt: attempt }).processedAttempt;
+      const { completionStatus } = r.vars({ processedStatus: processed }).processedStatus;
 
-        return r
-          .atom(pin.mapping, bindings)
-          .atom(attempt, { at, package: pkg, path, stage })
-          .atom(processed, { completionStatus, package: pkg, path })
-          .project({ at, child, completionStatus, package: pkg, path, stage });
-      }),
-      u.insert(f.AttemptUnscored, (r, p) => {
-                const unscored = p.unscored;
-        const pin = learnerPinOf(delivery.learner);
-        const { bindings, child } = pin.of(
-          r.vars({ unscoredAttemptLearner: pin.mapping }).unscoredAttemptLearner,
-        );
-        const {
-          at,
-          stage,
-          package: pkg,
-          path: item,
-        } = r.vars({ unscoredAttempt: attempt }).unscoredAttempt;
+      return r
+        .atom(pin.mapping, bindings)
+        .atom(attempt, { at, package: pkg, path, stage })
+        .atom(processed, { completionStatus, package: pkg, path })
+        .project({ at, child, completionStatus, package: pkg, path, stage });
+    }),
+    u.insert(f.AttemptUnscored, (r, p) => {
+      const unscored = p.unscored;
+      const pin = learnerPinOf(delivery.learner);
+      const { bindings, child } = pin.of(
+        r.vars({ unscoredAttemptLearner: pin.mapping }).unscoredAttemptLearner,
+      );
+      const {
+        at,
+        stage,
+        package: pkg,
+        path: item,
+      } = r.vars({ unscoredAttempt: attempt }).unscoredAttempt;
 
-        return r
-          .atom(pin.mapping, bindings)
-          .atom(attempt, { at, package: pkg, path: item, stage })
-          .atom(unscored, { package: pkg, path: item })
-          .project({ at, child, package: pkg, path: item, stage });
-      }),
-      u.insert(f.AttemptCredit, (r, p) => {
-                const credits = p.credits;
-        const pin = learnerPinOf(delivery.learner);
-        const { bindings, child } = pin.of(
-          r.vars({ creditedAttemptLearner: pin.mapping }).creditedAttemptLearner,
-        );
-        const {
-          at,
-          stage,
-          package: pkg,
-          path: item,
-        } = r.vars({ creditedAttempt: attempt }).creditedAttempt;
-        const { earned, kind, maximum } = r.vars({ credit: credits }).credit;
+      return r
+        .atom(pin.mapping, bindings)
+        .atom(attempt, { at, package: pkg, path: item, stage })
+        .atom(unscored, { package: pkg, path: item })
+        .project({ at, child, package: pkg, path: item, stage });
+    }),
+    u.insert(f.AttemptCredit, (r, p) => {
+      const credits = p.credits;
+      const pin = learnerPinOf(delivery.learner);
+      const { bindings, child } = pin.of(
+        r.vars({ creditedAttemptLearner: pin.mapping }).creditedAttemptLearner,
+      );
+      const {
+        at,
+        stage,
+        package: pkg,
+        path: item,
+      } = r.vars({ creditedAttempt: attempt }).creditedAttempt;
+      const { earned, kind, maximum } = r.vars({ credit: credits }).credit;
 
-        return r
-          .atom(pin.mapping, bindings)
-          .atom(attempt, { at, package: pkg, path: item, stage })
-          .atom(credits, { earned, kind, maximum, package: pkg, path: item })
-          .project({ at, child, earned, kind, maximum, package: pkg, path: item, stage });
-      }),
-      u.insert(f.AttemptMark, (r, p) => {
-                const marks = p.marks;
-        const pin = learnerPinOf(delivery.learner);
-        const { bindings, child } = pin.of(
-          r.vars({ markedAttemptLearner: pin.mapping }).markedAttemptLearner,
-        );
-        const {
-          at,
-          stage,
-          package: pkg,
-          path: item,
-        } = r.vars({ markedAttempt: attempt }).markedAttempt;
-        const { copies, mark, place, value, variable: name } = r.vars({ mark: marks }).mark;
+      return r
+        .atom(pin.mapping, bindings)
+        .atom(attempt, { at, package: pkg, path: item, stage })
+        .atom(credits, { earned, kind, maximum, package: pkg, path: item })
+        .project({ at, child, earned, kind, maximum, package: pkg, path: item, stage });
+    }),
+    u.insert(f.AttemptMark, (r, p) => {
+      const marks = p.marks;
+      const pin = learnerPinOf(delivery.learner);
+      const { bindings, child } = pin.of(
+        r.vars({ markedAttemptLearner: pin.mapping }).markedAttemptLearner,
+      );
+      const {
+        at,
+        stage,
+        package: pkg,
+        path: item,
+      } = r.vars({ markedAttempt: attempt }).markedAttempt;
+      const { copies, mark, place, value, variable: name } = r.vars({ mark: marks }).mark;
 
-        return r
-          .atom(pin.mapping, bindings)
-          .atom(attempt, { at, package: pkg, path: item, stage })
-          .atom(marks, { copies, mark, package: pkg, path: item, place, value, variable: name })
-          .project({
-            at,
-            child,
-            copies,
-            mark,
-            package: pkg,
-            path: item,
-            place,
-            stage,
-            value,
-            variable: name,
-          });
-      }),
-      u.insert(f.SnapshotSingle, (r, p) => {
-                const values = p.outcomeSingles;
-        const pin = learnerPinOf(delivery.learner);
-        const { bindings, child } = pin.of(
-          r.vars({ singleAttemptLearner: pin.mapping }).singleAttemptLearner,
-        );
-        const {
+      return r
+        .atom(pin.mapping, bindings)
+        .atom(attempt, { at, package: pkg, path: item, stage })
+        .atom(marks, { copies, mark, package: pkg, path: item, place, value, variable: name })
+        .project({
           at,
-          stage,
+          child,
+          copies,
+          mark,
           package: pkg,
           path: item,
-        } = r.vars({ singleAttempt: attempt }).singleAttempt;
-        const { value, variable: name } = r.vars({ single: values }).single;
-
-        return r
-          .atom(pin.mapping, bindings)
-          .atom(attempt, { at, package: pkg, path: item, stage })
-          .atom(values, { package: pkg, path: item, value, variable: name })
-          .project({ at, child, package: pkg, path: item, stage, value, variable: name });
-      }),
-      u.insert(f.SnapshotMultiple, (r, p) => {
-                const values = p.outcomeMultiples;
-        const pin = learnerPinOf(delivery.learner);
-        const { bindings, child } = pin.of(
-          r.vars({ multipleAttemptLearner: pin.mapping }).multipleAttemptLearner,
-        );
-        const {
-          at,
+          place,
           stage,
-          package: pkg,
-          path: item,
-        } = r.vars({ multipleAttempt: attempt }).multipleAttempt;
-        const { count, value, variable: name } = r.vars({ multiple: values }).multiple;
+          value,
+          variable: name,
+        });
+    }),
+    u.insert(f.SnapshotSingle, (r, p) => {
+      const values = p.outcomeSingles;
+      const pin = learnerPinOf(delivery.learner);
+      const { bindings, child } = pin.of(
+        r.vars({ singleAttemptLearner: pin.mapping }).singleAttemptLearner,
+      );
+      const {
+        at,
+        stage,
+        package: pkg,
+        path: item,
+      } = r.vars({ singleAttempt: attempt }).singleAttempt;
+      const { value, variable: name } = r.vars({ single: values }).single;
 
-        return r
-          .atom(pin.mapping, bindings)
-          .atom(attempt, { at, package: pkg, path: item, stage })
-          .atom(values, { count, package: pkg, path: item, value, variable: name })
-          .project({ at, child, count, package: pkg, path: item, stage, value, variable: name });
-      }),
-      u.insert(f.SnapshotOrdered, (r, p) => {
-                const values = p.outcomeOrdereds;
-        const pin = learnerPinOf(delivery.learner);
-        const { bindings, child } = pin.of(
-          r.vars({ orderedAttemptLearner: pin.mapping }).orderedAttemptLearner,
-        );
-        const {
-          at,
-          stage,
-          package: pkg,
-          path: item,
-        } = r.vars({ orderedAttempt: attempt }).orderedAttempt;
-        const { place, value, variable: name } = r.vars({ ordered: values }).ordered;
+      return r
+        .atom(pin.mapping, bindings)
+        .atom(attempt, { at, package: pkg, path: item, stage })
+        .atom(values, { package: pkg, path: item, value, variable: name })
+        .project({ at, child, package: pkg, path: item, stage, value, variable: name });
+    }),
+    u.insert(f.SnapshotMultiple, (r, p) => {
+      const values = p.outcomeMultiples;
+      const pin = learnerPinOf(delivery.learner);
+      const { bindings, child } = pin.of(
+        r.vars({ multipleAttemptLearner: pin.mapping }).multipleAttemptLearner,
+      );
+      const {
+        at,
+        stage,
+        package: pkg,
+        path: item,
+      } = r.vars({ multipleAttempt: attempt }).multipleAttempt;
+      const { count, value, variable: name } = r.vars({ multiple: values }).multiple;
 
-        return r
-          .atom(pin.mapping, bindings)
-          .atom(attempt, { at, package: pkg, path: item, stage })
-          .atom(values, { package: pkg, path: item, place, value, variable: name })
-          .project({ at, child, package: pkg, path: item, place, stage, value, variable: name });
-      }),
-      u.insert(f.SnapshotRecord, (r, p) => {
-                const values = p.outcomeFields;
-        const pin = learnerPinOf(delivery.learner);
-        const { bindings, child } = pin.of(
-          r.vars({ fieldAttemptLearner: pin.mapping }).fieldAttemptLearner,
-        );
-        const {
-          at,
-          stage,
-          package: pkg,
-          path: item,
-        } = r.vars({ fieldAttempt: attempt }).fieldAttempt;
-        const { field, value, variable: name } = r.vars({ field: values }).field;
+      return r
+        .atom(pin.mapping, bindings)
+        .atom(attempt, { at, package: pkg, path: item, stage })
+        .atom(values, { count, package: pkg, path: item, value, variable: name })
+        .project({ at, child, count, package: pkg, path: item, stage, value, variable: name });
+    }),
+    u.insert(f.SnapshotOrdered, (r, p) => {
+      const values = p.outcomeOrdereds;
+      const pin = learnerPinOf(delivery.learner);
+      const { bindings, child } = pin.of(
+        r.vars({ orderedAttemptLearner: pin.mapping }).orderedAttemptLearner,
+      );
+      const {
+        at,
+        stage,
+        package: pkg,
+        path: item,
+      } = r.vars({ orderedAttempt: attempt }).orderedAttempt;
+      const { place, value, variable: name } = r.vars({ ordered: values }).ordered;
 
-        return r
-          .atom(pin.mapping, bindings)
-          .atom(attempt, { at, package: pkg, path: item, stage })
-          .atom(values, { field, package: pkg, path: item, value, variable: name })
-          .project({ at, child, field, package: pkg, path: item, stage, value, variable: name });
-      }),
-    ];
+      return r
+        .atom(pin.mapping, bindings)
+        .atom(attempt, { at, package: pkg, path: item, stage })
+        .atom(values, { package: pkg, path: item, place, value, variable: name })
+        .project({ at, child, package: pkg, path: item, place, stage, value, variable: name });
+    }),
+    u.insert(f.SnapshotRecord, (r, p) => {
+      const values = p.outcomeFields;
+      const pin = learnerPinOf(delivery.learner);
+      const { bindings, child } = pin.of(
+        r.vars({ fieldAttemptLearner: pin.mapping }).fieldAttemptLearner,
+      );
+      const {
+        at,
+        stage,
+        package: pkg,
+        path: item,
+      } = r.vars({ fieldAttempt: attempt }).fieldAttempt;
+      const { field, value, variable: name } = r.vars({ field: values }).field;
+
+      return r
+        .atom(pin.mapping, bindings)
+        .atom(attempt, { at, package: pkg, path: item, stage })
+        .atom(values, { field, package: pkg, path: item, value, variable: name })
+        .project({ at, child, field, package: pkg, path: item, stage, value, variable: name });
+    }),
+  ];
 
   const grades = g
     .transition(delivery.layer)
@@ -497,7 +497,7 @@ export const gradesOf = perLevel((delivery: DeliveryLevel) => {
     .changes((u, p, [attempt]) => [
       ...resultsOf(u, p, [attempt]),
       u.insert(f.ApplicationDemand, (r, q) => {
-                const demands = q.demands;
+        const demands = q.demands;
         const pin = learnerPinOf(delivery.learner);
         const { bindings, child } = pin.of(
           r.vars({ demandedAttemptLearner: pin.mapping }).demandedAttemptLearner,
@@ -517,7 +517,7 @@ export const gradesOf = perLevel((delivery: DeliveryLevel) => {
           .project({ at, child, operator, package: pkg, path, stage });
       }),
       u.insert(f.ApplicationRubric, (r, q) => {
-                const rubrics = q.rubrics;
+        const rubrics = q.rubrics;
         const pin = learnerPinOf(delivery.learner);
         const { bindings, child } = pin.of(
           r.vars({ rubricAttemptLearner: pin.mapping }).rubricAttemptLearner,
@@ -532,7 +532,7 @@ export const gradesOf = perLevel((delivery: DeliveryLevel) => {
           .project({ at, child, family, operator, package: pkg, path, stage, version });
       }),
       u.insert(f.GradedOn, (r, q) => {
-                const graded = q.gradedOn;
+        const graded = q.gradedOn;
         const pin = learnerPinOf(delivery.learner);
         const { bindings, child } = pin.of(
           r.vars({ gradedAttemptLearner: pin.mapping }).gradedAttemptLearner,
@@ -555,7 +555,7 @@ export const gradesOf = perLevel((delivery: DeliveryLevel) => {
           .project({ at, child, package: pkg, path: item, prior, stage });
       }),
       u.insert(f.GradedFirst, (r, q) => {
-                const graded = q.gradedFirst;
+        const graded = q.gradedFirst;
         const pin = learnerPinOf(delivery.learner);
         const { bindings, child } = pin.of(
           r.vars({ firstAttemptLearner: pin.mapping }).firstAttemptLearner,
@@ -574,7 +574,7 @@ export const gradesOf = perLevel((delivery: DeliveryLevel) => {
           .project({ at, child, package: pkg, path: item, stage });
       }),
       u.insert(f.GradedRead, (r, q) => {
-                const reads = q.reads;
+        const reads = q.reads;
         const pin = learnerPinOf(delivery.learner);
         const { bindings, child } = pin.of(
           r.vars({ readAttemptLearner: pin.mapping }).readAttemptLearner,
@@ -766,11 +766,12 @@ const endHeadingsOf = (delivery: DeliveryLevel) => {
  * sittings ended with no read yet (`EndRead`), every one of them this write's, since every part's
  * end has its read ("Ended on a read"), where a stratum before this one stored them (an end through
  * a part, a presentation); and the parts the move to the call's `next` crosses
- * (`#ledger/sitting-programs.schema.ts` crossedParts), where this stratum is the answer's own, which ends
- * them, since a call stamps a response snapshot's instant in one stratum alone. Each is closed by
- * the close rule (`#ledger/sitting-queries.schema.ts` closeReadsParamsOf), each member it submits an
- * attempt the grade graded, beside each end's read and pending members and, at the sitting's end,
- * each member's presented time. A write that ends no part closes nothing and writes no read.
+ * (`#ledger/sitting-programs.schema.ts` crossedParts), where this stratum is the answer's own,
+ * which ends them, since a call stamps a response snapshot's instant in one stratum alone. Each is
+ * closed by the close rule (`#ledger/sitting-queries.schema.ts` closeReadsParamsOf), each member it
+ * submits an attempt the grade graded, beside each end's read and pending members and, at the
+ * sitting's end, each member's presented time. A write that ends no part closes nothing and writes
+ * no read.
  *
  * @param delivery - The Delivery level.
  * @returns The stratum, over the call's `sittings` and `next` and the grade's relation parameters:
@@ -1189,8 +1190,8 @@ const finishEndOf = perLevel((delivery: DeliveryLevel) => {
  * `finish` names a section, the sitting never entered and not ended has its first candidate session
  * (`k` 0), which presents nothing, so the finish's end ({@link finishEndOf}) is written in a
  * session, at the sitting's one presence its start signs. A start that presents a member opens its
- * session itself (`#ledger/sitting-programs.schema.ts` startTest), and a start that finishes presents
- * none.
+ * session itself (`#ledger/sitting-programs.schema.ts` startTest), and a start that finishes
+ * presents none.
  *
  * @param delivery - The Delivery level.
  * @returns The stratum, over the call's `sittings` and `finish`.
@@ -1233,8 +1234,8 @@ const finishStartOf = perLevel((delivery: DeliveryLevel) => {
 });
 
 /**
- * An end through the part the call's `part` names (`#ledger/sitting-programs.schema.ts` endPart: every
- * unended part through it, at one instant), graded ({@link closeOf}), over a Delivery level:
+ * An end through the part the call's `part` names (`#ledger/sitting-programs.schema.ts` endPart:
+ * every unended part through it, at one instant), graded ({@link closeOf}), over a Delivery level:
  * the candidate's submission of a part, or a forced end through the test's last part. An end is no
  * sign of presence: the candidate's last sign before it is.
  *
@@ -1368,13 +1369,13 @@ export const showGradedOf = perLevel((delivery: DeliveryLevel) =>
 
 /**
  * The strata of an answer or a skip in an individual part through its grades: the attempt, its
- * values and the move (`#ledger/sitting-programs.schema.ts` answerAttempt and snapshotValues, over the
- * call's `sittings`, `item`, `given`, `next` and the value lists, the responses the grade graded, a
- * response the values in force hide holding none), which ends every part a move into a later part
- * leaves, a skip's default submission, and, after it, what each of those ends submits and the grade
- * of every attempt the write inserted, the answer's among them ({@link closeOf}), and the answer's
- * sign of presence (`#ledger/sitting-programs.schema.ts` presenceAt, at the database's clock, the
- * transaction's instant).
+ * values and the move (`#ledger/sitting-programs.schema.ts` answerAttempt and snapshotValues, over
+ * the call's `sittings`, `item`, `given`, `next` and the value lists, the responses the grade
+ * graded, a response the values in force hide holding none), which ends every part a move into a
+ * later part leaves, a skip's default submission, and, after it, what each of those ends submits
+ * and the grade of every attempt the write inserted, the answer's among them ({@link closeOf}), and
+ * the answer's sign of presence (`#ledger/sitting-programs.schema.ts` presenceAt, at the database's
+ * clock, the transaction's instant).
  *
  * @param delivery - The Delivery level.
  * @returns The strata, over those parameters, `submittedDefaults` and the grade's.
@@ -1481,18 +1482,18 @@ export const catAnswerGradedOf = perLevel((delivery: DeliveryLevel) => {
 
 /**
  * A start whose first member a CAT 1.0 step decides (`#ledger/cat-step.ts` catStartStep), graded,
- * over a Delivery level: the sitting's start (`#ledger/sitting-programs.schema.ts` startTest) at the
- * member the call's `next` names, by its item ref's identifier, the member the engine's first
- * stage presents (or, where the section's entry failed, the first static member after it), with
- * the step's CAT facts in its stratum (`#ledger/cat-writes.ts` catStrataOf), which place that
- * member, then the strata's reports, none at a start. The member its take placed first
- * (`firstEntries`) starts it too, where the take placed one: then no step decides the start, since
- * a member stands before the test's first adaptive section or the test has none, and `next` has no
- * row; where a step decides it the take placed none. Where the section's entry failed and nothing
- * follows it, the step finished the test (`finish`): the start opens its candidate session
- * ({@link finishStartOf}), presenting nothing, and ends the test in it ({@link finishEndOf}), then
- * what settles and the sitting turning final, so a sitting left nothing to present is never left
- * live ("Test ends with its last section").
+ * over a Delivery level: the sitting's start (`#ledger/sitting-programs.schema.ts` startTest) at
+ * the member the call's `next` names, by its item ref's identifier, the member the engine's first
+ * stage presents (or, where the section's entry failed, the first static member after it), with the
+ * step's CAT facts in its stratum (`#ledger/cat-writes.ts` catStrataOf), which place that member,
+ * then the strata's reports, none at a start. The member its take placed first (`firstEntries`)
+ * starts it too, where the take placed one: then no step decides the start, since a member stands
+ * before the test's first adaptive section or the test has none, and `next` has no row; where a
+ * step decides it the take placed none. Where the section's entry failed and nothing follows it,
+ * the step finished the test (`finish`): the start opens its candidate session ({@link
+ * finishStartOf}), presenting nothing, and ends the test in it ({@link finishEndOf}), then what
+ * settles and the sitting turning final, so a sitting left nothing to present is never left live
+ * ("Test ends with its last section").
  *
  * It reads the take's rows, never its read's, so it sequences after the take in one write
  * (`g.sequential(take, catStartGradedOf(delivery))`, the start's `sittings` bound to the
@@ -1605,9 +1606,10 @@ export const evaluationGradedOf = perLevel((delivery: DeliveryLevel) => {
  * processing, so nothing settles it. A session that takes no other attempt writes nothing. The
  * grade admitted the answer: a refused one is never written.
  *
- * PENDING(grizzle ICE 2, fixed by f3f5e46e in grizzle's cohort 2): its values project no `at`, their snapshot's
- * instant; their form, a stratum after the attempt at the exact key of `g.added(ResponseSnapshot)`, waits on
- * lane-la-stamp-responses (`#ledger/sitting-programs.schema.ts` snapshotValues).
+ * PENDING(grizzle ICE 2, fixed by f3f5e46e in grizzle's cohort 2): its values project no `at`,
+ * their snapshot's instant; their form, a stratum after the attempt at the exact key of
+ * `g.added(ResponseSnapshot)`, waits on lane-la-stamp-responses
+ * (`#ledger/sitting-programs.schema.ts` snapshotValues).
  *
  * @param delivery - The Delivery level.
  * @returns The write, over those parameters and the grade's.

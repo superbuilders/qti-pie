@@ -7,7 +7,7 @@
  * @module
  */
 
-import * as g from "@bjornpagen/grizzle/schema"
+import * as g from "@bjornpagen/grizzle/schema";
 import { DocumentRoot } from "@qti-pie/qti/qti/rosters.schema.ts";
 import {
   ChangeRevision,
@@ -454,9 +454,7 @@ export const feedbackWithdrawClearing = g.updateProgram(
               })
               .atom(RevisionFloor, { floor: f.floor, source: ChangeSource.value.store })
               .select(g.eq(b.identifier, p.questionId))
-              .select(
-                r.antijoin(others, {}),
-              )
+              .select(r.antijoin(others, {}))
               .select(
                 r.antijoin(FeedbackQuestionWithdrawn, {
                   identifier: p.identifier,

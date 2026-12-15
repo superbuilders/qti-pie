@@ -1,30 +1,32 @@
 /**
- * Every program the grader serves, read off the factories that build them over the real level chain an application
- * composes (qtiStoredOf → qtiOf → rubricsOf → registryOf → ledgerOf → deliveryOf, under a probe root, a probe learner
- * type and a stand-in access level holding the session's claims and the account mapping, with an application level
- * above delivery holding the stand-in sittings query a read factory is built over), held to two rules by walking each
- * program's parameter specs at run time (a program keeps the record its `.params` was given, grizzle's
- * `Program.params`):
+ * Every program the grader serves, read off the factories that build them over the real level chain
+ * an application composes (qtiStoredOf → qtiOf → rubricsOf → registryOf → ledgerOf → deliveryOf,
+ * under a probe root, a probe learner type and a stand-in access level holding the session's claims
+ * and the account mapping, with an application level above delivery holding the stand-in sittings
+ * query a read factory is built over), held to two rules by walking each program's parameter specs
+ * at run time (a program keeps the record its `.params` was given, grizzle's `Program.params`):
  *
- * - (a) no parameter reaches the learner's type, compared by identity with the binding's `type` (a scalar of it, a
- *   relation parameter with a column of it, a range of it, a sum with an arm carrying it): a program's learner is the
- *   session's, pinned through the binding (`#ledger/ledger.schema.ts` learnerPinOf), never a caller's;
- * - (b) the H13 clock rule: no parameter of a time type the ledger declares (a timestamp, the transaction time, and the
- *   instant refinements `Moment`, `Reading` and `BrowserReading`), at any depth, and none named for a clock or an
- *   instant, unless the allow-list names it with the historical as-of semantics that justify it; a `BrowserReading`
- *   parameter is spared by structure alone, whatever its name: where the program's description proves the browser's
- *   reading reaches nothing but `SnapshotGiven`'s `given` (`#ledger/test/browser-reading.ts`, rules (1) and (2)).
+ * - (a) no parameter reaches the learner's type, compared by identity with the binding's `type` (a
+ *   scalar of it, a relation parameter with a column of it, a range of it, a sum with an arm
+ *   carrying it): a program's learner is the session's, pinned through the binding
+ *   (`#ledger/ledger.schema.ts` learnerPinOf), never a caller's;
+ * - (b) the H13 clock rule: no parameter of a time type the ledger declares (a timestamp, the
+ *   transaction time, and the instant refinements `Moment`, `Reading` and `BrowserReading`), at any
+ *   depth, and none named for a clock or an instant, unless the allow-list names it with the
+ *   historical as-of semantics that justify it; a `BrowserReading` parameter is spared by structure
+ *   alone, whatever its name: where the program's description proves the browser's reading reaches
+ *   nothing but `SnapshotGiven`'s `given` (`#ledger/test/browser-reading.ts`, rules (1) and (2)).
  *
- * Each check lists every offender by program and parameter path. Each is proven red on stand-in programs built to
- * break it, whose offenders are known by construction: the oracle. No database.
+ * Each check lists every offender by program and parameter path. Each is proven red on stand-in
+ * programs built to break it, whose offenders are known by construction: the oracle. No database.
  *
  * The browser's reading's sinks are judged over the whole composition (rules (1) and (2),
- * `#ledger/test/browser-reading.ts`): every declaration, derived relation, law and program grizzle describes, and every
- * one they refer to.
+ * `#ledger/test/browser-reading.ts`): every declaration, derived relation, law and program grizzle
+ * describes, and every one they refer to.
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema"
+import * as g from "@bjornpagen/grizzle/schema";
 import { assert, describe, it } from "@effect/vitest";
 import { regex } from "arkregex";
 import { levelOver, rootLevel } from "@qti-pie/qti/level.schema.ts";
@@ -48,7 +50,9 @@ import * as sittingPrograms from "#ledger/sitting-programs.schema.ts";
 import { BrowserReading, Moment, Reading } from "#ledger/sittings.schema.ts";
 import { type Judged, judgedOf, unitsOf, universeOf } from "#ledger/test/browser-reading.ts";
 
-/** One rubric grader of the roster, as an application's would name one. */
+/**
+ * One rubric grader of the roster, as an application's would name one.
+ */
 const grader = {
   class: "rubric-score",
   criteria: "{{rubric}}",
@@ -61,10 +65,14 @@ const grader = {
 } as const;
 
 /**
- * The probe application's learner type, declared as an application's is, metis's TimebackUser exactly: printable
- * ASCII of 1 to 255 characters (a OneRoster sourcedId), within the ledger's key bound.
+ * The probe application's learner type, declared as an application's is, metis's TimebackUser
+ * exactly: printable ASCII of 1 to 255 characters (a OneRoster sourcedId), within the ledger's key
+ * bound.
  */
-const ProbeLearner = g.refinement("ProbeLearner", g.str.matchingWithin(g.regex("^[\\x20-\\x7E]{1,255}$"), 255));
+const ProbeLearner = g.refinement(
+  "ProbeLearner",
+  g.str.matchingWithin(g.regex("^[\\x20-\\x7E]{1,255}$"), 255),
+);
 
 const documents = qtiStoredOf("probe");
 const traits = qtiOf("probe", documents);
@@ -74,15 +82,27 @@ const registry = registryOf("probe", rubrics, {
   graders: [grader],
   operators: customOperators,
 });
-/** A Clerk user's id, the stand-in's. */
+/**
+ * A Clerk user's id, the stand-in's.
+ */
 const ClerkUser = g.str.matchingWithin(g.regexDotAll("^.+$"), 255);
-/** The stand-in session: the verified Clerk user, no learner claim of its own. */
+/**
+ * The stand-in session: the verified Clerk user, no learner claim of its own.
+ */
 const Session = g.claims("Session", { sub: ClerkUser }, g.fromToken);
-/** The stand-in account: a Clerk user beside the learner they sign in as. */
-const ClerkAccount = g.relation("ClerkAccount", { clerk: ClerkUser, person: ProbeLearner }, (r) => [r.clerk]);
-/** The stand-in's access level, a root below the ledger as metis's Access and Auth layers are. */
+/**
+ * The stand-in account: a Clerk user beside the learner they sign in as.
+ */
+const ClerkAccount = g.relation("ClerkAccount", { clerk: ClerkUser, person: ProbeLearner }, (r) => [
+  r.clerk,
+]);
+/**
+ * The stand-in's access level, a root below the ledger as metis's Access and Auth layers are.
+ */
 const access = rootLevel("probe_access", [ClerkAccount], [Session]);
-/** The stand-in's learner: its type, and the session's `sub` through the account to its `person`. */
+/**
+ * The stand-in's learner: its type, and the session's `sub` through the account to its `person`.
+ */
 const learner = {
   claimKey: "sub",
   claims: Session,
@@ -94,68 +114,104 @@ const learner = {
 const ledger = ledgerOf("probe", registry, learner);
 const delivery = deliveryOf("probe", ledger);
 
-/** The stand-in application's level above delivery, which its sittings query is declared over, as metis's is. */
+/**
+ * The stand-in application's level above delivery, which its sittings query is declared over, as
+ * metis's is.
+ */
 const app = levelOver("probe_app", [delivery], [], []);
 /**
- * The session's learner, pinned at the type the ledger's learner columns hold it at, `LearnerType` (`ledgerOf`'s
- * level record states its columns at the bound, not the application's refinement), which grizzle binds a column of that
- * type alone to.
+ * The session's learner, pinned at the type the ledger's learner columns hold it at, `LearnerType`
+ * (`ledgerOf`'s level record states its columns at the bound, not the application's refinement),
+ * which grizzle binds a column of that type alone to.
  */
 const pin = learnerPinOf<AnyLearnerBinding>(delivery.learner);
-/** The stand-in sittings query: the session's own learner's sittings, by key, its head exactly `{ stage }`. */
+/**
+ * The stand-in sittings query: the session's own learner's sittings, by key, its head exactly `{
+ * stage }`.
+ */
 const probeSittings = g.query("probeSittings", app.layer).rule((r) => {
   const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
   const { stage } = r.vars({ sitting: delivery.relations.TestSession }).sitting;
 
-  return r.atom(pin.mapping, bindings).atom(delivery.relations.TestSession, { child, stage }).project({ stage });
+  return r
+    .atom(pin.mapping, bindings)
+    .atom(delivery.relations.TestSession, { child, stage })
+    .project({ stage });
 });
-/** The application's parts of its sittings, the stand-in for metis's ownUnendedParts: each part by its place. */
+/**
+ * The application's parts of its sittings, the stand-in for metis's ownUnendedParts: each part by
+ * its place.
+ */
 const probeParts = g.query("probeParts", app.layer).rule((r) => {
   const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
   const { part, stage } = r.vars({ ended: delivery.relations.PartEnd }).ended;
 
-  return r.atom(pin.mapping, bindings).atom(delivery.relations.PartEnd, { child, part, stage }).project({ part, stage });
+  return r
+    .atom(pin.mapping, bindings)
+    .atom(delivery.relations.PartEnd, { child, part, stage })
+    .project({ part, stage });
 });
-/** The application's sittings and their parts, as a read factory takes them. */
+/**
+ * The application's sittings and their parts, as a read factory takes them.
+ */
 const source = { layer: app.layer, parts: probeParts, sittings: probeSittings } as const;
 
-/** A field type of any tag: what a heading's column is (grizzle exports no name for its tag union, `Ty`). */
+/**
+ * A field type of any tag: what a heading's column is (grizzle exports no name for its tag union,
+ * `Ty`).
+ */
 type Field = g.Heading[string];
 
-/** A type tag, of any field. */
+/**
+ * A type tag, of any field.
+ */
 type Tag = Field["ty"];
 
-/** A program's parameter spec, as grizzle keeps it: a field type, or a relation parameter's heading. */
+/**
+ * A program's parameter spec, as grizzle keeps it: a field type, or a relation parameter's heading.
+ */
 type Spec = Field | { readonly relationParam: g.Heading };
 
-/** A program as the walk reads it: its label, the specs its `.params` was given, and the program itself. */
+/**
+ * A program as the walk reads it: its label, the specs its `.params` was given, and the program
+ * itself.
+ */
 interface Walked {
   readonly program: string;
   readonly params: Readonly<Record<string, Spec>>;
   readonly value: object;
 }
 
-/** Whether a value is a plain record. */
+/**
+ * Whether a value is a plain record.
+ */
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === "object" && value !== null;
 
-/** Whether a value is a parameter spec: a field type (its `ty`) or a relation parameter (its `relationParam`). */
-const isSpec = (value: unknown): value is Spec => isRecord(value) && ("ty" in value || "relationParam" in value);
+/**
+ * Whether a value is a parameter spec: a field type (its `ty`) or a relation parameter (its
+ * `relationParam`).
+ */
+const isSpec = (value: unknown): value is Spec =>
+  isRecord(value) && ("ty" in value || "relationParam" in value);
 
 /**
- * Whether a value is a program: a query or a snapshot (a declaration with `params`) or a transition (its `layers` and
- * `params`), every parameter of it a spec.
+ * Whether a value is a program: a query or a snapshot (a declaration with `params`) or a transition
+ * (its `layers` and `params`), every parameter of it a spec.
  */
-const isProgram = (value: unknown): value is Readonly<Record<string, unknown>> & { readonly params: Walked["params"] } =>
+const isProgram = (
+  value: unknown,
+): value is Readonly<Record<string, unknown>> & { readonly params: Walked["params"] } =>
   isRecord(value) &&
   ("query" in value || "bodies" in value || "layers" in value) &&
   isRecord(value["params"]) &&
   Object.values(value["params"]).every(isSpec);
 
 /**
- * Every program a factory's result holds: each of its `declarations` that is one, labelled by its name, and each
- * program reachable through its own records and lists (a transition is no declaration, so `declarations` omits it),
- * labelled by its name or, unnamed, by its path from the factory. Each once, by identity.
+ * Every program a factory's result holds: each of its `declarations` that is one, labelled by its
+ * name, and each program reachable through its own records and lists (a transition is no
+ * declaration, so `declarations` omits it), labelled by its name or, unnamed, by its path from the
+ * factory. Each once, by identity.
  *
  * @param factory - The factory's label.
  * @param result - What it built.
@@ -164,7 +220,11 @@ const isProgram = (value: unknown): value is Readonly<Record<string, unknown>> &
 const programsOf = (factory: string, result: unknown): ReadonlyArray<Walked> => {
   const found = new Map<object, Walked>();
   const label = (value: Readonly<Record<string, unknown>>, path: string) =>
-    typeof value["name"] === "string" ? `${factory}: ${value["name"]}` : path === "" ? factory : `${factory}: ${path}`;
+    typeof value["name"] === "string"
+      ? `${factory}: ${value["name"]}`
+      : path === ""
+        ? factory
+        : `${factory}: ${path}`;
   /**
    * Walks a value for programs. A nested read's builder is a function carrying its `declarations`
    * (`#ledger/declaring.schema.ts`): walked as a record of its own properties.
@@ -195,18 +255,25 @@ const programsOf = (factory: string, result: unknown): ReadonlyArray<Walked> => 
   return [...found.values()];
 };
 
-/** Whether a value is a heading: a record of field types (each its `ty`). */
+/**
+ * Whether a value is a heading: a record of field types (each its `ty`).
+ */
 const isHeading = (value: unknown): value is g.Heading =>
   isRecord(value) && Object.values(value).every((field) => isRecord(field) && "ty" in field);
 
-/** A field type's columns where it has any: a sum's arms, each a heading. */
+/**
+ * A field type's columns where it has any: a sum's arms, each a heading.
+ */
 const armsOf = (field: unknown): ReadonlyArray<readonly [string, g.Heading]> =>
   isRecord(field) && isRecord(field["arms"])
-    ? Object.entries(field["arms"]).flatMap(([tag, heading]) => (isHeading(heading) ? [[tag, heading] as const] : []))
+    ? Object.entries(field["arms"]).flatMap(([tag, heading]) =>
+        isHeading(heading) ? [[tag, heading] as const] : [],
+      )
     : [];
 
 /**
- * The paths, under `path`, at which a field type meets `reaches`: itself, a range's endpoint, a sum's arms' columns.
+ * The paths, under `path`, at which a field type meets `reaches`: itself, a range's endpoint, a
+ * sum's arms' columns.
  *
  * @param field - The field type.
  * @param path - Its path.
@@ -221,13 +288,15 @@ const fieldOffences = (
   ...(reaches(field, field.ty) ? [path] : []),
   ...(field.ty[0] === "range" && reaches(undefined, field.ty[1]) ? [`${path} (range)`] : []),
   ...armsOf(field).flatMap(([tag, heading]) =>
-    Object.entries(heading).flatMap(([column, inner]) => fieldOffences(inner, `${path}.${tag}.${column}`, reaches)),
+    Object.entries(heading).flatMap(([column, inner]) =>
+      fieldOffences(inner, `${path}.${tag}.${column}`, reaches),
+    ),
   ),
 ];
 
 /**
- * The paths of every spec of a program's parameters that meet `reaches`: a scalar's type, each column of a relation
- * parameter, through ranges and sums.
+ * The paths of every spec of a program's parameters that meet `reaches`: a scalar's type, each
+ * column of a relation parameter, through ranges and sums.
  *
  * @param walked - The program.
  * @param reaches - The test of one type tag or field.
@@ -239,17 +308,20 @@ const typeOffences = (
 ): ReadonlyArray<string> =>
   Object.entries(walked.params).flatMap(([name, spec]) =>
     ("relationParam" in spec
-      ? Object.entries(spec.relationParam).flatMap(([column, field]) => fieldOffences(field, `${name}.${column}`, reaches))
+      ? Object.entries(spec.relationParam).flatMap(([column, field]) =>
+          fieldOffences(field, `${name}.${column}`, reaches),
+        )
       : fieldOffences(spec, name, reaches)
     ).map((path) => `${walked.program} ${path}`),
   );
 
 /**
- * Check (a): every parameter path that reaches the learner's type, by identity with the binding's `type` (the field
- * type itself, or its tag, which every copy of the field, a relation's column among them, shares).
+ * Check (a): every parameter path that reaches the learner's type, by identity with the binding's
+ * `type` (the field type itself, or its tag, which every copy of the field, a relation's column
+ * among them, shares).
  *
- * Deleted when grizzle's N-GRANTS-WRITES compile refusal of a learner-typed parameter under the grader's scope lands
- * (Wed 16 Dec 18:00Z), a hard cutover: grizzle refuses then what this finds.
+ * Deleted when grizzle's N-GRANTS-WRITES compile refusal of a learner-typed parameter under the
+ * grader's scope lands (Wed 16 Dec 18:00Z), a hard cutover: grizzle refuses then what this finds.
  *
  * @param programs - The programs.
  * @returns `program parameter.path` for each offender.
@@ -259,30 +331,40 @@ const learnerOffences = (programs: ReadonlyArray<Walked>): ReadonlyArray<string>
     typeOffences(walked, (field, ty) => field === learner.type || ty === learner.type.ty),
   );
 
-/** The time types the ledger declares, by identity: its instant refinements. */
+/**
+ * The time types the ledger declares, by identity: its instant refinements.
+ */
 const instantTypes: ReadonlyArray<Field> = [Moment, Reading, BrowserReading];
 
-/** Whether a type tag is a timestamp's, or a refinement of one. */
+/**
+ * Whether a type tag is a timestamp's, or a refinement of one.
+ */
 const isTimestamp = (ty: Tag): boolean =>
   (ty[0] === "prim" && ty[1] === "timestamp") || (ty[0] === "refinement" && isTimestamp(ty[2]));
 
-/** A parameter name for a clock or an instant. */
+/**
+ * A parameter name for a clock or an instant.
+ */
 const clockName = regex("^(now|at|readAt|asOf|time|clock)$", "i");
 
 /**
- * The parameter paths a grader program may take though they hold an instant, each with the semantics that justify it:
- * a value no deadline, order, admission or write decision is taken from (H13). Matched by path, in any program. None
- * today: a response's `BrowserReading` is spared by structure ({@link provenIn}), never by its name.
+ * The parameter paths a grader program may take though they hold an instant, each with the
+ * semantics that justify it: a value no deadline, order, admission or write decision is taken from
+ * (H13). Matched by path, in any program. None today: a response's `BrowserReading` is spared by
+ * structure ({@link provenIn}), never by its name.
  */
 const clockAllowList: ReadonlyArray<string> = [];
 
-/** Whether a parameter's field type is `BrowserReading`, by identity: the type itself, or its tag, which every copy shares. */
+/**
+ * Whether a parameter's field type is `BrowserReading`, by identity: the type itself, or its tag,
+ * which every copy shares.
+ */
 const isBrowserReading = (field: Field | undefined): boolean =>
   field !== undefined && (field === BrowserReading || field.ty === BrowserReading.ty);
 
 /**
- * What the composition's description says of a browser's reading: each unit's verdict, by its value, and every offence
- * of every unit described.
+ * What the composition's description says of a browser's reading: each unit's verdict, by its
+ * value, and every offence of every unit described.
  */
 interface Judgement {
   readonly judged: ReadonlyMap<object, Judged>;
@@ -290,31 +372,39 @@ interface Judgement {
 }
 
 /**
- * Judges what `roots` hold against rules (1) and (2) (`#ledger/test/browser-reading.ts`): every declaration and
- * transition they reach, and every declaration those refer to.
+ * Judges what `roots` hold against rules (1) and (2) (`#ledger/test/browser-reading.ts`): every
+ * declaration and transition they reach, and every declaration those refer to.
  *
  * @param roots - The values, by label.
  * @returns The judgement.
  */
 const judge = (roots: ReadonlyArray<readonly [string, unknown]>): Judgement => {
-  const judged = judgedOf(universeOf(BrowserReading, delivery.relations.SnapshotGiven), unitsOf(roots));
+  const judged = judgedOf(
+    universeOf(BrowserReading, delivery.relations.SnapshotGiven),
+    unitsOf(roots),
+  );
 
   return {
     judged,
-    offences: [...judged.values()].flatMap(({ verdict }) => (verdict.kind === "described" ? verdict.offences : [])),
+    offences: [...judged.values()].flatMap(({ verdict }) =>
+      verdict.kind === "described" ? verdict.offences : [],
+    ),
   };
 };
 
 /**
- * Whether a program's `BrowserReading` parameters are spared under a judgement: exactly where rules (1) and (2) hold
- * of it, the program described and its walk finding no offence, and no described declaration of the composition
- * offending either (no law, derived relation or other program meets `SnapshotGiven`'s `given`).
+ * Whether a program's `BrowserReading` parameters are spared under a judgement: exactly where rules
+ * (1) and (2) hold of it, the program described and its walk finding no offence, and no described
+ * declaration of the composition offending either (no law, derived relation or other program meets
+ * `SnapshotGiven`'s `given`).
  *
- * The semantics that justify the spare: a response's `BrowserReading`, the browser's reading of the clock when the
- * candidate gave it, is evidence, stored only, into `SnapshotGiven`, beside the database's own stamp; the ledger never
- * orders by it, admits a response by it nor holds it to any instant (ledger.schema.ts SnapshotGiven), and its one
- * reader (delivery.schema.ts, the timed snapshots) matches SnapshotGiven by its key and reads no `given`. The proof is
- * the program's description, never its parameter's name, so a reading put to a deadline fails whatever it is called.
+ * The semantics that justify the spare: a response's `BrowserReading`, the browser's reading of the
+ * clock when the candidate gave it, is evidence, stored only, into `SnapshotGiven`, beside the
+ * database's own stamp; the ledger never orders by it, admits a response by it nor holds it to any
+ * instant (ledger.schema.ts SnapshotGiven), and its one reader (delivery.schema.ts, the timed
+ * snapshots) matches SnapshotGiven by its key and reads no `given`. The proof is the program's
+ * description, never its parameter's name, so a reading put to a deadline fails whatever it is
+ * called.
  *
  * @param judgement - The judgement.
  * @returns The test of a program.
@@ -324,14 +414,19 @@ const provenIn =
   (walked: Walked): boolean => {
     const verdict = judgement.judged.get(walked.value)?.verdict;
 
-    return verdict?.kind === "described" && verdict.offences.length === 0 && judgement.offences.length === 0;
+    return (
+      verdict?.kind === "described" &&
+      verdict.offences.length === 0 &&
+      judgement.offences.length === 0
+    );
   };
 
 /**
- * Check (b), the H13 clock rule: every parameter of a time type at any path (a timestamp or a refinement of one, the
- * transaction time, or an instant refinement the ledger declares), and every parameter named for a clock or an instant
- * (`now`, `at`, `readAt`, `asOf`, `time`, `clock`, or ending in `At`), less the allow-list, and less a
- * `BrowserReading` parameter or relation parameter column of a program `spared` holds proven.
+ * Check (b), the H13 clock rule: every parameter of a time type at any path (a timestamp or a
+ * refinement of one, the transaction time, or an instant refinement the ledger declares), and every
+ * parameter named for a clock or an instant (`now`, `at`, `readAt`, `asOf`, `time`, `clock`, or
+ * ending in `At`), less the allow-list, and less a `BrowserReading` parameter or relation parameter
+ * column of a program `spared` holds proven.
  *
  * @param programs - The programs.
  * @param allowed - The allow-list.
@@ -348,25 +443,37 @@ const clockOffences = (
       ...typeOffences(
         walked,
         (field, ty) =>
-          (isTimestamp(ty) || instantTypes.some((instant) => field === instant || ty === instant.ty)) &&
+          (isTimestamp(ty) ||
+            instantTypes.some((instant) => field === instant || ty === instant.ty)) &&
           !(isBrowserReading(field) && spared(walked)),
       ),
       ...Object.keys(walked.params)
         .filter((name) => clockName.test(name) || name.endsWith("At"))
         .map((name) => `${walked.program} ${name}`),
     ])
-    .filter((offence, i, all) => !allowed.some((path) => offence.endsWith(` ${path}`)) && all.indexOf(offence) === i);
-
-/** A sum carrying the learner in an arm: a stand-in's parameter type. */
-const LearnerSum = g.sum("ProbeLearnerSum", g.enumeration("ProbeLearnerTag", ["pupil", "nobody"]), {
-  nobody: { note: g.str.bytes(8) },
-  pupil: { who: ProbeLearner },
-}, { nobody: g.noCheck, pupil: g.noCheck });
+    .filter(
+      (offence, i, all) =>
+        !allowed.some((path) => offence.endsWith(` ${path}`)) && all.indexOf(offence) === i,
+    );
 
 /**
- * Stand-in programs built to break check (a), each offender known by construction: a scalar of the learner's type, a
- * relation parameter with a column of it, a sum with an arm carrying it, and a range of it (which grizzle's types
- * refuse, so it is built past them: the walk reads what the types would let through).
+ * A sum carrying the learner in an arm: a stand-in's parameter type.
+ */
+const LearnerSum = g.sum(
+  "ProbeLearnerSum",
+  g.enumeration("ProbeLearnerTag", ["pupil", "nobody"]),
+  {
+    nobody: { note: g.str.bytes(8) },
+    pupil: { who: ProbeLearner },
+  },
+  { nobody: g.noCheck, pupil: g.noCheck },
+);
+
+/**
+ * Stand-in programs built to break check (a), each offender known by construction: a scalar of the
+ * learner's type, a relation parameter with a column of it, a sum with an arm carrying it, and a
+ * range of it (which grizzle's types refuse, so it is built past them: the walk reads what the
+ * types would let through).
  */
 const learnerParametered = Object.freeze([
   g
@@ -379,56 +486,88 @@ const learnerParametered = Object.freeze([
     }),
   g
     .transition(delivery.layer)
-    .params({ sittings: g.relationParam({ child: ProbeLearner, stage: delivery.relations.TestSession.heading.stage }) })
+    .params({
+      sittings: g.relationParam({
+        child: ProbeLearner,
+        stage: delivery.relations.TestSession.heading.stage,
+      }),
+    })
     .changes(() => []),
-  { layers: [], name: "learnerShaped", params: { span: { ty: ["range", ProbeLearner.ty] }, who: LearnerSum }, query: true },
-]);
-
-/** Stand-in programs built to break check (b): an instant by type, by refinement, in a relation's column, and by name. */
-const clockParametered = Object.freeze([
-  { name: "clockTyped", params: { read: Reading, sensed: BrowserReading, when: g.timestamp }, query: true },
   {
     layers: [],
-    params: { rows: g.relationParam({ k: g.natural, stamped: g.transactionTime(g.timestamp) }), span: g.range(g.timestamp) },
+    name: "learnerShaped",
+    params: { span: { ty: ["range", ProbeLearner.ty] }, who: LearnerSum },
+    query: true,
   },
-  { name: "clockNamed", params: { asOf: g.int8, now: g.int8, readAt: g.int8, takenAt: g.natural }, query: true },
+]);
+
+/**
+ * Stand-in programs built to break check (b): an instant by type, by refinement, in a relation's
+ * column, and by name.
+ */
+const clockParametered = Object.freeze([
+  {
+    name: "clockTyped",
+    params: { read: Reading, sensed: BrowserReading, when: g.timestamp },
+    query: true,
+  },
+  {
+    layers: [],
+    params: {
+      rows: g.relationParam({ k: g.natural, stamped: g.transactionTime(g.timestamp) }),
+      span: g.range(g.timestamp),
+    },
+  },
+  {
+    name: "clockNamed",
+    params: { asOf: g.int8, now: g.int8, readAt: g.int8, takenAt: g.natural },
+    query: true,
+  },
 ]);
 
 describe("the checks", () => {
   it("(a) finds every learner-typed parameter of a stand-in built to break it, by program and path", () => {
-    assert.sameMembers([...learnerOffences(learnerParametered.flatMap((p, i) => programsOf(`standIn${i}`, p)))], [
-      "standIn0: learnerScalar child",
-      "standIn1 sittings.child",
-      "standIn2: learnerShaped who.pupil.who",
-      "standIn2: learnerShaped span (range)",
-    ]);
+    assert.sameMembers(
+      [...learnerOffences(learnerParametered.flatMap((p, i) => programsOf(`standIn${i}`, p)))],
+      [
+        "standIn0: learnerScalar child",
+        "standIn1 sittings.child",
+        "standIn2: learnerShaped who.pupil.who",
+        "standIn2: learnerShaped span (range)",
+      ],
+    );
   });
 
   it("(b) finds every clock parameter of a stand-in built to break it, by program and path, and spares the allowed", () => {
     const programs = clockParametered.flatMap((p, i) => programsOf(`standIn${i}`, p));
     const spared = provenIn(judge(clockParametered.map((p, i) => [`standIn${i}`, p] as const)));
-    assert.sameMembers([...clockOffences(programs, [], spared)], [
-      "standIn0: clockTyped when",
-      "standIn0: clockTyped sensed",
-      "standIn0: clockTyped read",
-      "standIn1 rows.stamped",
-      "standIn1 span (range)",
-      "standIn2: clockNamed now",
-      "standIn2: clockNamed readAt",
-      "standIn2: clockNamed takenAt",
-      "standIn2: clockNamed asOf",
-    ]);
+    assert.sameMembers(
+      [...clockOffences(programs, [], spared)],
+      [
+        "standIn0: clockTyped when",
+        "standIn0: clockTyped sensed",
+        "standIn0: clockTyped read",
+        "standIn1 rows.stamped",
+        "standIn1 span (range)",
+        "standIn2: clockNamed now",
+        "standIn2: clockNamed readAt",
+        "standIn2: clockNamed takenAt",
+        "standIn2: clockNamed asOf",
+      ],
+    );
     assert.deepStrictEqual(
       clockOffences(programs, ["readAt"], spared),
-      clockOffences(programs, [], spared).filter((offence) => offence !== "standIn2: clockNamed readAt"),
+      clockOffences(programs, [], spared).filter(
+        (offence) => offence !== "standIn2: clockNamed readAt",
+      ),
     );
   });
 });
 
 /**
- * Calls a factory with the arguments given, whatever its signature: the factories are restructured in parallel
- * lanes (a read factory comes to take the application's sittings source), so each is called with every argument it
- * may take, and a builder over the level alone ignores the rest.
+ * Calls a factory with the arguments given, whatever its signature: the factories are restructured
+ * in parallel lanes (a read factory comes to take the application's sittings source), so each is
+ * called with every argument it may take, and a builder over the level alone ignores the rest.
  *
  * @param factory - The factory.
  * @param args - Its arguments.
@@ -438,9 +577,9 @@ const build = (factory: unknown, ...args: ReadonlyArray<unknown>): unknown =>
   typeof factory === "function" ? Reflect.apply(factory, undefined, args) : undefined;
 
 /**
- * Each factory of grader programs, by label, with what it builds over the probe's delivery level, run lazily. The
- * grading writes are built by builder, so each unnamed write is labelled by its builder's name (`grading writes:
- * answerGradedOf`).
+ * Each factory of grader programs, by label, with what it builds over the probe's delivery level,
+ * run lazily. The grading writes are built by builder, so each unnamed write is labelled by its
+ * builder's name (`grading writes: answerGradedOf`).
  */
 const factories: ReadonlyArray<readonly [string, () => unknown]> = [
   ["deliveryOf", () => delivery],
@@ -478,7 +617,13 @@ const factories: ReadonlyArray<readonly [string, () => unknown]> = [
   ],
   ["savedRowsOf", () => build(savedRows.savedRowsOf, delivery)],
   ["partClockOf", () => build(partClock.partClockOf, delivery)],
-  ["attempt rows", () => [build(attemptRows.attemptRowsOf, delivery), build(attemptRows.processingOf, "processing", delivery)]],
+  [
+    "attempt rows",
+    () => [
+      build(attemptRows.attemptRowsOf, delivery),
+      build(attemptRows.processingOf, "processing", delivery),
+    ],
+  ],
   ["sessionControlOf", () => build(sessionControl.sessionControlOf, delivery)],
   ["evaluationProgramsOf", () => build(evaluationPrograms.evaluationProgramsOf, delivery)],
   [
@@ -490,14 +635,31 @@ const factories: ReadonlyArray<readonly [string, () => unknown]> = [
       build(catReads.catUnknownSectionsOf, delivery),
     ],
   ],
-  ["CAT writes", () => [build(catWrites.catStrataOf, delivery), build(catWrites.catWritesOf, delivery)]],
+  [
+    "CAT writes",
+    () => [build(catWrites.catStrataOf, delivery), build(catWrites.catWritesOf, delivery)],
+  ],
 ];
 
-/** The levels the composition stands on, and the application's sittings source: judged beside every factory's programs. */
-const levels = [access, documents, traits, rubrics, registry, ledger, delivery, app, source] as const;
+/**
+ * The levels the composition stands on, and the application's sittings source: judged beside every
+ * factory's programs.
+ */
+const levels = [
+  access,
+  documents,
+  traits,
+  rubrics,
+  registry,
+  ledger,
+  delivery,
+  app,
+  source,
+] as const;
 
 /**
- * The judgement of the whole composition: the levels, and what every factory builds; built at its first call and kept.
+ * The judgement of the whole composition: the levels, and what every factory builds; built at its
+ * first call and kept.
  *
  * @returns The judgement.
  */
@@ -509,7 +671,10 @@ const compositionJudgement: () => Judgement = (() => {
     if (first !== undefined) {
       return first;
     }
-    const built = judge([["levels", levels], ...factories.map(([label, made]) => [label, made()] as const)]);
+    const built = judge([
+      ["levels", levels],
+      ...factories.map(([label, made]) => [label, made()] as const),
+    ]);
     kept.push(built);
 
     return built;
@@ -518,9 +683,13 @@ const compositionJudgement: () => Judgement = (() => {
 
 describe("the grader's programs", () => {
   it("build programs, each factory, and take no parameter reaching the learner's type (a)", () => {
-    const empty = factories.filter(([factory, made]) => programsOf(factory, made()).length === 0).map(([factory]) => factory);
+    const empty = factories
+      .filter(([factory, made]) => programsOf(factory, made()).length === 0)
+      .map(([factory]) => factory);
     assert.deepStrictEqual(empty, [], "factories that built no program the walk finds");
-    const found = factories.flatMap(([factory, made]) => learnerOffences(programsOf(factory, made())));
+    const found = factories.flatMap(([factory, made]) =>
+      learnerOffences(programsOf(factory, made())),
+    );
     assert.deepStrictEqual(found, [], `learner-typed parameters:\n${found.join("\n")}`);
   });
 
@@ -534,10 +703,12 @@ describe("the grader's programs", () => {
 });
 
 /**
- * The one sink a response's reading may have: recorded beside its snapshot (sitting-programs.schema.ts givenOf), one
- * insert of SnapshotGiven.
+ * The one sink a response's reading may have: recorded beside its snapshot
+ * (sitting-programs.schema.ts givenOf), one insert of SnapshotGiven.
  */
-const snapshotGivenSink = regex("/SnapshotGiven\\.insert/.*/projection/given/param: parameter given$");
+const snapshotGivenSink = regex(
+  "/SnapshotGiven\\.insert/.*/projection/given/param: parameter given$",
+);
 
 describe("BrowserReading's sinks (H13)", () => {
   it("(1) and (2) hold of every declaration and program the composition describes", () => {
@@ -565,19 +736,26 @@ describe("BrowserReading's sinks (H13)", () => {
   });
 });
 
-/** The delivery level's relations, which the stand-ins write and read. */
+/**
+ * The delivery level's relations, which the stand-ins write and read.
+ */
 const f = delivery.relations;
 
 /**
- * Stand-in (i): a response whose browser's reading is compared with the transaction clock, a deadline held to it,
- * though it is written as SnapshotGiven's given too.
+ * Stand-in (i): a response whose browser's reading is compared with the transaction clock, a
+ * deadline held to it, though it is written as SnapshotGiven's given too.
  */
 const clockedGiven = g
   .transition(delivery.layer)
   .params({ given: BrowserReading })
   .changes((u) => [
     u.insert(f.SnapshotGiven, (r, p) => {
-      const { child, package: pkg, path, stage } = r.vars({ response: f.ResponseSnapshot }).response;
+      const {
+        child,
+        package: pkg,
+        path,
+        stage,
+      } = r.vars({ response: f.ResponseSnapshot }).response;
 
       return r
         .atom(f.ResponseSnapshot, { child, package: pkg, path, stage })
@@ -586,13 +764,22 @@ const clockedGiven = g
     }),
   ]);
 
-/** A relation of the stand-in's own level holding a browser's reading: a sink other than SnapshotGiven. */
-const ProbeEvidence = g.relation("ProbeEvidence", { given: BrowserReading, k: g.natural }, (r) => [r.k]);
+/**
+ * A relation of the stand-in's own level holding a browser's reading: a sink other than
+ * SnapshotGiven.
+ */
+const ProbeEvidence = g.relation("ProbeEvidence", { given: BrowserReading, k: g.natural }, (r) => [
+  r.k,
+]);
 
-/** The stand-in level that lists {@link ProbeEvidence}. */
+/**
+ * The stand-in level that lists {@link ProbeEvidence}.
+ */
 const evidence = rootLevel("probe_evidence", [ProbeEvidence], []);
 
-/** Stand-in (ii): a browser's reading stored into a relation other than SnapshotGiven. */
+/**
+ * Stand-in (ii): a browser's reading stored into a relation other than SnapshotGiven.
+ */
 const storedGiven = g
   .transition(evidence.layer)
   .params({ given: BrowserReading, keys: g.relationParam({ k: g.natural }) })
@@ -604,14 +791,21 @@ const storedGiven = g
     }),
   ]);
 
-/** Stand-in (iii): each learner's latest browser's reading, an aggregate of SnapshotGiven's given in a derived relation. */
+/**
+ * Stand-in (iii): each learner's latest browser's reading, an aggregate of SnapshotGiven's given in
+ * a derived relation.
+ */
 const GivenLatest = g.derivedRelation("GivenLatest", (r) => {
   const { child, given } = r.vars({ snapshot: f.SnapshotGiven }).snapshot;
 
-  return r.atom(f.SnapshotGiven, { child, given }).project({ child, latest: r.max(g.cast(g.int8, given)) });
+  return r
+    .atom(f.SnapshotGiven, { child, given })
+    .project({ child, latest: r.max(g.cast(g.int8, given)) });
 });
 
-/** Stand-in (iii), ordered: SnapshotGiven's readings, latest first, a query ordered by given. */
+/**
+ * Stand-in (iii), ordered: SnapshotGiven's readings, latest first, a query ordered by given.
+ */
 const givenOrdered = g
   .query("givenOrdered", delivery.layer)
   .rule((r) => {
@@ -621,13 +815,21 @@ const givenOrdered = g
   })
   .orderBy((h) => [g.desc(h.given)]);
 
-/** The proven stand-in: a reading written as SnapshotGiven's given alone, its parameter named for no instant. */
+/**
+ * The proven stand-in: a reading written as SnapshotGiven's given alone, its parameter named for no
+ * instant.
+ */
 const keptGiven = g
   .transition(delivery.layer)
   .params({ sensed: BrowserReading })
   .changes((u) => [
     u.insert(f.SnapshotGiven, (r, p) => {
-      const { child, package: pkg, path, stage } = r.vars({ response: f.ResponseSnapshot }).response;
+      const {
+        child,
+        package: pkg,
+        path,
+        stage,
+      } = r.vars({ response: f.ResponseSnapshot }).response;
 
       return r
         .atom(f.ResponseSnapshot, { child, package: pkg, path, stage })
@@ -635,15 +837,19 @@ const keptGiven = g
     }),
   ]);
 
-/** An offence's trailing source line, a stand-in's of this file. */
+/**
+ * An offence's trailing source line, a stand-in's of this file.
+ */
 const standInLine = regex(" \\(ledger/src/grader-programs\\.test\\.ts:\\d+\\)$");
 
-/** An offence's trailing source line, any. */
+/**
+ * An offence's trailing source line, any.
+ */
 const sourceLine = regex(" \\([^()]*\\)$");
 
 /**
- * The offences of a stand-in alone, by its label: what the walk finds of it and of what it refers to, each without the
- * source line it ends with, which must be the stand-in's own, in this file.
+ * The offences of a stand-in alone, by its label: what the walk finds of it and of what it refers
+ * to, each without the source line it ends with, which must be the stand-in's own, in this file.
  *
  * @param label - The stand-in's label.
  * @param value - The stand-in.

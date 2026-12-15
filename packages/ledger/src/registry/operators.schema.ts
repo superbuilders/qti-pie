@@ -35,7 +35,12 @@ export const definitionOf = <const C extends string>(operatorClass: C) =>
 /**
  * A text operand of any expression: the value a primitive reads.
  */
-export const text: Operand = { baseType: "string", cardinality: "single", form: "any", name: "text" };
+export const text: Operand = {
+  baseType: "string",
+  cardinality: "single",
+  form: "any",
+  name: "text",
+};
 
 /**
  * A string literal operand.

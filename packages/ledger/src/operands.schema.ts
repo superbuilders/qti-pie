@@ -32,12 +32,12 @@
  * content, so no publish judges them. A Ledger law cannot state them: each reads a join of its
  * relations, and a level states a law over a join as a rule over a query of the level above.
  */
-import * as g from "@bjornpagen/grizzle/schema"
+import * as g from "@bjornpagen/grizzle/schema";
 import type { SessionsLevel } from "#ledger/item-sessions.schema.ts";
-import { named } from "#ledger/laws.schema.ts"
-import type { Declaration } from "@qti-pie/qti/level.schema.ts"
-import { ReplyKind } from "#ledger/evaluations.schema.ts"
-import { QtiValue } from "#ledger/scalars.schema.ts"
+import { named } from "#ledger/laws.schema.ts";
+import type { Declaration } from "@qti-pie/qti/level.schema.ts";
+import { ReplyKind } from "#ledger/evaluations.schema.ts";
+import { QtiValue } from "#ledger/scalars.schema.ts";
 import type { AnyLearnerBinding } from "#ledger/ledger.schema.ts";
 
 /**
@@ -48,7 +48,10 @@ import type { AnyLearnerBinding } from "#ledger/ledger.schema.ts";
  * @param ledger - The ledger level.
  * @returns The query.
  */
-export const applicationOperandsOf = (queryName: string, ledger: SessionsLevel<string, AnyLearnerBinding>) => {
+export const applicationOperandsOf = (
+  queryName: string,
+  ledger: SessionsLevel<string, AnyLearnerBinding>,
+) => {
   const {
     ApplicationDemand,
     ApplicationResponse,
@@ -71,10 +74,14 @@ export const applicationOperandsOf = (queryName: string, ledger: SessionsLevel<s
         at,
         operator,
       } = r.vars({ requested: ApplicationDemand }).requested;
-      const { class: operatorClass } = r.vars({ requestedApplication: RecordedApplication }).requestedApplication;
+      const { class: operatorClass } = r.vars({
+        requestedApplication: RecordedApplication,
+      }).requestedApplication;
       const { identifier } = r.vars({ requestedResponse: ApplicationResponse }).requestedResponse;
       const { value: cell } = r.vars({ requestedSingle: SnapshotSingle }).requestedSingle;
-      /** The sum's own arm read: only rows in the `string` arm match, with its fields. */
+      /**
+       * The sum's own arm read: only rows in the `string` arm match, with its fields.
+       */
       const text = QtiValue.arm(cell, "string");
       const { value: response } = r.vars({ requestedText: text }).requestedText;
       const { family, version } = r.vars({ requestedRubric: ApplicationRubric }).requestedRubric;
@@ -132,10 +139,14 @@ export const applicationOperandsOf = (queryName: string, ledger: SessionsLevel<s
         operator,
       } = r.vars({ savedRequested: ApplicationDemand }).savedRequested;
       const { saved } = r.vars({ requestedSave: SubmittedSave }).requestedSave;
-      const { class: operatorClass } = r.vars({ savedApplication: RecordedApplication }).savedApplication;
+      const { class: operatorClass } = r.vars({
+        savedApplication: RecordedApplication,
+      }).savedApplication;
       const { identifier } = r.vars({ savedResponse: ApplicationResponse }).savedResponse;
       const { value: cell } = r.vars({ savedSingle: SnapshotSingle }).savedSingle;
-      /** The sum's own arm read: only rows in the `string` arm match, with its fields. */
+      /**
+       * The sum's own arm read: only rows in the `string` arm match, with its fields.
+       */
       const text = QtiValue.arm(cell, "string");
       const { value: response } = r.vars({ savedText: text }).savedText;
       const { family, version } = r.vars({ savedRubric: ApplicationRubric }).savedRubric;
@@ -209,134 +220,156 @@ export const applicationOperandRelationsOf = (ledger: SessionsLevel<string, AnyL
     const source = applicationOperands.bind({});
     const { row } = r.vars({ row: source });
 
-    return r.atom(source, { at: row.at, child: row.child, family: row.family, grader: row.grader, identifier: row.identifier, model: row.model, operator: row.operator, package: row.package, path: row.path, response: row.response, stage: row.stage, version: row.version }).project({ at: row.at, child: row.child, family: row.family, grader: row.grader, identifier: row.identifier, model: row.model, operator: row.operator, package: row.package, path: row.path, response: row.response, stage: row.stage, version: row.version });
+    return r
+      .atom(source, {
+        at: row.at,
+        child: row.child,
+        family: row.family,
+        grader: row.grader,
+        identifier: row.identifier,
+        model: row.model,
+        operator: row.operator,
+        package: row.package,
+        path: row.path,
+        response: row.response,
+        stage: row.stage,
+        version: row.version,
+      })
+      .project({
+        at: row.at,
+        child: row.child,
+        family: row.family,
+        grader: row.grader,
+        identifier: row.identifier,
+        model: row.model,
+        operator: row.operator,
+        package: row.package,
+        path: row.path,
+        response: row.response,
+        stage: row.stage,
+        version: row.version,
+      });
   });
 
-  const ApplicationGiven = g.derivedRelation(
-    "ApplicationGiven",
-    (r) => {
-      const {
-        package: pkg,
-        path,
-        start: operator,
-        class: operatorClass,
-      } = r.vars({ givenApplication: RecordedApplication }).givenApplication;
-      const { rank } = r.vars({ givenSlot: OperatorOperand }).givenSlot;
-      const { text } = r.vars({ givenLiteral: ApplicationLiteral }).givenLiteral;
+  const ApplicationGiven = g.derivedRelation("ApplicationGiven", (r) => {
+    const {
+      package: pkg,
+      path,
+      start: operator,
+      class: operatorClass,
+    } = r.vars({ givenApplication: RecordedApplication }).givenApplication;
+    const { rank } = r.vars({ givenSlot: OperatorOperand }).givenSlot;
+    const { text } = r.vars({ givenLiteral: ApplicationLiteral }).givenLiteral;
 
-      return r
-        .atom(RecordedApplication, { class: operatorClass, package: pkg, path, start: operator })
-        .atom(OperatorOperand, { class: operatorClass, operand: "given", rank })
-        .atom(ApplicationLiteral, { operator, package: pkg, path, rank, text })
-        .project({ given: text, operator, package: pkg, path });
-    },
-  );
+    return r
+      .atom(RecordedApplication, { class: operatorClass, package: pkg, path, start: operator })
+      .atom(OperatorOperand, { class: operatorClass, operand: "given", rank })
+      .atom(ApplicationLiteral, { operator, package: pkg, path, rank, text })
+      .project({ given: text, operator, package: pkg, path });
+  });
 
   /**
    * Each level a levels reply judged, beside its application's rubric version and that version's
    * criterion of its name, where it has one, with the criterion's top.
    */
-  const LevelBound = g.derivedRelation(
-    "LevelBound",
-    (r) => {
-      const {
+  const LevelBound = g.derivedRelation("LevelBound", (r) => {
+    const {
+      child,
+      package: pkg,
+      path,
+      stage,
+      at,
+      operator,
+      evaluated,
+      criterion,
+      level,
+    } = r.vars({ level: OperatorLevel }).level;
+    const { family, version } = r.vars({ levelRubric: ApplicationRubric }).levelRubric;
+    const { top } = r.vars({ levelCriterion: RubricCriterion }).levelCriterion;
+
+    return r
+      .atom(OperatorLevel, {
+        at,
         child,
+        criterion,
+        evaluated,
+        level,
+        operator,
         package: pkg,
         path,
         stage,
+      })
+      .atom(ApplicationRubric, {
         at,
+        child,
+        family,
         operator,
-        evaluated,
+        package: pkg,
+        path,
+        stage,
+        version,
+      })
+      .atom(RubricCriterion, { criterion, family, top, version })
+      .project({
+        at,
+        child,
         criterion,
+        evaluated,
         level,
-      } = r.vars({ level: OperatorLevel }).level;
-      const { family, version } = r.vars({ levelRubric: ApplicationRubric }).levelRubric;
-      const { top } = r.vars({ levelCriterion: RubricCriterion }).levelCriterion;
-
-      return r
-        .atom(OperatorLevel, {
-          at,
-          child,
-          criterion,
-          evaluated,
-          level,
-          operator,
-          package: pkg,
-          path,
-          stage,
-        })
-        .atom(ApplicationRubric, {
-          at,
-          child,
-          family,
-          operator,
-          package: pkg,
-          path,
-          stage,
-          version,
-        })
-        .atom(RubricCriterion, { criterion, family, top, version })
-        .project({
-          at,
-          child,
-          criterion,
-          evaluated,
-          level,
-          operator,
-          package: pkg,
-          path,
-          stage,
-          top,
-        });
-    },
-  );
+        operator,
+        package: pkg,
+        path,
+        stage,
+        top,
+      });
+  });
 
   /**
    * Each criterion a levels reply must judge: each criterion of its application's rubric version,
    * by the evaluation.
    */
-  const LevelDue = g.derivedRelation(
-    "LevelDue",
-    (r) => {
-      const {
+  const LevelDue = g.derivedRelation("LevelDue", (r) => {
+    const {
+      child,
+      package: pkg,
+      path,
+      stage,
+      at,
+      operator,
+      evaluated,
+    } = r.vars({ levels: OperatorEvaluation }).levels;
+    const { family, version } = r.vars({ dueRubric: ApplicationRubric }).dueRubric;
+    const { criterion } = r.vars({ dueCriterion: RubricCriterion }).dueCriterion;
+
+    return r
+      .atom(OperatorEvaluation, {
+        at,
         child,
+        evaluated,
+        kind: ReplyKind.value.levels,
+        operator,
         package: pkg,
         path,
         stage,
+      })
+      .atom(ApplicationRubric, {
         at,
+        child,
+        family,
         operator,
-        evaluated,
-      } = r.vars({ levels: OperatorEvaluation }).levels;
-      const { family, version } = r.vars({ dueRubric: ApplicationRubric }).dueRubric;
-      const { criterion } = r.vars({ dueCriterion: RubricCriterion }).dueCriterion;
+        package: pkg,
+        path,
+        stage,
+        version,
+      })
+      .atom(RubricCriterion, { criterion, family, version })
+      .project({ at, child, criterion, evaluated, operator, package: pkg, path, stage });
+  });
 
-      return r
-        .atom(OperatorEvaluation, {
-          at,
-          child,
-          evaluated,
-          kind: ReplyKind.value.levels,
-          operator,
-          package: pkg,
-          path,
-          stage,
-        })
-        .atom(ApplicationRubric, {
-          at,
-          child,
-          family,
-          operator,
-          package: pkg,
-          path,
-          stage,
-          version,
-        })
-        .atom(RubricCriterion, { criterion, family, version })
-        .project({ at, child, criterion, evaluated, operator, package: pkg, path, stage });
-    },
-  );
-
-  /** Every query built here, for the level to carry up to the module that exports it (descOf reaches none other). */
+  /**
+   * Every query built here, for the level to carry up to the module that exports it (descOf reaches
+   * none other).
+   */
   const declarations: ReadonlyArray<Declaration> = [applicationOperands];
 
   return {
@@ -344,15 +377,63 @@ export const applicationOperandRelationsOf = (ledger: SessionsLevel<string, AnyL
     laws: [
       named(
         "Level within its top",
-        g.tupleConstraint("Level_within_its_top", g.hidden, LevelBound, (b) => g.le(b.level, b.top)),
+        g.tupleConstraint("Level_within_its_top", g.hidden, LevelBound, (b) =>
+          g.le(b.level, b.top),
+        ),
       ),
       named(
         "Level of a criterion",
-        g.inclusion("OperatorLevel_evaluated_in_LevelBound_evaluated", g.hidden, g.on(OperatorLevel, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.evaluated, x.criterion]), g.on(LevelBound, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.evaluated, x.criterion])),
+        g.inclusion(
+          "OperatorLevel_evaluated_in_LevelBound_evaluated",
+          g.hidden,
+          g.on(OperatorLevel, (x) => [
+            x.child,
+            x.stage,
+            x.package,
+            x.path,
+            x.at,
+            x.operator,
+            x.evaluated,
+            x.criterion,
+          ]),
+          g.on(LevelBound, (x) => [
+            x.child,
+            x.stage,
+            x.package,
+            x.path,
+            x.at,
+            x.operator,
+            x.evaluated,
+            x.criterion,
+          ]),
+        ),
       ),
       named(
         "Every criterion judged",
-        g.inclusion("LevelDue_evaluated_in_OperatorLevel_evaluated", g.hidden, g.on(LevelDue, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.evaluated, x.criterion]), g.on(OperatorLevel, (x) => [x.child, x.stage, x.package, x.path, x.at, x.operator, x.evaluated, x.criterion])),
+        g.inclusion(
+          "LevelDue_evaluated_in_OperatorLevel_evaluated",
+          g.hidden,
+          g.on(LevelDue, (x) => [
+            x.child,
+            x.stage,
+            x.package,
+            x.path,
+            x.at,
+            x.operator,
+            x.evaluated,
+            x.criterion,
+          ]),
+          g.on(OperatorLevel, (x) => [
+            x.child,
+            x.stage,
+            x.package,
+            x.path,
+            x.at,
+            x.operator,
+            x.evaluated,
+            x.criterion,
+          ]),
+        ),
       ),
     ],
     relations: [ApplicationOperands, ApplicationGiven, LevelBound, LevelDue],

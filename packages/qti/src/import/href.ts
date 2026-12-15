@@ -9,7 +9,7 @@
  * @module
  * @see {@link https://www.rfc-editor.org/rfc/rfc3986#section-5.2 | RFC 3986, §5.2}
  */
-import type * as g from "@bjornpagen/grizzle/schema"
+import type * as g from "@bjornpagen/grizzle/schema";
 import { regex } from "arkregex";
 import { resolveWithin } from "@qti-pie/crust/uri.ts";
 import { Option, Result } from "effect";

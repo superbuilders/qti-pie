@@ -13,7 +13,7 @@
  */
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import * as gConfig from "@bjornpagen/grizzle"
+import * as gConfig from "@bjornpagen/grizzle";
 import { clusterDatabase } from "@qti-pie/qti/db/connection.ts";
 import { ConfigProvider, Effect, Layer, Option, Result, Schema } from "effect";
 import {

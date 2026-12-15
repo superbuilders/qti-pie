@@ -1,18 +1,18 @@
 /**
  * What a CAT 1.0 engine's calls write of a sitting's candidate session (docs/cat/resources.md,
  * "ledger: candidate sessions"), two strata of the graded write that made the calls
- * ({@link catStrataOf}): an answer's (`#ledger/grading/writes.schema.ts` catAnswerGradedOf), its facts in
- * the answer's first stratum and its reports after its grades, so they read the attempts and
- * processing the write's earlier strata stored, or a start's (`#ledger/grading/writes.schema.ts`
- * catStartGradedOf), its facts in the start's stratum. The engine answers in process, a pure
- * synchronous function (`#ledger/cat/seam.ts`), so the shell around the grade calls it between the
- * write's read and the write itself (`#ledger/cat-step.ts`), and every claim, its call and its
- * answer are these strata's rows, carried as relation parameters only the ledger's step builds
- * ({@link CatParams}), each row of the call's one sitting (`sittings`, by its key alone,
- * `#ledger/sitting-queries.schema.ts` sittingHeading) and keyed by the adaptive section's place in
- * its test, `section`. No parameter names the learner: each rule joins the learner the session's
- * claim maps to (`#ledger/ledger.schema.ts` learnerPinOf) and writes, puts among them, at that
- * learner's sittings alone.
+ * ({@link catStrataOf}): an answer's (`#ledger/grading/writes.schema.ts` catAnswerGradedOf), its
+ * facts in the answer's first stratum and its reports after its grades, so they read the attempts
+ * and processing the write's earlier strata stored, or a start's
+ * (`#ledger/grading/writes.schema.ts` catStartGradedOf), its facts in the start's stratum. The
+ * engine answers in process, a pure synchronous function (`#ledger/cat/seam.ts`), so the shell
+ * around the grade calls it between the write's read and the write itself (`#ledger/cat-step.ts`),
+ * and every claim, its call and its answer are these strata's rows, carried as relation parameters
+ * only the ledger's step builds ({@link CatParams}), each row of the call's one sitting
+ * (`sittings`, by its key alone, `#ledger/sitting-queries.schema.ts` sittingHeading) and keyed by
+ * the adaptive section's place in its test, `section`. No parameter names the learner: each rule
+ * joins the learner the session's claim maps to (`#ledger/ledger.schema.ts` learnerPinOf) and
+ * writes, puts among them, at that learner's sittings alone.
  *
  * - A claim's instant is the write's (every clock of a call shares its instant), stamped beside the
  *   sitting's moment at it (`TestMoment`, "Every moment the sitting's"): a request
@@ -34,12 +34,12 @@
  *   feed each variable, put as its latest feed (`CatTestOutcomeLatest`, `CatItemOutcomeLatest`).
  * - A pool item presented, and the static members past a session's end, take their places
  *   (`MemberPlace`, each with the place before it), and a shuffling section's members among them
- *   their ranks (`ShuffleRank`, drawn as the take draws them: `#ledger/ordering.schema.ts` orderingRank of
- *   the sitting's seed).
+ *   their ranks (`ShuffleRank`, drawn as the take draws them: `#ledger/ordering.schema.ts`
+ *   orderingRank of the sitting's seed).
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema"
+import * as g from "@bjornpagen/grizzle/schema";
 import { declaring, perLevel } from "#ledger/declaring.schema.ts";
 import { orderingRank } from "#ledger/ordering.schema.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.schema.ts";
@@ -95,9 +95,9 @@ export const catClaims = [
 
 /**
  * The sitting's relations the CAT strata claim as a sitting program does
- * (`#ledger/sitting-programs.schema.ts` sittingWrites names them): a member the step presents takes its
- * place, the one after the place before it, and a shuffling section's member its rank, each at a
- * key two writes graded on one read both find free.
+ * (`#ledger/sitting-programs.schema.ts` sittingWrites names them): a member the step presents takes
+ * its place, the one after the place before it, and a shuffling section's member its rank, each at
+ * a key two writes graded on one read both find free.
  */
 export const sittingClaims = ["MemberPlace", "ShuffleRank"] as const;
 
@@ -133,14 +133,14 @@ export const catStrataWrites = [
 
 /**
  * The relations the CAT strata write beside the sitting programs' (`MemberPlace`, `ShuffleRank`,
- * `TestMoment`: `#ledger/sitting-programs.schema.ts` sittingWrites), by the change a principal makes to
- * each, the lists its policies are built from: `inserted`, the claims ({@link catClaims}) and each
- * call's own row (`CatSessionCall`), each inserted; `put`, the latest feeds ({@link catPuts}), each
- * inserted and updated.
+ * `TestMoment`: `#ledger/sitting-programs.schema.ts` sittingWrites), by the change a principal
+ * makes to each, the lists its policies are built from: `inserted`, the claims ({@link catClaims})
+ * and each call's own row (`CatSessionCall`), each inserted; `put`, the latest feeds ({@link
+ * catPuts}), each inserted and updated.
  *
  * @param delivery - The Delivery level.
  * @returns The relations, by change.
- *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
+ * It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
 export const catWritesOf = perLevel((delivery: DeliveryLevel) => {
   const f = delivery.relations;
@@ -154,14 +154,15 @@ export const catWritesOf = perLevel((delivery: DeliveryLevel) => {
 });
 
 /**
- * The CAT strata: every row `CatParams` (`#ledger/cat-writes.ts`) carries, of the call's sitting, in two. `facts`, every
- * row but a report's, the claims, answers, places and ranks, with the sitting's moment at the
- * write's instant, which stamps every claim's: a write unions it into the stratum that stamps its
- * other moment, if any, since a call stamps a clock in one stratum, and it reads nothing a graded
- * write stores. `reports`, each reported item's attempt (`CatSubmissionAttempt`), stated from the
- * attempt the write stored, so a write sequences it after the strata that store its attempts, and
- * the latest feeds it puts ({@link catPuts}), which stamp nothing: a put beside the facts' inserts
- * would make their stratum several statements, which stamps no clock.
+ * The CAT strata: every row `CatParams` (`#ledger/cat-writes.ts`) carries, of the call's sitting,
+ * in two. `facts`, every row but a report's, the claims, answers, places and ranks, with the
+ * sitting's moment at the write's instant, which stamps every claim's: a write unions it into the
+ * stratum that stamps its other moment, if any, since a call stamps a clock in one stratum, and it
+ * reads nothing a graded write stores. `reports`, each reported item's attempt
+ * (`CatSubmissionAttempt`), stated from the attempt the write stored, so a write sequences it after
+ * the strata that store its attempts, and the latest feeds it puts ({@link catPuts}), which stamp
+ * nothing: a put beside the facts' inserts would make their stratum several statements, which
+ * stamps no clock.
  *
  * @param delivery - The Delivery level.
  * @returns The two, each over the call's `sittings` and its `cat…` relation parameters.
@@ -169,7 +170,10 @@ export const catWritesOf = perLevel((delivery: DeliveryLevel) => {
  */
 export const catStrataOf = perLevel((delivery: DeliveryLevel) => {
   const f = delivery.relations;
-  /** The session's learner, pinned: each row is written for the learner the session's claim maps to, at the call's sittings. */
+  /**
+   * The session's learner, pinned: each row is written for the learner the session's claim maps to,
+   * at the call's sittings.
+   */
   const pin = learnerPinOf(delivery.learner);
   const section = f.CatSession.heading.section;
   const s = f.CatStage.heading.s;
@@ -346,49 +350,47 @@ export const catStrataOf = perLevel((delivery: DeliveryLevel) => {
       sittings: g.relationParam(sittingHeading),
     })
     .changes((u) => [
-      u.insert(
-        f.TestMoment,
-        (r, p) => {
-          const sittings = p.sittings;
-          const calls = p.catCalls;
-          const { bindings, child } = pin.of(r.vars({ callMomentLearner: pin.mapping }).callMomentLearner);
-          const { stage } = r.vars({ callMoment: sittings }).callMoment;
-          const called = r.vars({ callAt: calls }).callAt;
-
-          return r
-            .atom(pin.mapping, bindings)
-            .atom(sittings, { stage })
-            .atom(calls, {
-              n: called.n,
-              path: called.path,
-              section: called.section,
-              testPackage: called.testPackage,
-            })
-            .project({ child, stage });
-        },
-      ),
-      u.insert(
-        f.TestMoment,
-        (r, p) => {
-          const sittings = p.sittings;
-          const ends = p.catEnds;
-          const { bindings, child } = pin.of(r.vars({ endMomentLearner: pin.mapping }).endMomentLearner);
-          const { stage } = r.vars({ endMoment: sittings }).endMoment;
-          const ended = r.vars({ endAt: ends }).endAt;
-
-          return r
-            .atom(pin.mapping, bindings)
-            .atom(sittings, { stage })
-            .atom(ends, { by: ended.by, s: ended.s, section: ended.section })
-            .project({ child, stage });
-        },
-      ),
-      u.insert(
-        f.CatSessionCall,
-        (r, p) => {
+      u.insert(f.TestMoment, (r, p) => {
         const sittings = p.sittings;
         const calls = p.catCalls;
-        const { bindings, child } = pin.of(r.vars({ callingSittingLearner: pin.mapping }).callingSittingLearner);
+        const { bindings, child } = pin.of(
+          r.vars({ callMomentLearner: pin.mapping }).callMomentLearner,
+        );
+        const { stage } = r.vars({ callMoment: sittings }).callMoment;
+        const called = r.vars({ callAt: calls }).callAt;
+
+        return r
+          .atom(pin.mapping, bindings)
+          .atom(sittings, { stage })
+          .atom(calls, {
+            n: called.n,
+            path: called.path,
+            section: called.section,
+            testPackage: called.testPackage,
+          })
+          .project({ child, stage });
+      }),
+      u.insert(f.TestMoment, (r, p) => {
+        const sittings = p.sittings;
+        const ends = p.catEnds;
+        const { bindings, child } = pin.of(
+          r.vars({ endMomentLearner: pin.mapping }).endMomentLearner,
+        );
+        const { stage } = r.vars({ endMoment: sittings }).endMoment;
+        const ended = r.vars({ endAt: ends }).endAt;
+
+        return r
+          .atom(pin.mapping, bindings)
+          .atom(sittings, { stage })
+          .atom(ends, { by: ended.by, s: ended.s, section: ended.section })
+          .project({ child, stage });
+      }),
+      u.insert(f.CatSessionCall, (r, p) => {
+        const sittings = p.sittings;
+        const calls = p.catCalls;
+        const { bindings, child } = pin.of(
+          r.vars({ callingSittingLearner: pin.mapping }).callingSittingLearner,
+        );
         const { stage } = r.vars({ callingSitting: sittings }).callingSitting;
         const { n, path, section: place, testPackage } = r.vars({ catCall: calls }).catCall;
 
@@ -399,16 +401,20 @@ export const catStrataOf = perLevel((delivery: DeliveryLevel) => {
           .atom(f.TestSession, { child, package: testPackage, path, stage })
           .select(r.antijoin(f.CatSectionEnd, { n, path, section: place, testPackage }))
           .project({ child, n, section: place, stage });
-      },
-      ),
-      u.insert(
-        f.CatSessionRequest,
-        (r, p) => {
+      }),
+      u.insert(f.CatSessionRequest, (r, p) => {
         const sittings = p.sittings;
         const requests = p.catRequests;
-        const { bindings, child } = pin.of(r.vars({ requestingSittingLearner: pin.mapping }).requestingSittingLearner);
+        const { bindings, child } = pin.of(
+          r.vars({ requestingSittingLearner: pin.mapping }).requestingSittingLearner,
+        );
         const { stage } = r.vars({ requestingSitting: sittings }).requestingSitting;
-        const { n, path, section: place, testPackage } = r.vars({ catRequest: requests }).catRequest;
+        const {
+          n,
+          path,
+          section: place,
+          testPackage,
+        } = r.vars({ catRequest: requests }).catRequest;
 
         return r
           .atom(pin.mapping, bindings)
@@ -416,14 +422,13 @@ export const catStrataOf = perLevel((delivery: DeliveryLevel) => {
           .atom(requests, { n, path, section: place, testPackage })
           .atom(f.TestSession, { child, package: testPackage, path, stage })
           .project({ child, n, section: place, stage });
-      },
-      ),
-      u.insert(
-        f.CatSessionPnp,
-        (r, p) => {
+      }),
+      u.insert(f.CatSessionPnp, (r, p) => {
         const sittings = p.sittings;
         const pnps = p.catPnps;
-        const { bindings, child } = pin.of(r.vars({ pnpSittingLearner: pin.mapping }).pnpSittingLearner);
+        const { bindings, child } = pin.of(
+          r.vars({ pnpSittingLearner: pin.mapping }).pnpSittingLearner,
+        );
         const { stage } = r.vars({ pnpSitting: sittings }).pnpSitting;
         const { digest, section: place } = r.vars({ catPnp: pnps }).catPnp;
 
@@ -432,14 +437,13 @@ export const catStrataOf = perLevel((delivery: DeliveryLevel) => {
           .atom(sittings, { stage })
           .atom(pnps, { digest, section: place })
           .project({ child, digest, section: place, stage });
-      },
-      ),
-      u.insert(
-        f.CatPriorData,
-        (r, p) => {
+      }),
+      u.insert(f.CatPriorData, (r, p) => {
         const sittings = p.sittings;
         const priorData = p.catPriorData;
-        const { bindings, child } = pin.of(r.vars({ priorSittingLearner: pin.mapping }).priorSittingLearner);
+        const { bindings, child } = pin.of(
+          r.vars({ priorSittingLearner: pin.mapping }).priorSittingLearner,
+        );
         const { stage } = r.vars({ priorSitting: sittings }).priorSitting;
         const { k, key, section: place, value } = r.vars({ catPrior: priorData }).catPrior;
 
@@ -448,14 +452,13 @@ export const catStrataOf = perLevel((delivery: DeliveryLevel) => {
           .atom(sittings, { stage })
           .atom(priorData, { k, key, section: place, value })
           .project({ child, k, key, section: place, stage, value });
-      },
-      ),
-      u.insert(
-        f.CatSession,
-        (r, p) => {
+      }),
+      u.insert(f.CatSession, (r, p) => {
         const sittings = p.sittings;
         const sessions = p.catSessions;
-        const { bindings, child } = pin.of(r.vars({ createdSittingLearner: pin.mapping }).createdSittingLearner);
+        const { bindings, child } = pin.of(
+          r.vars({ createdSittingLearner: pin.mapping }).createdSittingLearner,
+        );
         const { stage } = r.vars({ createdSitting: sittings }).createdSitting;
         const { engine, identifier, section: place } = r.vars({ catSession: sessions }).catSession;
 
@@ -464,14 +467,13 @@ export const catStrataOf = perLevel((delivery: DeliveryLevel) => {
           .atom(sittings, { stage })
           .atom(sessions, { engine, identifier, section: place })
           .project({ child, engine, identifier, section: place, stage });
-      },
-      ),
-      u.insert(
-        f.CatStage,
-        (r, p) => {
+      }),
+      u.insert(f.CatStage, (r, p) => {
         const sittings = p.sittings;
         const stages = p.catStages;
-        const { bindings, child } = pin.of(r.vars({ stagedSittingLearner: pin.mapping }).stagedSittingLearner);
+        const { bindings, child } = pin.of(
+          r.vars({ stagedSittingLearner: pin.mapping }).stagedSittingLearner,
+        );
         const { stage } = r.vars({ stagedSitting: sittings }).stagedSitting;
         const arrived = r.vars({ catStage: stages }).catStage;
 
@@ -480,14 +482,13 @@ export const catStrataOf = perLevel((delivery: DeliveryLevel) => {
           .atom(sittings, { stage })
           .atom(stages, { s: arrived.s, section: arrived.section })
           .project({ child, s: arrived.s, section: arrived.section, stage });
-      },
-      ),
-      u.insert(
-        f.CatStageItem,
-        (r, p) => {
+      }),
+      u.insert(f.CatStageItem, (r, p) => {
         const sittings = p.sittings;
         const items = p.catStageItems;
-        const { bindings, child } = pin.of(r.vars({ stageItemSittingLearner: pin.mapping }).stageItemSittingLearner);
+        const { bindings, child } = pin.of(
+          r.vars({ stageItemSittingLearner: pin.mapping }).stageItemSittingLearner,
+        );
         const { stage } = r.vars({ stageItemSitting: sittings }).stageItemSitting;
         const listed = r.vars({ catStageItem: items }).catStageItem;
 
@@ -503,14 +504,13 @@ export const catStrataOf = perLevel((delivery: DeliveryLevel) => {
             section: listed.section,
             stage,
           });
-      },
-      ),
-      u.insert(
-        f.CatStageLength,
-        (r, p) => {
+      }),
+      u.insert(f.CatStageLength, (r, p) => {
         const sittings = p.sittings;
         const lengths = p.catStageLengths;
-        const { bindings, child } = pin.of(r.vars({ stageLengthSittingLearner: pin.mapping }).stageLengthSittingLearner);
+        const { bindings, child } = pin.of(
+          r.vars({ stageLengthSittingLearner: pin.mapping }).stageLengthSittingLearner,
+        );
         const { stage } = r.vars({ stageLengthSitting: sittings }).stageLengthSitting;
         const given = r.vars({ catStageLength: lengths }).catStageLength;
 
@@ -519,14 +519,13 @@ export const catStrataOf = perLevel((delivery: DeliveryLevel) => {
           .atom(sittings, { stage })
           .atom(lengths, { length: given.length, s: given.s, section: given.section })
           .project({ child, length: given.length, s: given.s, section: given.section, stage });
-      },
-      ),
-      u.insert(
-        f.CatSessionState,
-        (r, p) => {
+      }),
+      u.insert(f.CatSessionState, (r, p) => {
         const sittings = p.sittings;
         const states = p.catStates;
-        const { bindings, child } = pin.of(r.vars({ stateSittingLearner: pin.mapping }).stateSittingLearner);
+        const { bindings, child } = pin.of(
+          r.vars({ stateSittingLearner: pin.mapping }).stateSittingLearner,
+        );
         const { stage } = r.vars({ stateSitting: sittings }).stateSitting;
         const held = r.vars({ catState: states }).catState;
 
@@ -535,14 +534,13 @@ export const catStrataOf = perLevel((delivery: DeliveryLevel) => {
           .atom(sittings, { stage })
           .atom(states, { s: held.s, section: held.section, state: held.state })
           .project({ child, s: held.s, section: held.section, stage, state: held.state });
-      },
-      ),
-      u.insert(
-        f.CatSubmission,
-        (r, p) => {
+      }),
+      u.insert(f.CatSubmission, (r, p) => {
         const sittings = p.sittings;
         const submissions = p.catSubmissions;
-        const { bindings, child } = pin.of(r.vars({ submittingSittingLearner: pin.mapping }).submittingSittingLearner);
+        const { bindings, child } = pin.of(
+          r.vars({ submittingSittingLearner: pin.mapping }).submittingSittingLearner,
+        );
         const { stage } = r.vars({ submittingSitting: sittings }).submittingSitting;
         const submitted = r.vars({ catSubmission: submissions }).catSubmission;
 
@@ -561,14 +559,13 @@ export const catStrataOf = perLevel((delivery: DeliveryLevel) => {
             stage,
             takenAt: submitted.takenAt,
           });
-      },
-      ),
-      u.insert(
-        f.CatSubmissionClosing,
-        (r, p) => {
+      }),
+      u.insert(f.CatSubmissionClosing, (r, p) => {
         const sittings = p.sittings;
         const closings = p.catClosings;
-        const { bindings, child } = pin.of(r.vars({ closingSittingLearner: pin.mapping }).closingSittingLearner);
+        const { bindings, child } = pin.of(
+          r.vars({ closingSittingLearner: pin.mapping }).closingSittingLearner,
+        );
         const { stage } = r.vars({ closingSitting: sittings }).closingSitting;
         const closed = r.vars({ catClosing: closings }).catClosing;
 
@@ -577,14 +574,13 @@ export const catStrataOf = perLevel((delivery: DeliveryLevel) => {
           .atom(sittings, { stage })
           .atom(closings, { s: closed.s, section: closed.section })
           .project({ child, s: closed.s, section: closed.section, stage });
-      },
-      ),
-      u.insert(
-        f.CatSubmissionAnswer,
-        (r, p) => {
+      }),
+      u.insert(f.CatSubmissionAnswer, (r, p) => {
         const sittings = p.sittings;
         const answers = p.catAnswers;
-        const { bindings, child } = pin.of(r.vars({ answeredSittingLearner: pin.mapping }).answeredSittingLearner);
+        const { bindings, child } = pin.of(
+          r.vars({ answeredSittingLearner: pin.mapping }).answeredSittingLearner,
+        );
         const { stage } = r.vars({ answeredSitting: sittings }).answeredSitting;
         const answered = r.vars({ catAnswer: answers }).catAnswer;
 
@@ -593,14 +589,13 @@ export const catStrataOf = perLevel((delivery: DeliveryLevel) => {
           .atom(sittings, { stage })
           .atom(answers, { s: answered.s, section: answered.section })
           .project({ child, s: answered.s, section: answered.section, stage });
-      },
-      ),
-      u.insert(
-        f.CatOutcome,
-        (r, p) => {
+      }),
+      u.insert(f.CatOutcome, (r, p) => {
         const sittings = p.sittings;
         const outcomes = p.catOutcomes;
-        const { bindings, child } = pin.of(r.vars({ outcomeSittingLearner: pin.mapping }).outcomeSittingLearner);
+        const { bindings, child } = pin.of(
+          r.vars({ outcomeSittingLearner: pin.mapping }).outcomeSittingLearner,
+        );
         const { stage } = r.vars({ outcomeSitting: sittings }).outcomeSitting;
         const reported = r.vars({ catOutcome: outcomes }).catOutcome;
 
@@ -623,14 +618,13 @@ export const catStrataOf = perLevel((delivery: DeliveryLevel) => {
             section: reported.section,
             stage,
           });
-      },
-      ),
-      u.insert(
-        f.CatOutcomeItem,
-        (r, p) => {
+      }),
+      u.insert(f.CatOutcomeItem, (r, p) => {
         const sittings = p.sittings;
         const items = p.catOutcomeItems;
-        const { bindings, child } = pin.of(r.vars({ outcomeItemSittingLearner: pin.mapping }).outcomeItemSittingLearner);
+        const { bindings, child } = pin.of(
+          r.vars({ outcomeItemSittingLearner: pin.mapping }).outcomeItemSittingLearner,
+        );
         const { stage } = r.vars({ outcomeItemSitting: sittings }).outcomeItemSitting;
         const of = r.vars({ catOutcomeItem: items }).catOutcomeItem;
 
@@ -653,14 +647,13 @@ export const catStrataOf = perLevel((delivery: DeliveryLevel) => {
             section: of.section,
             stage,
           });
-      },
-      ),
-      u.insert(
-        f.CatOutcomeBaseType,
-        (r, p) => {
+      }),
+      u.insert(f.CatOutcomeBaseType, (r, p) => {
         const sittings = p.sittings;
         const types = p.catOutcomeBaseTypes;
-        const { bindings, child } = pin.of(r.vars({ outcomeTypeSittingLearner: pin.mapping }).outcomeTypeSittingLearner);
+        const { bindings, child } = pin.of(
+          r.vars({ outcomeTypeSittingLearner: pin.mapping }).outcomeTypeSittingLearner,
+        );
         const { stage } = r.vars({ outcomeTypeSitting: sittings }).outcomeTypeSitting;
         const typed = r.vars({ catOutcomeBaseType: types }).catOutcomeBaseType;
 
@@ -681,14 +674,13 @@ export const catStrataOf = perLevel((delivery: DeliveryLevel) => {
             section: typed.section,
             stage,
           });
-      },
-      ),
-      u.insert(
-        f.CatOutcomeView,
-        (r, p) => {
+      }),
+      u.insert(f.CatOutcomeView, (r, p) => {
         const sittings = p.sittings;
         const views = p.catOutcomeViews;
-        const { bindings, child } = pin.of(r.vars({ outcomeViewSittingLearner: pin.mapping }).outcomeViewSittingLearner);
+        const { bindings, child } = pin.of(
+          r.vars({ outcomeViewSittingLearner: pin.mapping }).outcomeViewSittingLearner,
+        );
         const { stage } = r.vars({ outcomeViewSitting: sittings }).outcomeViewSitting;
         const shown = r.vars({ catOutcomeView: views }).catOutcomeView;
 
@@ -696,15 +688,21 @@ export const catStrataOf = perLevel((delivery: DeliveryLevel) => {
           .atom(pin.mapping, bindings)
           .atom(sittings, { stage })
           .atom(views, { o: shown.o, s: shown.s, section: shown.section, view: shown.view })
-          .project({ child, o: shown.o, s: shown.s, section: shown.section, stage, view: shown.view });
-      },
-      ),
-      u.insert(
-        f.CatOutcomeInterpretation,
-        (r, p) => {
+          .project({
+            child,
+            o: shown.o,
+            s: shown.s,
+            section: shown.section,
+            stage,
+            view: shown.view,
+          });
+      }),
+      u.insert(f.CatOutcomeInterpretation, (r, p) => {
         const sittings = p.sittings;
         const texts = p.catOutcomeInterpretations;
-        const { bindings, child } = pin.of(r.vars({ interpretationSittingLearner: pin.mapping }).interpretationSittingLearner);
+        const { bindings, child } = pin.of(
+          r.vars({ interpretationSittingLearner: pin.mapping }).interpretationSittingLearner,
+        );
         const { stage } = r.vars({ interpretationSitting: sittings }).interpretationSitting;
         const read = r.vars({ catInterpretation: texts }).catInterpretation;
 
@@ -713,14 +711,14 @@ export const catStrataOf = perLevel((delivery: DeliveryLevel) => {
           .atom(sittings, { stage })
           .atom(texts, { o: read.o, s: read.s, section: read.section, text: read.text })
           .project({ child, o: read.o, s: read.s, section: read.section, stage, text: read.text });
-      },
-      ),
-      u.insert(
-        f.CatOutcomeLongInterpretation,
-        (r, p) => {
+      }),
+      u.insert(f.CatOutcomeLongInterpretation, (r, p) => {
         const sittings = p.sittings;
         const uris = p.catOutcomeLongInterpretations;
-        const { bindings, child } = pin.of(r.vars({ longInterpretationSittingLearner: pin.mapping }).longInterpretationSittingLearner);
+        const { bindings, child } = pin.of(
+          r.vars({ longInterpretationSittingLearner: pin.mapping })
+            .longInterpretationSittingLearner,
+        );
         const { stage } = r.vars({ longInterpretationSitting: sittings }).longInterpretationSitting;
         const read = r.vars({ catLongInterpretation: uris }).catLongInterpretation;
 
@@ -729,14 +727,13 @@ export const catStrataOf = perLevel((delivery: DeliveryLevel) => {
           .atom(sittings, { stage })
           .atom(uris, { o: read.o, s: read.s, section: read.section, uri: read.uri })
           .project({ child, o: read.o, s: read.s, section: read.section, stage, uri: read.uri });
-      },
-      ),
-      u.insert(
-        f.CatOutcomeNormalMaximum,
-        (r, p) => {
+      }),
+      u.insert(f.CatOutcomeNormalMaximum, (r, p) => {
         const sittings = p.sittings;
         const values = p.catOutcomeNormalMaximums;
-        const { bindings, child } = pin.of(r.vars({ normalMaximumSittingLearner: pin.mapping }).normalMaximumSittingLearner);
+        const { bindings, child } = pin.of(
+          r.vars({ normalMaximumSittingLearner: pin.mapping }).normalMaximumSittingLearner,
+        );
         const { stage } = r.vars({ normalMaximumSitting: sittings }).normalMaximumSitting;
         const bound = r.vars({ catNormalMaximum: values }).catNormalMaximum;
 
@@ -752,14 +749,13 @@ export const catStrataOf = perLevel((delivery: DeliveryLevel) => {
             stage,
             value: bound.value,
           });
-      },
-      ),
-      u.insert(
-        f.CatOutcomeNormalMinimum,
-        (r, p) => {
+      }),
+      u.insert(f.CatOutcomeNormalMinimum, (r, p) => {
         const sittings = p.sittings;
         const values = p.catOutcomeNormalMinimums;
-        const { bindings, child } = pin.of(r.vars({ normalMinimumSittingLearner: pin.mapping }).normalMinimumSittingLearner);
+        const { bindings, child } = pin.of(
+          r.vars({ normalMinimumSittingLearner: pin.mapping }).normalMinimumSittingLearner,
+        );
         const { stage } = r.vars({ normalMinimumSitting: sittings }).normalMinimumSitting;
         const bound = r.vars({ catNormalMinimum: values }).catNormalMinimum;
 
@@ -775,14 +771,13 @@ export const catStrataOf = perLevel((delivery: DeliveryLevel) => {
             stage,
             value: bound.value,
           });
-      },
-      ),
-      u.insert(
-        f.CatOutcomeMasteryValue,
-        (r, p) => {
+      }),
+      u.insert(f.CatOutcomeMasteryValue, (r, p) => {
         const sittings = p.sittings;
         const values = p.catOutcomeMasteryValues;
-        const { bindings, child } = pin.of(r.vars({ masterySittingLearner: pin.mapping }).masterySittingLearner);
+        const { bindings, child } = pin.of(
+          r.vars({ masterySittingLearner: pin.mapping }).masterySittingLearner,
+        );
         const { stage } = r.vars({ masterySitting: sittings }).masterySitting;
         const bound = r.vars({ catMasteryValue: values }).catMasteryValue;
 
@@ -798,14 +793,13 @@ export const catStrataOf = perLevel((delivery: DeliveryLevel) => {
             stage,
             value: bound.value,
           });
-      },
-      ),
-      u.insert(
-        f.CatOutcomeValue,
-        (r, p) => {
+      }),
+      u.insert(f.CatOutcomeValue, (r, p) => {
         const sittings = p.sittings;
         const values = p.catOutcomeValues;
-        const { bindings, child } = pin.of(r.vars({ outcomeValueSittingLearner: pin.mapping }).outcomeValueSittingLearner);
+        const { bindings, child } = pin.of(
+          r.vars({ outcomeValueSittingLearner: pin.mapping }).outcomeValueSittingLearner,
+        );
         const { stage } = r.vars({ outcomeValueSitting: sittings }).outcomeValueSitting;
         const held = r.vars({ catOutcomeValue: values }).catOutcomeValue;
 
@@ -828,14 +822,13 @@ export const catStrataOf = perLevel((delivery: DeliveryLevel) => {
             v: held.v,
             value: held.value,
           });
-      },
-      ),
-      u.insert(
-        f.CatOutcomeValueField,
-        (r, p) => {
+      }),
+      u.insert(f.CatOutcomeValueField, (r, p) => {
         const sittings = p.sittings;
         const fields = p.catOutcomeValueFields;
-        const { bindings, child } = pin.of(r.vars({ outcomeFieldSittingLearner: pin.mapping }).outcomeFieldSittingLearner);
+        const { bindings, child } = pin.of(
+          r.vars({ outcomeFieldSittingLearner: pin.mapping }).outcomeFieldSittingLearner,
+        );
         const { stage } = r.vars({ outcomeFieldSitting: sittings }).outcomeFieldSitting;
         const named = r.vars({ catOutcomeField: fields }).catOutcomeField;
 
@@ -858,14 +851,13 @@ export const catStrataOf = perLevel((delivery: DeliveryLevel) => {
             stage,
             v: named.v,
           });
-      },
-      ),
-      u.insert(
-        f.CatEngineContext,
-        (r, p) => {
+      }),
+      u.insert(f.CatEngineContext, (r, p) => {
         const sittings = p.sittings;
         const contexts = p.catContexts;
-        const { bindings, child } = pin.of(r.vars({ contextSittingLearner: pin.mapping }).contextSittingLearner);
+        const { bindings, child } = pin.of(
+          r.vars({ contextSittingLearner: pin.mapping }).contextSittingLearner,
+        );
         const { stage } = r.vars({ contextSitting: sittings }).contextSitting;
         const given = r.vars({ catContext: contexts }).catContext;
 
@@ -888,14 +880,13 @@ export const catStrataOf = perLevel((delivery: DeliveryLevel) => {
             sourceId: given.sourceId,
             stage,
           });
-      },
-      ),
-      u.insert(
-        f.CatOutcomeFeeds,
-        (r, p) => {
+      }),
+      u.insert(f.CatOutcomeFeeds, (r, p) => {
         const sittings = p.sittings;
         const feeds = p.catOutcomeFeeds;
-        const { bindings, child } = pin.of(r.vars({ feedSittingLearner: pin.mapping }).feedSittingLearner);
+        const { bindings, child } = pin.of(
+          r.vars({ feedSittingLearner: pin.mapping }).feedSittingLearner,
+        );
         const { stage } = r.vars({ feedSitting: sittings }).feedSitting;
         const fed = r.vars({ catOutcomeFeed: feeds }).catOutcomeFeed;
 
@@ -904,14 +895,13 @@ export const catStrataOf = perLevel((delivery: DeliveryLevel) => {
           .atom(sittings, { stage })
           .atom(feeds, { o: fed.o, s: fed.s, section: fed.section, target: fed.target })
           .project({ child, o: fed.o, s: fed.s, section: fed.section, stage, target: fed.target });
-      },
-      ),
-      u.insert(
-        f.CatOutcomeIgnored,
-        (r, p) => {
+      }),
+      u.insert(f.CatOutcomeIgnored, (r, p) => {
         const sittings = p.sittings;
         const causes = p.catOutcomeIgnored;
-        const { bindings, child } = pin.of(r.vars({ ignoredSittingLearner: pin.mapping }).ignoredSittingLearner);
+        const { bindings, child } = pin.of(
+          r.vars({ ignoredSittingLearner: pin.mapping }).ignoredSittingLearner,
+        );
         const { stage } = r.vars({ ignoredSitting: sittings }).ignoredSitting;
         const ignored = r.vars({ catOutcomeIgnored: causes }).catOutcomeIgnored;
 
@@ -932,14 +922,13 @@ export const catStrataOf = perLevel((delivery: DeliveryLevel) => {
             section: ignored.section,
             stage,
           });
-      },
-      ),
-      u.insert(
-        f.CatSessionEnd,
-        (r, p) => {
+      }),
+      u.insert(f.CatSessionEnd, (r, p) => {
         const sittings = p.sittings;
         const ends = p.catEnds;
-        const { bindings, child } = pin.of(r.vars({ endedSittingLearner: pin.mapping }).endedSittingLearner);
+        const { bindings, child } = pin.of(
+          r.vars({ endedSittingLearner: pin.mapping }).endedSittingLearner,
+        );
         const { stage } = r.vars({ endedSitting: sittings }).endedSitting;
         const ended = r.vars({ catEnd: ends }).catEnd;
 
@@ -948,14 +937,13 @@ export const catStrataOf = perLevel((delivery: DeliveryLevel) => {
           .atom(sittings, { stage })
           .atom(ends, { by: ended.by, s: ended.s, section: ended.section })
           .project({ by: ended.by, child, s: ended.s, section: ended.section, stage });
-      },
-      ),
-      u.insert(
-        f.CatSessionAbort,
-        (r, p) => {
+      }),
+      u.insert(f.CatSessionAbort, (r, p) => {
         const sittings = p.sittings;
         const aborts = p.catAborts;
-        const { bindings, child } = pin.of(r.vars({ abortedSittingLearner: pin.mapping }).abortedSittingLearner);
+        const { bindings, child } = pin.of(
+          r.vars({ abortedSittingLearner: pin.mapping }).abortedSittingLearner,
+        );
         const { stage } = r.vars({ abortedSitting: sittings }).abortedSitting;
         const aborted = r.vars({ catAbort: aborts }).catAbort;
 
@@ -964,14 +952,13 @@ export const catStrataOf = perLevel((delivery: DeliveryLevel) => {
           .atom(sittings, { stage })
           .atom(aborts, { section: aborted.section })
           .project({ child, section: aborted.section, stage });
-      },
-      ),
-      u.insert(
-        f.CatSessionIncident,
-        (r, p) => {
+      }),
+      u.insert(f.CatSessionIncident, (r, p) => {
         const sittings = p.sittings;
         const incidents = p.catIncidents;
-        const { bindings, child } = pin.of(r.vars({ incidentSittingLearner: pin.mapping }).incidentSittingLearner);
+        const { bindings, child } = pin.of(
+          r.vars({ incidentSittingLearner: pin.mapping }).incidentSittingLearner,
+        );
         const { stage } = r.vars({ incidentSitting: sittings }).incidentSitting;
         const met = r.vars({ catIncident: incidents }).catIncident;
 
@@ -992,14 +979,13 @@ export const catStrataOf = perLevel((delivery: DeliveryLevel) => {
             section: met.section,
             stage,
           });
-      },
-      ),
-      u.insert(
-        f.CatSessionIncidentStatus,
-        (r, p) => {
+      }),
+      u.insert(f.CatSessionIncidentStatus, (r, p) => {
         const sittings = p.sittings;
         const statuses = p.catIncidentStatuses;
-        const { bindings, child } = pin.of(r.vars({ statusSittingLearner: pin.mapping }).statusSittingLearner);
+        const { bindings, child } = pin.of(
+          r.vars({ statusSittingLearner: pin.mapping }).statusSittingLearner,
+        );
         const { stage } = r.vars({ statusSitting: sittings }).statusSitting;
         const status = r.vars({ catIncidentStatus: statuses }).catIncidentStatus;
 
@@ -1020,14 +1006,13 @@ export const catStrataOf = perLevel((delivery: DeliveryLevel) => {
             severity: status.severity,
             stage,
           });
-      },
-      ),
-      u.insert(
-        f.CatSessionIncidentMinor,
-        (r, p) => {
+      }),
+      u.insert(f.CatSessionIncidentMinor, (r, p) => {
         const sittings = p.sittings;
         const minors = p.catIncidentMinors;
-        const { bindings, child } = pin.of(r.vars({ minorSittingLearner: pin.mapping }).minorSittingLearner);
+        const { bindings, child } = pin.of(
+          r.vars({ minorSittingLearner: pin.mapping }).minorSittingLearner,
+        );
         const { stage } = r.vars({ minorSitting: sittings }).minorSitting;
         const minor = r.vars({ catIncidentMinor: minors }).catIncidentMinor;
 
@@ -1050,14 +1035,13 @@ export const catStrataOf = perLevel((delivery: DeliveryLevel) => {
             stage,
             value: minor.value,
           });
-      },
-      ),
-      u.insert(
-        f.CatSessionIncidentDescription,
-        (r, p) => {
+      }),
+      u.insert(f.CatSessionIncidentDescription, (r, p) => {
         const sittings = p.sittings;
         const texts = p.catIncidentDescriptions;
-        const { bindings, child } = pin.of(r.vars({ descriptionSittingLearner: pin.mapping }).descriptionSittingLearner);
+        const { bindings, child } = pin.of(
+          r.vars({ descriptionSittingLearner: pin.mapping }).descriptionSittingLearner,
+        );
         const { stage } = r.vars({ descriptionSitting: sittings }).descriptionSitting;
         const described = r.vars({ catIncidentDescription: texts }).catIncidentDescription;
 
@@ -1072,14 +1056,13 @@ export const catStrataOf = perLevel((delivery: DeliveryLevel) => {
             stage,
             text: described.text,
           });
-      },
-      ),
-      u.insert(
-        f.CatSessionIncidentInvalid,
-        (r, p) => {
+      }),
+      u.insert(f.CatSessionIncidentInvalid, (r, p) => {
         const sittings = p.sittings;
         const invalids = p.catIncidentInvalids;
-        const { bindings, child } = pin.of(r.vars({ invalidSittingLearner: pin.mapping }).invalidSittingLearner);
+        const { bindings, child } = pin.of(
+          r.vars({ invalidSittingLearner: pin.mapping }).invalidSittingLearner,
+        );
         const { stage } = r.vars({ invalidSitting: sittings }).invalidSitting;
         const broken = r.vars({ catIncidentInvalid: invalids }).catIncidentInvalid;
 
@@ -1088,14 +1071,13 @@ export const catStrataOf = perLevel((delivery: DeliveryLevel) => {
           .atom(sittings, { stage })
           .atom(invalids, { i: broken.i, rule: broken.rule, section: broken.section })
           .project({ child, i: broken.i, rule: broken.rule, section: broken.section, stage });
-      },
-      ),
-      u.insert(
-        f.MemberPlace,
-        (r, p) => {
+      }),
+      u.insert(f.MemberPlace, (r, p) => {
         const sittings = p.sittings;
         const places = p.catPlaces;
-        const { bindings, child } = pin.of(r.vars({ placingSittingLearner: pin.mapping }).placingSittingLearner);
+        const { bindings, child } = pin.of(
+          r.vars({ placingSittingLearner: pin.mapping }).placingSittingLearner,
+        );
         const { stage } = r.vars({ placingSitting: sittings }).placingSitting;
         const placed = r.vars({ catPlace: places }).catPlace;
 
@@ -1121,17 +1103,20 @@ export const catStrataOf = perLevel((delivery: DeliveryLevel) => {
             section: placed.section,
             stage,
           });
-      },
-      ),
-      u.insert(
-        f.ShuffleRank,
-        (r, p) => {
+      }),
+      u.insert(f.ShuffleRank, (r, p) => {
         const sittings = p.sittings;
         const ranks = p.catRanks;
-        const { bindings, child } = pin.of(r.vars({ rankingSittingLearner: pin.mapping }).rankingSittingLearner);
+        const { bindings, child } = pin.of(
+          r.vars({ rankingSittingLearner: pin.mapping }).rankingSittingLearner,
+        );
         const { stage } = r.vars({ rankingSitting: sittings }).rankingSitting;
         const ranked = r.vars({ catRank: ranks }).catRank;
-        const { package: pkg, path: test, seed: decision } = r.vars({ rankingTest: f.TestSession }).rankingTest;
+        const {
+          package: pkg,
+          path: test,
+          seed: decision,
+        } = r.vars({ rankingTest: f.TestSession }).rankingTest;
         const { item } = r.vars({ rankedMember: f.TestMember }).rankedMember;
 
         return r
@@ -1166,14 +1151,23 @@ export const catStrataOf = perLevel((delivery: DeliveryLevel) => {
             section: ranked.section,
             stage,
           });
-      },
-      ),
+      }),
     ]);
-  const reports = g.transition(delivery.layer).params({ catItemOutcomeLatest: g.relationParam(headings.itemOutcomeLatest), catReported: g.relationParam(headings.reported), catTestOutcomeLatest: g.relationParam(headings.testOutcomeLatest), sittings: g.relationParam(sittingHeading) }).changes((u) => [u.insert(f.CatSubmissionAttempt,
-      (r, p) => {
+  const reports = g
+    .transition(delivery.layer)
+    .params({
+      catItemOutcomeLatest: g.relationParam(headings.itemOutcomeLatest),
+      catReported: g.relationParam(headings.reported),
+      catTestOutcomeLatest: g.relationParam(headings.testOutcomeLatest),
+      sittings: g.relationParam(sittingHeading),
+    })
+    .changes((u) => [
+      u.insert(f.CatSubmissionAttempt, (r, p) => {
         const sittings = p.sittings;
         const reported = p.catReported;
-        const { bindings, child } = pin.of(r.vars({ reportingSittingLearner: pin.mapping }).reportingSittingLearner);
+        const { bindings, child } = pin.of(
+          r.vars({ reportingSittingLearner: pin.mapping }).reportingSittingLearner,
+        );
         const { stage } = r.vars({ reportingSitting: sittings }).reportingSitting;
         const item = r.vars({ catReportedItem: reported }).catReportedItem;
         const { at } = r.vars({ reportedAttempt: f.LatestAttempt }).reportedAttempt;
@@ -1199,13 +1193,13 @@ export const catStrataOf = perLevel((delivery: DeliveryLevel) => {
             section: item.section,
             stage,
           });
-      },
-    ),
-    u.put(f.CatTestOutcomeLatest,
-      (r, p) => {
+      }),
+      u.put(f.CatTestOutcomeLatest, (r, p) => {
         const sittings = p.sittings;
         const latest = p.catTestOutcomeLatest;
-        const { bindings, child } = pin.of(r.vars({ testLatestSittingLearner: pin.mapping }).testLatestSittingLearner);
+        const { bindings, child } = pin.of(
+          r.vars({ testLatestSittingLearner: pin.mapping }).testLatestSittingLearner,
+        );
         const { stage } = r.vars({ testLatestSitting: sittings }).testLatestSitting;
         const last = r.vars({ catTestLatest: latest }).catTestLatest;
 
@@ -1221,13 +1215,13 @@ export const catStrataOf = perLevel((delivery: DeliveryLevel) => {
             stage,
             target: last.target,
           });
-      },
-    ),
-    u.put(f.CatItemOutcomeLatest,
-      (r, p) => {
+      }),
+      u.put(f.CatItemOutcomeLatest, (r, p) => {
         const sittings = p.sittings;
         const latest = p.catItemOutcomeLatest;
-        const { bindings, child } = pin.of(r.vars({ itemLatestSittingLearner: pin.mapping }).itemLatestSittingLearner);
+        const { bindings, child } = pin.of(
+          r.vars({ itemLatestSittingLearner: pin.mapping }).itemLatestSittingLearner,
+        );
         const { stage } = r.vars({ itemLatestSitting: sittings }).itemLatestSitting;
         const last = r.vars({ catItemLatest: latest }).catItemLatest;
 
@@ -1252,8 +1246,8 @@ export const catStrataOf = perLevel((delivery: DeliveryLevel) => {
             stage,
             target: last.target,
           });
-      },
-    )]);
+      }),
+    ]);
 
   const built = { facts, reports } as const;
 

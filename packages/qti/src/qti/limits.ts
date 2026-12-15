@@ -17,9 +17,7 @@ import { regex } from "arkregex";
 import { Option, Result, Schema } from "effect";
 import * as gRun from "@bjornpagen/grizzle/run";
 
-
-
-import { textBounds, entryPathSource } from "#qti/qti/limits.schema.ts"
+import { textBounds, entryPathSource } from "#qti/qti/limits.schema.ts";
 /**
  * The bytes a package's name holds in every key: a SHA-256 digest's 32 ({@link PackageName}).
  *
@@ -34,10 +32,6 @@ import { textBounds, entryPathSource } from "#qti/qti/limits.schema.ts"
  */
 export const nameBytes = 32;
 
-
-
-
-
 /**
  * The byte bound a field's declaration states ({@link boundedText}), none for a field that states
  * none.
@@ -47,18 +41,6 @@ export const nameBytes = 32;
  */
 export const textBoundOf = (field: object): Option.Option<number> =>
   Option.fromUndefinedOr(textBounds.get(field));
-
-
-
-
-
-
-
-
-
-
-
-
 
 /**
  * {@link entryPathSource} as a JavaScript host reads it, with the `u` flag as PostgreSQL reads it.
@@ -153,10 +135,6 @@ export const parsePackagePath = (text: string): Result.Result<PackagePath, strin
     onNone: () => Result.succeed(PackagePath.make(text, { disableChecks: true })),
     onSome: Result.fail,
   });
-
-
-
-
 
 /**
  * The encoder {@link utf8Length} counts with.

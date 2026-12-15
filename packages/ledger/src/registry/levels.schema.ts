@@ -1,10 +1,11 @@
 /**
- * The registry over an installation's QTI levels (`registryOf`, `#ledger/registry/levels.schema.ts`):
- * its roster's constants and the views over pantry's content that read them.
+ * The registry over an installation's QTI levels (`registryOf`,
+ * `#ledger/registry/levels.schema.ts`): its roster's constants and the views over pantry's content
+ * that read them.
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema"
+import * as g from "@bjornpagen/grizzle/schema";
 import { type Declaration, layerName, levelOver } from "@qti-pie/qti/level.schema.ts";
 import {
   BaseType,
@@ -64,7 +65,6 @@ export const formKinds = [
   { form: "essay", kind: "variable" },
 ] as const;
 
-
 /**
  * The registry over an installation's QTI levels: two levels of grizzle's, each a PostgreSQL schema
  * of its own (README, "Levels"), since a derived relation reads only the levels below its own
@@ -114,9 +114,9 @@ export const formKinds = [
  *   ledger's `RubricVersion`), never the roster's.
  * @param root - The installation's root, which names its layers (`${root}_registry_roster`,
  *   `${root}_registry`).
- * @returns The registry's level, over the roster's, with `declarations`: its base's, the roster's layer, its own,
- *   and every query its relations read, what the instantiating module exports in its one array of every level's
- *   declarations, so grizzle's descOf reaches each.
+ * @returns The registry's level, over the roster's, with `declarations`: its base's, the roster's
+ *   layer, its own, and every query its relations read, what the instantiating module exports in
+ *   its one array of every level's declarations, so grizzle's descOf reaches each.
  */
 export const registryOf = <const Root extends string>(
   root: Root,
@@ -137,8 +137,8 @@ export const registryOf = <const Root extends string>(
   /**
    * The registered classes, by their names: a later class appends, since codes are history.
    *
-   * PENDING(N-SURFACE: empty enumeration, lands Wed 16 Dec 04:00Z): an empty roster makes this an uninhabited
-   * type, whose relations are empty by construction; no branching on roster size.
+   * PENDING(N-SURFACE: empty enumeration, lands Wed 16 Dec 04:00Z): an empty roster makes this an
+   * uninhabited type, whose relations are empty by construction; no branching on roster size.
    */
   const OperatorClass = g.enumeration(
     "OperatorClass",
@@ -154,20 +154,17 @@ export const registryOf = <const Root extends string>(
   /**
    * The names a registered contract gives its operands and its record result's fields, each once.
    *
-   * PENDING(N-SURFACE: empty enumeration, lands Wed 16 Dec 04:00Z): an empty roster makes this an uninhabited
-   * type, whose relations are empty by construction; no branching on roster size.
+   * PENDING(N-SURFACE: empty enumeration, lands Wed 16 Dec 04:00Z): an empty roster makes this an
+   * uninhabited type, whose relations are empty by construction; no branching on roster size.
    */
-  const ContractName = g.enumeration(
-    "ContractName",
-    [
-      ...new Set([
-        ...roster.operators.flatMap(({ operands }) => operands.map(({ name }) => name)),
-        ...roster.operators.flatMap(({ result }) =>
-          result.cardinality === "record" ? result.fields.map(({ field }) => field) : [],
-        ),
-      ]),
-    ],
-  );
+  const ContractName = g.enumeration("ContractName", [
+    ...new Set([
+      ...roster.operators.flatMap(({ operands }) => operands.map(({ name }) => name)),
+      ...roster.operators.flatMap(({ result }) =>
+        result.cardinality === "record" ? result.fields.map(({ field }) => field) : [],
+      ),
+    ]),
+  ]);
 
   /**
    * How an operand must be written beyond its type (`#registry/contract.ts`, `OperandForm`).
@@ -195,8 +192,8 @@ export const registryOf = <const Root extends string>(
    * The machine graders at their versions, in roster order: a later version appends, and a class's
    * last is in force.
    *
-   * PENDING(N-SURFACE: empty enumeration, lands Wed 16 Dec 04:00Z): an empty roster makes this an uninhabited
-   * type, whose relations are empty by construction; no branching on roster size.
+   * PENDING(N-SURFACE: empty enumeration, lands Wed 16 Dec 04:00Z): an empty roster makes this an
+   * uninhabited type, whose relations are empty by construction; no branching on roster size.
    */
   const GraderVersion = g.enumeration(
     "GraderVersion",
@@ -215,8 +212,8 @@ export const registryOf = <const Root extends string>(
    * engine appends, since codes are history (docs/cat/resources.md, `CatEngine`). A name is the
    * deployment's own and is never sent: an engine's identity in CAT is its ref's href.
    *
-   * PENDING(N-SURFACE: empty enumeration, lands Wed 16 Dec 04:00Z): an empty roster makes this an uninhabited
-   * type, whose relations are empty by construction; no branching on roster size.
+   * PENDING(N-SURFACE: empty enumeration, lands Wed 16 Dec 04:00Z): an empty roster makes this an
+   * uninhabited type, whose relations are empty by construction; no branching on roster size.
    */
   const CatEngine = g.enumeration(
     "CatEngine",
@@ -228,8 +225,8 @@ export const registryOf = <const Root extends string>(
    * relation's key is closed ids, so {@link CatEngineRef} is keyed by an href's roster term and
    * holds its text beside it.
    *
-   * PENDING(N-SURFACE: empty enumeration, lands Wed 16 Dec 04:00Z): an empty roster makes this an uninhabited
-   * type, whose relations are empty by construction; no branching on roster size.
+   * PENDING(N-SURFACE: empty enumeration, lands Wed 16 Dec 04:00Z): an empty roster makes this an
+   * uninhabited type, whose relations are empty by construction; no branching on roster size.
    */
   const CatEngineHref = g.enumeration(
     "CatEngineHref",
@@ -478,8 +475,14 @@ export const registryOf = <const Root extends string>(
         (cardinality): cardinality is Exclude<typeof cardinality, "any"> => cardinality !== "any",
       )
       .flatMap((cardinality) => [
-        { cardinality: SlotCardinality.one.of(cardinality), value: ValueCardinality.one.of(cardinality) },
-        { cardinality: SlotCardinality.one.of(cardinality), value: ValueCardinality.one.of("unknown") },
+        {
+          cardinality: SlotCardinality.one.of(cardinality),
+          value: ValueCardinality.one.of(cardinality),
+        },
+        {
+          cardinality: SlotCardinality.one.of(cardinality),
+          value: ValueCardinality.one.of("unknown"),
+        },
       ]),
   );
 
@@ -490,10 +493,16 @@ export const registryOf = <const Root extends string>(
     "FormKind",
     { form: OperandForm.one, kind: OperandKind.one },
     (r) => [r.form, r.kind],
-    formKinds.map(({ form, kind }) => ({ form: OperandForm.one.of(form), kind: OperandKind.one.of(kind) })),
+    formKinds.map(({ form, kind }) => ({
+      form: OperandForm.one.of(form),
+      kind: OperandKind.one.of(kind),
+    })),
   );
 
-  const RegistryRoster = levelOver(layerName(root, "registryRoster"), [qti], [
+  const RegistryRoster = levelOver(
+    layerName(root, "registryRoster"),
+    [qti],
+    [
       CustomOperator,
       DefinitionClass,
       OperatorResultValue,
@@ -506,7 +515,9 @@ export const registryOf = <const Root extends string>(
       FitCardinality,
       FormKind,
       CatEngineRef,
-    ], []);
+    ],
+    [],
+  );
 
   /**
    * Each `qti-custom-operator` whose `definition` is a registered URI, by its place, with that
@@ -514,7 +525,12 @@ export const registryOf = <const Root extends string>(
    * the operator writes one.
    */
   const operatorDefinitions = g.query("operatorDefinitions", RegistryRoster.layer).rule((r) => {
-    const { package: pkg, path, start, definition } = r.vars({ definition: CustomOperatorDefinition }).definition;
+    const {
+      package: pkg,
+      path,
+      start,
+      definition,
+    } = r.vars({ definition: CustomOperatorDefinition }).definition;
     const { class: operatorClass } = r.vars({ registered: CustomOperator }).registered;
 
     return r
@@ -529,7 +545,12 @@ export const registryOf = <const Root extends string>(
    * and its element children's count, each pantry's `CustomOperatorCall`'s.
    */
   const boundOperators = g.query("boundOperators", RegistryRoster.layer).rule((r) => {
-    const { class: operatorClass, package: pkg, path, start } = r.vars({ bound: operatorDefinitions.bind({}) }).bound;
+    const {
+      class: operatorClass,
+      package: pkg,
+      path,
+      start,
+    } = r.vars({ bound: operatorDefinitions.bind({}) }).bound;
     const { name, source } = r.vars({ registered: CustomOperator }).registered;
     const { elementChildren, language } = r.vars({ operator: CustomOperatorCall }).operator;
 
@@ -544,7 +565,15 @@ export const registryOf = <const Root extends string>(
         path,
         start,
       })
-      .project({ class: operatorClass, elementChildren, language, package: pkg, path, source, start });
+      .project({
+        class: operatorClass,
+        elementChildren,
+        language,
+        package: pkg,
+        path,
+        source,
+        start,
+      });
   });
 
   /**
@@ -552,7 +581,12 @@ export const registryOf = <const Root extends string>(
    * form.
    */
   const operandSlots = g.query("operandSlots", RegistryRoster.layer).rule((r) => {
-    const { class: operatorClass, package: pkg, path, start } = r.vars({ bound: boundOperators.bind({}) }).bound;
+    const {
+      class: operatorClass,
+      package: pkg,
+      path,
+      start,
+    } = r.vars({ bound: boundOperators.bind({}) }).bound;
     const { baseType, cardinality, form, operand, rank } = r.vars({ slot: OperatorOperand }).slot;
 
     return r
@@ -607,12 +641,20 @@ export const registryOf = <const Root extends string>(
       })
       .select(
         g.or(
-          g.and(g.ne(baseType, SlotBase.value.any), g.not(g.constantHas(FitBase, { baseType: baseType, value: valueBase }))),
+          g.and(
+            g.ne(baseType, SlotBase.value.any),
+            g.not(g.constantHas(FitBase, { baseType: baseType, value: valueBase })),
+          ),
           g.and(
             g.ne(cardinality, SlotCardinality.value.any),
-            g.not(g.constantHas(FitCardinality, { cardinality: cardinality, value: valueCardinality })),
+            g.not(
+              g.constantHas(FitCardinality, { cardinality: cardinality, value: valueCardinality }),
+            ),
           ),
-          g.and(g.ne(form, OperandForm.value.any), g.not(g.constantHas(FormKind, { form: form, kind: kind }))),
+          g.and(
+            g.ne(form, OperandForm.value.any),
+            g.not(g.constantHas(FormKind, { form: form, kind: kind })),
+          ),
         ),
       )
       .project({ operator: start, package: pkg, path, rank });
@@ -653,12 +695,20 @@ export const registryOf = <const Root extends string>(
         start: operand,
       })
       .select(
-        g.and(g.or(g.eq(baseType, SlotBase.value.any), g.constantHas(FitBase, { baseType: baseType, value: valueBase })),
-        g.or(
-          g.eq(cardinality, SlotCardinality.value.any),
-          g.constantHas(FitCardinality, { cardinality: cardinality, value: valueCardinality }),
+        g.and(
+          g.or(
+            g.eq(baseType, SlotBase.value.any),
+            g.constantHas(FitBase, { baseType: baseType, value: valueBase }),
+          ),
+          g.or(
+            g.eq(cardinality, SlotCardinality.value.any),
+            g.constantHas(FitCardinality, { cardinality: cardinality, value: valueCardinality }),
+          ),
+          g.or(
+            g.eq(form, OperandForm.value.any),
+            g.constantHas(FormKind, { form: form, kind: kind }),
+          ),
         ),
-        g.or(g.eq(form, OperandForm.value.any), g.constantHas(FormKind, { form: form, kind: kind }))),
       )
       .project({ form, operand, operator: start, package: pkg, path, rank });
   });
@@ -670,11 +720,22 @@ export const registryOf = <const Root extends string>(
    * (`Interaction`).
    */
   const essayOperands = g.query("essayOperands", RegistryRoster.layer).rule((r) => {
-    const { operator, package: pkg, path, rank } = r.vars({ fitted: fittedOperands.bind({}) }).fitted;
+    const {
+      operator,
+      package: pkg,
+      path,
+      rank,
+    } = r.vars({ fitted: fittedOperands.bind({}) }).fitted;
     const { identifier } = r.vars({ reference: OperandVariable }).reference;
 
     return r
-      .atom(fittedOperands.bind({}), { form: OperandForm.value.essay, operator, package: pkg, path, rank })
+      .atom(fittedOperands.bind({}), {
+        form: OperandForm.value.essay,
+        operator,
+        package: pkg,
+        path,
+        rank,
+      })
       .atom(OperandVariable, { identifier, operator, package: pkg, path, rank })
       .atom(DeclarationName, {
         declarationKind: "response",
@@ -696,11 +757,22 @@ export const registryOf = <const Root extends string>(
    * (pantry's `OperandVariable`) of one.
    */
   const defaultOperands = g.query("defaultOperands", RegistryRoster.layer).rule((r) => {
-    const { operator, package: pkg, path, rank } = r.vars({ fitted: fittedOperands.bind({}) }).fitted;
+    const {
+      operator,
+      package: pkg,
+      path,
+      rank,
+    } = r.vars({ fitted: fittedOperands.bind({}) }).fitted;
     const { identifier } = r.vars({ reference: OperandVariable }).reference;
 
     return r
-      .atom(fittedOperands.bind({}), { form: OperandForm.value.default, operator, package: pkg, path, rank })
+      .atom(fittedOperands.bind({}), {
+        form: OperandForm.value.default,
+        operator,
+        package: pkg,
+        path,
+        rank,
+      })
       .atom(OperandVariable, { identifier, operator, package: pkg, path, rank })
       .atom(DeclarationName, {
         declarationKind: "outcome",
@@ -724,161 +796,197 @@ export const registryOf = <const Root extends string>(
       const { package: pkg, path, rank, start } = r.vars({ slot: operandSlots.bind({}) }).slot;
 
       return r
-        .atom(operandSlots.bind({}), { form: OperandForm.one.of(form), package: pkg, path, rank, start })
+        .atom(operandSlots.bind({}), {
+          form: OperandForm.one.of(form),
+          package: pkg,
+          path,
+          rank,
+          start,
+        })
         .select(r.antijoin(filled.bind({}), { operator: start, package: pkg, path, rank }))
         .project({ package: pkg, path, reason: ProfileReason.one.of(reason), start });
     });
 
-  /** The essay and default operand slots no operand fills, each a query of OutsideProfile's arm. */
+  /**
+   * The essay and default operand slots no operand fills, each a query of OutsideProfile's arm.
+   */
   const unfilledEssayQuery = unfilled("unfilledEssays", "essay", essayOperands, "essayOperand");
-  const unfilledDefaultQuery = unfilled("unfilledDefaults", "default", defaultOperands, "defaultOperand");
+  const unfilledDefaultQuery = unfilled(
+    "unfilledDefaults",
+    "default",
+    defaultOperands,
+    "defaultOperand",
+  );
   const unfilledEssays = unfilledEssayQuery.bind({});
   const unfilledDefaults = unfilledDefaultQuery.bind({});
 
   /**
-   * The rules of OutsideProfile, one per arm of its union. The literal-member arm reads only the operand kinds that
-   * hold members, a `qti-multiple` and a `qti-ordered`, whose literal form holds only base values.
+   * The rules of OutsideProfile, one per arm of its union. The literal-member arm reads only the
+   * operand kinds that hold members, a `qti-multiple` and a `qti-ordered`, whose literal form holds
+   * only base values.
    */
   const OutsideProfileRules = g
-      .query("OutsideProfileRules", RegistryRoster.layer)
-      .rule((r) => {
-        const { package: pkg, path, start } = r.vars({ operator: CustomOperatorCall }).operator;
+    .query("OutsideProfileRules", RegistryRoster.layer)
+    .rule((r) => {
+      const { package: pkg, path, start } = r.vars({ operator: CustomOperatorCall }).operator;
 
-        return r
-          .atom(CustomOperatorCall, { package: pkg, path, start })
-          .select(r.antijoin(operatorDefinitions.bind({}), { package: pkg, path, start }))
-          .project({
-            package: pkg,
-            path,
-            reason: ProfileReason.value.unregisteredOperator,
-            start,
-          });
-      })
-      .rule((r) => {
-        const { package: pkg, path, start } = r.vars({ registered: operatorDefinitions.bind({}) }).registered;
+      return r
+        .atom(CustomOperatorCall, { package: pkg, path, start })
+        .select(r.antijoin(operatorDefinitions.bind({}), { package: pkg, path, start }))
+        .project({
+          package: pkg,
+          path,
+          reason: ProfileReason.value.unregisteredOperator,
+          start,
+        });
+    })
+    .rule((r) => {
+      const {
+        package: pkg,
+        path,
+        start,
+      } = r.vars({ registered: operatorDefinitions.bind({}) }).registered;
 
-        return r
-          .atom(operatorDefinitions.bind({}), { package: pkg, path, start })
-          .select(r.antijoin(boundOperators.bind({}), { package: pkg, path, start }))
-          .project({ package: pkg, path, reason: ProfileReason.value.operatorClass, start });
-      })
-      .rule((r) => {
-        const {
+      return r
+        .atom(operatorDefinitions.bind({}), { package: pkg, path, start })
+        .select(r.antijoin(boundOperators.bind({}), { package: pkg, path, start }))
+        .project({ package: pkg, path, reason: ProfileReason.value.operatorClass, start });
+    })
+    .rule((r) => {
+      const {
+        class: operatorClass,
+        elementChildren,
+        package: pkg,
+        path,
+        start,
+      } = r.vars({ bound: boundOperators.bind({}) }).bound;
+      const { arity } = r.vars({ declared: CustomOperator }).declared;
+
+      return r
+        .atom(boundOperators.bind({}), {
           class: operatorClass,
           elementChildren,
           package: pkg,
           path,
           start,
-        } = r.vars({ bound: boundOperators.bind({}) }).bound;
-        const { arity } = r.vars({ declared: CustomOperator }).declared;
+        })
+        .atom(CustomOperator, { arity, class: operatorClass })
+        .select(g.ne(elementChildren, arity))
+        .project({ package: pkg, path, reason: ProfileReason.value.operatorArity, start });
+    })
+    .rule((r) => {
+      const { package: pkg, path, start } = r.vars({ attribute: CustomOperatorCall }).attribute;
 
-        return r
-          .atom(boundOperators.bind({}), {
-            class: operatorClass,
-            elementChildren,
-            package: pkg,
-            path,
-            start,
-          })
-          .atom(CustomOperator, { arity, class: operatorClass })
-          .select(g.ne(elementChildren, arity))
-          .project({ package: pkg, path, reason: ProfileReason.value.operatorArity, start });
-      })
-      .rule((r) => {
-        const { package: pkg, path, start } = r.vars({ attribute: CustomOperatorCall }).attribute;
+      return r
+        .atom(CustomOperatorCall, { hasOpenAttribute: true, package: pkg, path, start })
+        .project({ package: pkg, path, reason: ProfileReason.value.operatorAttribute, start });
+    })
+    .rule((r) => {
+      const {
+        operator: start,
+        package: pkg,
+        path,
+        rank,
+      } = r.vars({ misfit: misfitOperands.bind({}) }).misfit;
 
-        return r
-          .atom(CustomOperatorCall, { hasOpenAttribute: true, package: pkg, path, start })
-          .project({ package: pkg, path, reason: ProfileReason.value.operatorAttribute, start });
-      })
-      .rule((r) => {
-        const { operator: start, package: pkg, path, rank } = r.vars({ misfit: misfitOperands.bind({}) }).misfit;
+      return r
+        .atom(misfitOperands.bind({}), { operator: start, package: pkg, path, rank })
+        .project({ package: pkg, path, reason: ProfileReason.value.operandType, start });
+    })
+    .rule((r) => {
+      const { package: pkg, path, rank, start } = r.vars({ slot: operandSlots.bind({}) }).slot;
 
-        return r
-          .atom(misfitOperands.bind({}), { operator: start, package: pkg, path, rank })
-          .project({ package: pkg, path, reason: ProfileReason.value.operandType, start });
-      })
-      .rule((r) => {
-        const { package: pkg, path, rank, start } = r.vars({ slot: operandSlots.bind({}) }).slot;
+      return r
+        .atom(operandSlots.bind({}), { package: pkg, path, rank, start })
+        .select(r.antijoin(CustomOperatorOperand, { operator: start, package: pkg, path, rank }))
+        .project({ package: pkg, path, reason: ProfileReason.value.operandType, start });
+    })
+    .rule((r) => {
+      const { package: pkg, path, reason, start } = r.vars({ essay: unfilledEssays }).essay;
 
-        return r
-          .atom(operandSlots.bind({}), { package: pkg, path, rank, start })
-          .select(r.antijoin(CustomOperatorOperand, { operator: start, package: pkg, path, rank }))
-          .project({ package: pkg, path, reason: ProfileReason.value.operandType, start });
-      })
-      .rule((r) => {
-        const {
+      return r
+        .atom(unfilledEssays, {
           package: pkg,
           path,
           reason,
           start,
-        } = r.vars({ essay: unfilledEssays }).essay;
+        })
+        .project({ package: pkg, path, reason, start });
+    })
+    .rule((r) => {
+      const { package: pkg, path, reason, start } = r.vars({ default: unfilledDefaults }).default;
 
-        return r
-          .atom(unfilledEssays, {
-            package: pkg,
-            path,
-            reason,
-            start,
-          })
-          .project({ package: pkg, path, reason, start });
-      })
-      .rule((r) => {
-        const {
+      return r
+        .atom(unfilledDefaults, {
           package: pkg,
           path,
           reason,
           start,
-        } = r.vars({ default: unfilledDefaults }).default;
+        })
+        .project({ package: pkg, path, reason, start });
+    })
+    .rule((r) => {
+      const {
+        operator,
+        package: pkg,
+        path,
+        rank,
+      } = r.vars({ fitted: fittedOperands.bind({}) }).fitted;
+      const { kind } = r.vars({ container: CustomOperatorOperand }).container;
 
-        return r
-          .atom(unfilledDefaults, {
-            package: pkg,
-            path,
-            reason,
-            start,
-          })
-          .project({ package: pkg, path, reason, start });
-      })
-      .rule((r) => {
-        const { operator, package: pkg, path, rank } = r.vars({ fitted: fittedOperands.bind({}) }).fitted;
-        const { kind } = r.vars({ container: CustomOperatorOperand }).container;
+      return r
+        .atom(fittedOperands.bind({}), {
+          form: OperandForm.value.literal,
+          operator,
+          package: pkg,
+          path,
+          rank,
+        })
+        .atom(CustomOperatorOperand, {
+          allMembersBaseValue: false,
+          kind,
+          operator,
+          package: pkg,
+          path,
+          rank,
+        })
+        .select(g.isIn(kind, [OperandKind.value.multiple, OperandKind.value.ordered]))
+        .project({
+          package: pkg,
+          path,
+          reason: ProfileReason.value.literalOperand,
+          start: operator,
+        });
+    })
+    .rule((r) => {
+      const {
+        language,
+        package: pkg,
+        path,
+        start,
+      } = r.vars({ bound: boundOperators.bind({}) }).bound;
 
-        return r
-          .atom(fittedOperands.bind({}), { form: OperandForm.value.literal, operator, package: pkg, path, rank })
-          .atom(CustomOperatorOperand, {
-            allMembersBaseValue: false,
-            kind,
-            operator,
-            package: pkg,
-            path,
-            rank,
-          })
-          .select(g.isIn(kind, [OperandKind.value.multiple, OperandKind.value.ordered]))
-          .project({
-            package: pkg,
-            path,
-            reason: ProfileReason.value.literalOperand,
-            start: operator,
-          });
-      })
-      .rule((r) => {
-        const { language, package: pkg, path, start } = r.vars({ bound: boundOperators.bind({}) }).bound;
+      return r
+        .atom(boundOperators.bind({}), {
+          language,
+          package: pkg,
+          path,
+          source: ValueSource.value.recorded,
+          start,
+        })
+        .select(g.ne(language, ExpressionLanguage.value.response))
+        .project({ package: pkg, path, reason: ProfileReason.value.recordedPlacement, start });
+    });
 
-        return r
-          .atom(boundOperators.bind({}), { language, package: pkg, path, source: ValueSource.value.recorded, start })
-          .select(g.ne(language, ExpressionLanguage.value.response))
-          .project({ package: pkg, path, reason: ProfileReason.value.recordedPlacement, start });
-      })
-
-/**
+  /**
    * Each element that puts its document outside this deployment's profile, by its place, with why:
    * valid QTI 3.0.1 that this deployment does not grade (QTI 3.0 Conformance §3: a certified
    * application "must be able to ignore or remove the unsupported data"; §4.4, it may "leave the
    * exchangeable materials unaltered, but not implement the unsupported features"). It refuses
    * nothing: pantry admits every valid document, and the grader serves for credit only an item with
-   * no row here (`#ledger/servable.schema.ts` Servable, of the delivery level), so an operator outside
-   * the roster, or one whose operands its contract does not admit, never yields a silent score.
+   * no row here (`#ledger/servable.schema.ts` Servable, of the delivery level), so an operator
+   * outside the roster, or one whose operands its contract does not admit, never yields a silent
+   * score.
    *
    * - `unregisteredOperator`: a `qti-custom-operator` whose `definition` is unwritten or no
    *   registered URI (ASI Table 5.37.2 makes it [0..1]; the profile reads an operator by it
@@ -905,7 +1013,13 @@ export const registryOf = <const Root extends string>(
    * pantry holds at admission (rules `pci-entry-module` and `pci-module-location`), not a
    * registered extension.
    */
-  const OutsideProfile = g.derivedRelation("OutsideProfile", (r) => { const source = OutsideProfileRules.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { package: row.package, path: row.path, reason: row.reason, start: row.start }).project({ package: row.package, path: row.path, reason: row.reason, start: row.start }) });
+  const OutsideProfile = g.derivedRelation("OutsideProfile", (r) => {
+    const source = OutsideProfileRules.bind({});
+    const { row } = r.vars({ row: source });
+    return r
+      .atom(source, { package: row.package, path: row.path, reason: row.reason, start: row.start })
+      .project({ package: row.package, path: row.path, reason: row.reason, start: row.start });
+  });
 
   /**
    * Each bound operator, by its place ({@link boundOperators}): what the grader dispatches on, the
@@ -914,29 +1028,53 @@ export const registryOf = <const Root extends string>(
    * document outside the profile is bound too; the grader serves no such item for credit ({@link
    * OutsideProfile}).
    */
-  const BoundOperator = g.derivedRelation("BoundOperator", (r) => { const source = boundOperators.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { class: row.class, elementChildren: row.elementChildren, language: row.language, package: row.package, path: row.path, source: row.source, start: row.start }).project({ class: row.class, elementChildren: row.elementChildren, language: row.language, package: row.package, path: row.path, source: row.source, start: row.start }) });
+  const BoundOperator = g.derivedRelation("BoundOperator", (r) => {
+    const source = boundOperators.bind({});
+    const { row } = r.vars({ row: source });
+    return r
+      .atom(source, {
+        class: row.class,
+        elementChildren: row.elementChildren,
+        language: row.language,
+        package: row.package,
+        path: row.path,
+        source: row.source,
+        start: row.start,
+      })
+      .project({
+        class: row.class,
+        elementChildren: row.elementChildren,
+        language: row.language,
+        package: row.package,
+        path: row.path,
+        source: row.source,
+        start: row.start,
+      });
+  });
 
   /**
    * Each application of a recorded class in an item, by its package, its item's document (`path`,
    * the identity the ledger keys an attempt by, SPEC-AUDIT SV-KEY-01) and the operator's place in
    * that document: what a ledger fact of an attempt names.
    */
-  const RecordedApplication = g.derivedRelation(
-    "RecordedApplication",
-    (r) => {
-      const { class: operatorClass, package: pkg, path, start } = r.vars({ bound: boundOperators.bind({}) }).bound;
+  const RecordedApplication = g.derivedRelation("RecordedApplication", (r) => {
+    const {
+      class: operatorClass,
+      package: pkg,
+      path,
+      start,
+    } = r.vars({ bound: boundOperators.bind({}) }).bound;
 
-      return r
-        .atom(boundOperators.bind({}), {
-          class: operatorClass,
-          package: pkg,
-          path,
-          source: ValueSource.value.recorded,
-          start,
-        })
-        .project({ class: operatorClass, package: pkg, path, start });
-    },
-  );
+    return r
+      .atom(boundOperators.bind({}), {
+        class: operatorClass,
+        package: pkg,
+        path,
+        source: ValueSource.value.recorded,
+        start,
+      })
+      .project({ class: operatorClass, package: pkg, path, start });
+  });
 
   /**
    * Each recorded application's `essay` operand, by its package, its item's document, the
@@ -946,19 +1084,21 @@ export const registryOf = <const Root extends string>(
    * `#registry/operators.ts`: "NULL iff the response is NULL (no request is made)"), which the
    * Delivery level's `PendingApplication` reads.
    */
-  const ApplicationResponse = g.derivedRelation(
-    "ApplicationResponse",
-    (r) => {
-      const { operator, package: pkg, path, rank } = r.vars({ essay: essayOperands.bind({}) }).essay;
-      const { identifier } = r.vars({ essayReference: OperandVariable }).essayReference;
+  const ApplicationResponse = g.derivedRelation("ApplicationResponse", (r) => {
+    const { operator, package: pkg, path, rank } = r.vars({ essay: essayOperands.bind({}) }).essay;
+    const { identifier } = r.vars({ essayReference: OperandVariable }).essayReference;
 
-      return r
-        .atom(essayOperands.bind({}), { operator, package: pkg, path, rank })
-        .atom(OperandVariable, { identifier, operator, package: pkg, path, rank })
-        .atom(boundOperators.bind({}), { package: pkg, path, source: ValueSource.value.recorded, start: operator })
-        .project({ identifier, package: pkg, path, start: operator });
-    },
-  );
+    return r
+      .atom(essayOperands.bind({}), { operator, package: pkg, path, rank })
+      .atom(OperandVariable, { identifier, operator, package: pkg, path, rank })
+      .atom(boundOperators.bind({}), {
+        package: pkg,
+        path,
+        source: ValueSource.value.recorded,
+        start: operator,
+      })
+      .project({ identifier, package: pkg, path, start: operator });
+  });
 
   /**
    * Each bound operator's `default` operands, by its package, its item's document, the operator's
@@ -966,18 +1106,20 @@ export const registryOf = <const Root extends string>(
    * (a {@link defaultOperands} operand's `qti-default`, its conditions never restated): what an
    * evaluator's request reads as the operand's value, the outcome's default in force.
    */
-  const ApplicationDefault = g.derivedRelation(
-    "ApplicationDefault",
-    (r) => {
-      const { operator, package: pkg, path, rank } = r.vars({ default: defaultOperands.bind({}) }).default;
-      const { identifier } = r.vars({ defaultReference: OperandVariable }).defaultReference;
+  const ApplicationDefault = g.derivedRelation("ApplicationDefault", (r) => {
+    const {
+      operator,
+      package: pkg,
+      path,
+      rank,
+    } = r.vars({ default: defaultOperands.bind({}) }).default;
+    const { identifier } = r.vars({ defaultReference: OperandVariable }).defaultReference;
 
-      return r
-        .atom(defaultOperands.bind({}), { operator, package: pkg, path, rank })
-        .atom(OperandVariable, { identifier, operator, package: pkg, path, rank })
-        .project({ identifier, operator, package: pkg, path, rank });
-    },
-  );
+    return r
+      .atom(defaultOperands.bind({}), { operator, package: pkg, path, rank })
+      .atom(OperandVariable, { identifier, operator, package: pkg, path, rank })
+      .project({ identifier, operator, package: pkg, path, rank });
+  });
 
   /**
    * Each bound operator's `literal` operands written as a `qti-base-value`, by the operator's place
@@ -985,71 +1127,88 @@ export const registryOf = <const Root extends string>(
    * lexical space holds (a `qti-null` literal has no row: NULL). A literal is a fact of the
    * content, so it is read here once, never per attempt.
    */
-  const ApplicationLiteral = g.derivedRelation(
-    "ApplicationLiteral",
-    (r) => {
-      const { operator, package: pkg, path, rank } = r.vars({ literalOperand: fittedOperands.bind({}) }).literalOperand;
-      const { text } = r.vars({ literalText: OperandLiteral }).literalText;
+  const ApplicationLiteral = g.derivedRelation("ApplicationLiteral", (r) => {
+    const {
+      operator,
+      package: pkg,
+      path,
+      rank,
+    } = r.vars({ literalOperand: fittedOperands.bind({}) }).literalOperand;
+    const { text } = r.vars({ literalText: OperandLiteral }).literalText;
 
-      return r
-        .atom(fittedOperands.bind({}), { form: OperandForm.value.literal, operator, package: pkg, path, rank })
-        .atom(OperandLiteral, { operator, package: pkg, path, rank, text })
-        .project({ operator, package: pkg, path, rank, text });
-    },
-  );
+    return r
+      .atom(fittedOperands.bind({}), {
+        form: OperandForm.value.literal,
+        operator,
+        package: pkg,
+        path,
+        rank,
+      })
+      .atom(OperandLiteral, { operator, package: pkg, path, rank, text })
+      .project({ operator, package: pkg, path, rank, text });
+  });
 
   /**
    * Each adaptive section of a test (pantry's `AdaptiveSection`) whose engine ref's href the roster
    * holds, with the engine it names (reading `cat-engine-ref`): the engine its registrations
    * call ("Engine of its ref").
    */
-  const CatSectionEngine = g.derivedRelation(
-    "CatSectionEngine",
-    (r) => {
-      const { package: pkg, path, section, engine: text } = r.vars({ rostered: AdaptiveSection }).rostered;
-      const { engine } = r.vars({ rosteredRef: CatEngineRef }).rosteredRef;
+  const CatSectionEngine = g.derivedRelation("CatSectionEngine", (r) => {
+    const {
+      package: pkg,
+      path,
+      section,
+      engine: text,
+    } = r.vars({ rostered: AdaptiveSection }).rostered;
+    const { engine } = r.vars({ rosteredRef: CatEngineRef }).rosteredRef;
 
-      return r
-        .atom(AdaptiveSection, { engine: text, package: pkg, path, section })
-        .atom(CatEngineRef, { engine, text })
-        .project({ engine, package: pkg, path, section });
-    },
-  );
+    return r
+      .atom(AdaptiveSection, { engine: text, package: pkg, path, section })
+      .atom(CatEngineRef, { engine, text })
+      .project({ engine, package: pkg, path, section });
+  });
 
   /**
    * Each adaptive section whose engine ref's href no `CatEngineRef` holds (docs/cat/resources.md,
    * `UnrosteredEngine`): its section is never registered, so every sitting of its test ends that
    * section's session `unavailable` when it reaches it.
    */
-  const UnrosteredEngine = g.derivedRelation(
-    "UnrosteredEngine",
-    (r) => {
-      const { package: pkg, path, section, engine: text } = r.vars({ unrostered: AdaptiveSection }).unrostered;
+  const UnrosteredEngine = g.derivedRelation("UnrosteredEngine", (r) => {
+    const {
+      package: pkg,
+      path,
+      section,
+      engine: text,
+    } = r.vars({ unrostered: AdaptiveSection }).unrostered;
 
-      return r
-        .atom(AdaptiveSection, { engine: text, package: pkg, path, section })
-        .select(r.antijoin(CatEngineRef, { text }))
-        .project({ package: pkg, path, section });
-    },
-  );
+    return r
+      .atom(AdaptiveSection, { engine: text, package: pkg, path, section })
+      .select(r.antijoin(CatEngineRef, { text }))
+      .project({ package: pkg, path, section });
+  });
 
   /**
    * The registry's own level, over the roster's.
    */
-  const level = levelOver(layerName(root, "registry"), [RegistryRoster], [
-    OutsideProfile,
-    BoundOperator,
-    RecordedApplication,
-    ApplicationResponse,
-    ApplicationDefault,
-    ApplicationLiteral,
-    CatSectionEngine,
-    UnrosteredEngine,
-  ], []);
+  const level = levelOver(
+    layerName(root, "registry"),
+    [RegistryRoster],
+    [
+      OutsideProfile,
+      BoundOperator,
+      RecordedApplication,
+      ApplicationResponse,
+      ApplicationDefault,
+      ApplicationLiteral,
+      CatSectionEngine,
+      UnrosteredEngine,
+    ],
+    [],
+  );
 
   /**
-   * The declarations the level builds, its base's first: the roster's layer, its own, and every query its relations
-   * read.
+   * The declarations the level builds, its base's first: the roster's layer, its own, and every
+   * query its relations read.
    */
   const declarations: ReadonlyArray<Declaration> = [
     ...qti.declarations,

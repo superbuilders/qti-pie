@@ -26,7 +26,7 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema"
+import * as g from "@bjornpagen/grizzle/schema";
 import { assert, describe, it } from "@effect/vitest";
 import { levelOver, rootLevel } from "@qti-pie/qti/level.schema.ts";
 import { qtiOf } from "@qti-pie/qti/qti/schema.schema.ts";
@@ -58,7 +58,10 @@ const grader = {
 /**
  * The probe application's learner type, metis's TimebackUser exactly.
  */
-const ProbeLearner = g.refinement("ProbeLearner", g.str.matchingWithin(g.regex("^[\\x20-\\x7E]{1,255}$"), 255));
+const ProbeLearner = g.refinement(
+  "ProbeLearner",
+  g.str.matchingWithin(g.regex("^[\\x20-\\x7E]{1,255}$"), 255),
+);
 /**
  * A Clerk user's id, the stand-in's.
  */
@@ -70,11 +73,9 @@ const Session = g.claims("Session", { sub: ClerkUser }, g.fromToken);
 /**
  * The stand-in account: a Clerk user beside the learner they sign in as.
  */
-const ClerkAccount = g.relation(
-  "ClerkAccount",
-  { clerk: ClerkUser, person: ProbeLearner },
-  (r) => [r.clerk],
-);
+const ClerkAccount = g.relation("ClerkAccount", { clerk: ClerkUser, person: ProbeLearner }, (r) => [
+  r.clerk,
+]);
 /**
  * The stand-in's access level, a root below the ledger.
  */
@@ -105,9 +106,9 @@ const programs = sittingProgramsOf(delivery);
 const endGraded = endPartGradedOf(delivery);
 const showGraded = showGradedOf(delivery);
 /**
- * The session's learner, pinned at the type the ledger's learner columns hold it at, `LearnerType` (`ledgerOf`'s
- * level record states its columns at the bound, not the application's refinement), which grizzle binds a column of that
- * type alone to.
+ * The session's learner, pinned at the type the ledger's learner columns hold it at, `LearnerType`
+ * (`ledgerOf`'s level record states its columns at the bound, not the application's refinement),
+ * which grizzle binds a column of that type alone to.
  */
 const pin = learnerPinOf<AnyLearnerBinding>(delivery.learner);
 
@@ -259,11 +260,18 @@ const ownName = (relation: string): string => relation.slice(relation.lastIndexO
  */
 const shapeOf = (program: DescribedProgram) => ({
   branches: program.strata.map((s) =>
-    Object.fromEntries(s.changes.map((c) => [`${c.op} ${ownName(c.target.kind === "relation" ? c.target.name : c.target.root)}`, c.branches.length])),
+    Object.fromEntries(
+      s.changes.map((c) => [
+        `${c.op} ${ownName(c.target.kind === "relation" ? c.target.name : c.target.root)}`,
+        c.branches.length,
+      ]),
+    ),
   ),
   reads: program.reads.map((r) => r.name).toSorted(),
   signs: program.strata.flatMap((s, k) => {
-    const signed = s.changes.filter((c) => signRelations.includes(ownName(c.target.kind === "relation" ? c.target.name : c.target.root)));
+    const signed = s.changes.filter((c) =>
+      signRelations.includes(ownName(c.target.kind === "relation" ? c.target.name : c.target.root)),
+    );
 
     return signed.length === 0
       ? []

@@ -29,8 +29,8 @@
  *   action or in response to some expected event, such as the end of a test" (§4.6). A test's parts
  *   are one sequence, "the first item of the first section of the first test part … through to the
  *   last item of the last section of the last test part" (§5.98), so they end in that order, and
- *   the sitting's end is its last part's (`SittingEnd`, `#ledger/part-ends.schema.ts`), derived, never
- *   stored.
+ *   the sitting's end is its last part's (`SittingEnd`, `#ledger/part-ends.schema.ts`), derived,
+ *   never stored.
  * - **Time limits** (§2.8.5, Table 7.40): "max-time … This is the maximum duration, in seconds,
  *   allocated to the test", and "The allow-late-submission attribute regulates whether a
  *   candidate's response that is beyond the max-time should still be accepted", `Default =
@@ -52,11 +52,11 @@
  * containments and the `pred` chain of candidate sessions. Every law that reads a join is a rule
  * over a query of the level above, `#delivery.ts`.
  */
-import * as g from "@bjornpagen/grizzle/schema"
-import { DecisionSeed, SittingKey } from "#ledger/keys.schema.ts"
-import type { LearnerType } from "#ledger/ledger.schema.ts"
-import { named } from "#ledger/laws.schema.ts"
-import type { RegistryLevel } from "#ledger/registry/levels.schema.ts"
+import * as g from "@bjornpagen/grizzle/schema";
+import { DecisionSeed, SittingKey } from "#ledger/keys.schema.ts";
+import type { LearnerType } from "#ledger/ledger.schema.ts";
+import { named } from "#ledger/laws.schema.ts";
+import type { RegistryLevel } from "#ledger/registry/levels.schema.ts";
 
 /**
  * A numeric a query computes, a span of microseconds.
@@ -94,14 +94,18 @@ export const microsReach = 10n ** 19n;
  * @returns It, as a Micros.
  */
 export const asMicros = <V extends string>(micros: NumericTerm<V>) =>
-  g.cond(g.between(micros, -microsReach, microsReach), g.cast(Micros, g.cast(g.numericOf(20, 0), (micros))), Micros.of(g.Decimal.ofInteger(0n)));
+  g.cond(
+    g.between(micros, -microsReach, microsReach),
+    g.cast(Micros, g.cast(g.numericOf(20, 0), micros)),
+    Micros.of(g.Decimal.ofInteger(0n)),
+  );
 
 /**
- * The natural before `n`, or zero where `n` is zero: a window's or a part's prior ordinal. The cast of `n − 1` to a
- * natural is guarded by `n ≥ 1`, a comparison of the column with a literal, which is what grizzle's range guard
- * narrows a column's interval by within a `cond`'s arm (README, "A partial operation is guarded"; GZ0520 proves no
- * `greatest`, and no bound stated of a computed operand), so the cast is total there and the zero arm stands where `n`
- * is zero and nowhere else.
+ * The natural before `n`, or zero where `n` is zero: a window's or a part's prior ordinal. The cast
+ * of `n − 1` to a natural is guarded by `n ≥ 1`, a comparison of the column with a literal, which
+ * is what grizzle's range guard narrows a column's interval by within a `cond`'s arm (README, "A
+ * partial operation is guarded"; GZ0520 proves no `greatest`, and no bound stated of a computed
+ * operand), so the cast is total there and the zero arm stands where `n` is zero and nowhere else.
  *
  * @param n - A natural, a column of the row.
  * @returns `max(n − 1, 0)`, a natural.
@@ -137,20 +141,22 @@ export const Moment = named(
 );
 
 /**
- * An instant of a child's history: a stamp of the child's clock, the lock group `learnerUnit` (`ledgerOf`), in
- * microseconds since the Unix epoch: the call's reading of the database's clock or one past the last stamp the child's
- * clock gave, whichever is later, so a child's instants strictly increase in the order its calls commit, and every
- * instant one call stamps at the child's key is one value (grizzle's Check.Schema.Stamp: one head row per key, locked
- * until commit). A sitting's moment (`TestMoment`), its final instant and a response snapshot are stamped
- * (`g.stamp(Instant)`); a visit, a suspension, a presentation, a part's end, a CAT call and a snapshot's same-call
- * facts carry their moment's or snapshot's stamp through their inclusion into it. Never a presence {@link Moment},
- * which is a reading of the clock, not the clock's order.
+ * An instant of a child's history: a stamp of the child's clock, the lock group `learnerUnit`
+ * (`ledgerOf`), in microseconds since the Unix epoch: the call's reading of the database's clock or
+ * one past the last stamp the child's clock gave, whichever is later, so a child's instants
+ * strictly increase in the order its calls commit, and every instant one call stamps at the child's
+ * key is one value (grizzle's Check.Schema.Stamp: one head row per key, locked until commit). A
+ * sitting's moment (`TestMoment`), its final instant and a response snapshot are stamped
+ * (`g.stamp(Instant)`); a visit, a suspension, a presentation, a part's end, a CAT call and a
+ * snapshot's same-call facts carry their moment's or snapshot's stamp through their inclusion into
+ * it. Never a presence {@link Moment}, which is a reading of the clock, not the clock's order.
  *
- * PENDING(grizzle: Ordered excludes refinements, packages/schema/src/index.ts:906 at 210968a6): int8 itself until
- * grizzle's comparisons take a refinement, then one line, `g.checkedRefinement("Instant", g.int8, (t) =>
- * g.between(t, 0n, clockTop))`. Until then an instant compared with a bare int8 is unguarded by type, and the
- * grader's H13 clock rule (`#ledger/grader-programs.test.ts`), which finds time parameters by their type, cannot tell
- * an instant parameter (a grade's prior, a save's admission) from any int8.
+ * PENDING(grizzle: Ordered excludes refinements, packages/schema/src/index.ts:906 at 210968a6):
+ * int8 itself until grizzle's comparisons take a refinement, then one line,
+ * `g.checkedRefinement("Instant", g.int8, (t) => g.between(t, 0n, clockTop))`. Until then an
+ * instant compared with a bare int8 is unguarded by type, and the grader's H13 clock rule
+ * (`#ledger/grader-programs.test.ts`), which finds time parameters by their type, cannot tell an
+ * instant parameter (a grade's prior, a save's admission) from any int8.
  */
 export const Instant = g.int8;
 
@@ -162,25 +168,22 @@ export const Instant = g.int8;
  * relates it to either: the two clocks share no order, so a reading ahead of the database's stamp
  * is evidence of skew, never a refusal.
  */
-export const BrowserReading = named(
-  "Browser reading",
-  g.refinement("BrowserReading", g.int8),
-);
+export const BrowserReading = named("Browser reading", g.refinement("BrowserReading", g.int8));
 
 /**
  * Who ended a part ({@link sittingTablesOf} PartEnd): `candidate`, the candidate's own end, their
  * submission of the part or their move on out of it; `event`, the delivery's "expected event"
  * (§2.5), an administration's end of a sitting nobody finished, or the test's end a CAT 1.0 step
  * makes where the session of the test's last adaptive section ended and nothing is left to present
- * (`#ledger/grading/writes.schema.ts` finishEndOf). An end by time is no writer's: it is derived, an end
- * at or after the part's time ran out (`#ledger/part-clock.schema.ts` partClockOf).
+ * (`#ledger/grading/writes.schema.ts` finishEndOf). An end by time is no writer's: it is derived,
+ * an end at or after the part's time ran out (`#ledger/part-clock.schema.ts` partClockOf).
  */
 export const PartEndBy = g.enumeration("PartEndBy", ["candidate", "event"]);
 
 /**
- * How a part ended, as its clock's reader gives it (`#ledger/part-clock.schema.ts` partClockOf): `time`
- * where its time ran out by its end, the end "by time" whoever closed it, a fact derived at read;
- * else who ended it ({@link PartEndBy}).
+ * How a part ended, as its clock's reader gives it (`#ledger/part-clock.schema.ts` partClockOf):
+ * `time` where its time ran out by its end, the end "by time" whoever closed it, a fact derived at
+ * read; else who ended it ({@link PartEndBy}).
  */
 export const PartEndedBy = g.enumeration("PartEndedBy", ["candidate", "event", "time"]);
 
@@ -199,8 +202,8 @@ export const Reading = named(
  * states as its candidate sessions take them): `unstarted` before its first candidate session,
  * `open` in one, `suspended` between two, `ended` once its last part has ended, and `final` once
  * its outcomes are (`SittingFinal`). What each sitting program reads back
- * (`#ledger/sitting-queries.schema.ts` sittingStandingOf), so an application maps a call's outcome in its
- * own transaction.
+ * (`#ledger/sitting-queries.schema.ts` sittingStandingOf), so an application maps a call's outcome
+ * in its own transaction.
  */
 export const SittingStanding = g.enumeration("SittingStanding", [
   "unstarted",
@@ -258,24 +261,25 @@ export const SittingStanding = g.enumeration("SittingStanding", [
  *   clock ({@link Moment}), half-open, so a window of one sign is one microsecond, never empty, and
  *   credits nothing: a window credits its width less 1 µs. Each window records the end and the
  *   session of the window before it (`priorEnd`, `priorK`; the first, its own first sign and
- *   session), and generates its ends (`from`, `end`) and the ordinal before it (`prior`, a natural, 0 at the first), so the
- *   windows run gapless from 0, each starting at or after the end of the one before it, in its
- *   candidate session or a later one, and no two overlap ("Windows in turn"), and each lies in its
- *   session's span, from its start to its suspension ("Window in its session"): containments of
- *   stored fields and row checks, each a probe of the written row, never a read of the sitting's
- *   windows. **PresenceLatest** `(child, stage) → k, n` names the sitting's latest window and
- *   **PresenceSessionLast** `(child, stage, k) → n` each session's last ("Latest window": the
- *   latest window's, and the window before each window that opens a session), each a key probe: the
- *   one window a sign grows or is stale against, and the one a session's last sign is read from.
- *   Every sign of presence (a beacon, an entry, a resumption, a presentation, a save, an answer)
- *   puts the hull of its reading and the latest window where its last sign is within the grace of
- *   it in the same candidate session (`#ledger/sitting-programs.schema.ts` presenceAt): it grows the
- *   latest window or opens one, so a sitting holds one row a stretch of presence, never one a sign.
- *   Open (`mutable(Presence)`, `mutable(PresenceLatest)`, `mutable(PresenceSessionLast)`), in the
- *   learner's unit, changed only under the child's exclusive borrow; a window is no moment of the
- *   sitting's clock, so it ends no presentation's span, and no QTI duration reads it: presence is
- *   the application's measure of time, a session's time is charged up to its last sign (H10), and
- *   an item's duration stays its presentations' (`#ledger/delivery.ts` ItemDuration).
+ *   session), and generates its ends (`from`, `end`) and the ordinal before it (`prior`, a natural,
+ *   0 at the first), so the windows run gapless from 0, each starting at or after the end of the
+ *   one before it, in its candidate session or a later one, and no two overlap ("Windows in turn"),
+ *   and each lies in its session's span, from its start to its suspension ("Window in its
+ *   session"): containments of stored fields and row checks, each a probe of the written row, never
+ *   a read of the sitting's windows. **PresenceLatest** `(child, stage) → k, n` names the sitting's
+ *   latest window and **PresenceSessionLast** `(child, stage, k) → n` each session's last ("Latest
+ *   window": the latest window's, and the window before each window that opens a session), each a
+ *   key probe: the one window a sign grows or is stale against, and the one a session's last sign
+ *   is read from. Every sign of presence (a beacon, an entry, a resumption, a presentation, a save,
+ *   an answer) puts the hull of its reading and the latest window where its last sign is within the
+ *   grace of it in the same candidate session (`#ledger/sitting-programs.schema.ts` presenceAt): it
+ *   grows the latest window or opens one, so a sitting holds one row a stretch of presence, never
+ *   one a sign. Open (`mutable(Presence)`, `mutable(PresenceLatest)`,
+ *   `mutable(PresenceSessionLast)`), in the learner's unit, changed only under the child's
+ *   exclusive borrow; a window is no moment of the sitting's clock, so it ends no presentation's
+ *   span, and no QTI duration reads it: presence is the application's measure of time, a session's
+ *   time is charged up to its last sign (H10), and an item's duration stays its presentations'
+ *   (`#ledger/delivery.ts` ItemDuration).
  * - **PartClock** `(child, stage, part) → banked, during, n, window`: the clock of the sitting's part
  *   whose element starts at `part`, its time on screen from its start (§2.8.5; spec reading
  *   `part-time-on-screen`): `during`, its current stretch, the cut of its window (`window`, by
@@ -288,31 +292,32 @@ export const SittingStanding = g.enumeration("SittingStanding", [
  * - **PartStretch** `(child, stage, part, n) → before, during, window`: each earlier stretch of a
  *   part's clock, by its place, with the time banked before it and its window, inserted when a sign
  *   rolls the clock into a new window; it generates its ends, `reached` (the time banked before it
- *   and its own credit), and the place and window before its own (`prior`, `priorWindow`, naturals, 0 at the first). Gapless
- *   from 0 and before the clock's own place, each banked in turn and in the window after the one
- *   before it, each to its window's end and, past the first, from its window's first sign:
- *   containments of those fields ("Banked time", "Stretches in turn", "Clock on screen").
+ *   and its own credit), and the place and window before its own (`prior`, `priorWindow`, naturals,
+ *   0 at the first). Gapless from 0 and before the clock's own place, each banked in turn and in
+ *   the window after the one before it, each to its window's end and, past the first, from its
+ *   window's first sign: containments of those fields ("Banked time", "Stretches in turn", "Clock
+ *   on screen").
  * - **SittingFinal** `(child, stage, at)`: the sitting's outcomes are final, at the instant they
- *   became so; one per sitting, and only of an ended one (`#ledger/part-ends.schema.ts`, "Final after the
- *   end").
+ *   became so; one per sitting, and only of an ended one (`#ledger/part-ends.schema.ts`, "Final
+ *   after the end").
  * - **ShuffleRank** `(child, stage, package, path) → rank, ref, section`: the rank the member whose
  *   item document is `path` (its item ref at `ref`) takes in its sitting's order, where its section
  *   (`section`, the section's place in the test) has a `qti-ordering` that shuffles: "If 'true'
  *   causes the order of the child elements to be randomized" (§5.98.1). Its take draws it once, in
  *   the database, from its decision's seed over the test's package and the item ref's identifier
- *   (`#ledger/ordering.schema.ts` orderingRank, plate's keyed digest), and a shuffling section presents
- *   its members in ascending rank, so the order is the sitting's fact from its start: a resumption,
- *   a review and the end read the one it began with, and two sittings of one test are two draws. No
- *   two members of a sitting share a rank, so the order is total.
+ *   (`#ledger/ordering.schema.ts` orderingRank, plate's keyed digest), and a shuffling section
+ *   presents its members in ascending rank, so the order is the sitting's fact from its start: a
+ *   resumption, a review and the end read the one it began with, and two sittings of one test are
+ *   two draws. No two members of a sitting share a rank, so the order is total.
  * - **MemberPlace** `(child, stage, package, path) → place, prior, ref, section`: the 1-based place
  *   the member whose item document is `path` takes in its sitting's order: the test's own order,
  *   its members' places ("If no ordering rule is given, assume that the elements are to be ordered
  *   in the order in which they are defined", §5.98), but a shuffling section's members in ascending
  *   ShuffleRank over the places the section's run holds; `prior`, the place before it; and `ref`
  *   and `section`, its item ref's place in the test and its section's, which the laws hold to the
- *   test's own rows by their keys (`#ledger/test-laws.schema.ts` "Placed at its item ref"). Its take
- *   writes it after the ranks, once, so every reader of the order (the start, a resumption, the
- *   member after one, a review, the linear laws) reads one number by the sitting's key. No two
+ *   test's own rows by their keys (`#ledger/test-laws.schema.ts` "Placed at its item ref"). Its
+ *   take writes it after the ranks, once, so every reader of the order (the start, a resumption,
+ *   the member after one, a review, the linear laws) reads one number by the sitting's key. No two
  *   members of a sitting share a place, nor a prior, so a member's neighbour is one key probe
  *   either way: the member whose place is its `prior`, or whose `prior` is its place; and a law
  *   over two neighbours reads their item refs from their rows, never a test's members by document.
@@ -335,7 +340,11 @@ export const SittingStanding = g.enumeration("SittingStanding", [
  * @param learner - The application's type of a learner, every `child`'s.
  * @returns The relations, by name, and the laws over them alone.
  */
-export const sittingTablesOf = (qti: RegistryLevel<string>, unit: g.LockGroup, learner: LearnerType) => {
+export const sittingTablesOf = (
+  qti: RegistryLevel<string>,
+  unit: g.LockGroup,
+  learner: LearnerType,
+) => {
   const { Document, Package } = qti.relations;
 
   /**
@@ -362,23 +371,44 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, unit: g.LockGroup, l
   );
   const TestMoment = named(
     "Moment instant",
-    g.relationUnder(unit, "TestMoment", { ...sitting, at: g.stamp(Instant) }, (r) => [r.child, r.stage, r.at]),
+    g.relationUnder(unit, "TestMoment", { ...sitting, at: g.stamp(Instant) }, (r) => [
+      r.child,
+      r.stage,
+      r.at,
+    ]),
   );
   const TestVisit = named(
     "Candidate session place",
-    g.relationUnder(unit, "TestVisit", { ...sitting, at: g.stamp(Instant), k: g.natural }, (r) => [r.child, r.stage, r.k]),
+    g.relationUnder(unit, "TestVisit", { ...sitting, at: g.stamp(Instant), k: g.natural }, (r) => [
+      r.child,
+      r.stage,
+      r.k,
+    ]),
   );
   const TestSuspension = named(
     "Candidate session place",
-    g.relationUnder(unit, "TestSuspension", { ...sitting, at: g.stamp(Instant), k: g.natural }, (r) => [r.child, r.stage, r.k]),
+    g.relationUnder(
+      unit,
+      "TestSuspension",
+      { ...sitting, at: g.stamp(Instant), k: g.natural },
+      (r) => [r.child, r.stage, r.k],
+    ),
   );
   const PartBudget = named(
     "One budget a part",
-    g.relationUnder(unit, "PartBudget", { ...sitting, micros: Micros, part: g.natural }, (r) => [r.child, r.stage, r.part]),
+    g.relationUnder(unit, "PartBudget", { ...sitting, micros: Micros, part: g.natural }, (r) => [
+      r.child,
+      r.stage,
+      r.part,
+    ]),
   );
   const PartUnlimited = named(
     "One budget a part",
-    g.relationUnder(unit, "PartUnlimited", { ...sitting, part: g.natural }, (r) => [r.child, r.stage, r.part]),
+    g.relationUnder(unit, "PartUnlimited", { ...sitting, part: g.natural }, (r) => [
+      r.child,
+      r.stage,
+      r.part,
+    ]),
   );
   const TestPresented = named(
     "Moment instant",
@@ -408,95 +438,111 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, unit: g.LockGroup, l
   );
   const Presence = named(
     "Presence window",
-    g.mutable(unit, "Presence", g.withComputed({
-        ...sitting,
-        began: Instant,
-        during: g.range(Moment),
-        k: g.natural,
-        n: g.natural,
-        priorEnd: Moment,
-        priorK: g.natural,
-      }, (r) => ({
-        /**
-         * PENDING(EMPTY-ENUMS g.boundedRange, cut 2): grizzle proves no precondition of range.upper/range.lower over
-         * `g.range(Moment)` (GZ0090); `during` becomes `g.boundedRange(Moment)`, whose bounds are total.
-         */
-        end: g.computed(Moment, g.upper(r.during)),
-        from: g.computed(Moment, g.lower(r.during)),
-        prior: g.computed(
-          g.natural,
-          priorOrdinal(r.n),
-        ),
-      })), (r) => [r.child, r.stage, r.n]),
+    g.mutable(
+      unit,
+      "Presence",
+      g.withComputed(
+        {
+          ...sitting,
+          began: Instant,
+          during: g.range(Moment),
+          k: g.natural,
+          n: g.natural,
+          priorEnd: Moment,
+          priorK: g.natural,
+        },
+        (r) => ({
+          /**
+           * PENDING(EMPTY-ENUMS g.boundedRange, cut 2): grizzle proves no precondition of
+           * range.upper/range.lower over `g.range(Moment)` (GZ0090); `during` becomes
+           * `g.boundedRange(Moment)`, whose bounds are total.
+           */
+          end: g.computed(Moment, g.upper(r.during)),
+          from: g.computed(Moment, g.lower(r.during)),
+          prior: g.computed(g.natural, priorOrdinal(r.n)),
+        }),
+      ),
+      (r) => [r.child, r.stage, r.n],
+    ),
   );
   const PresenceLatest = named(
     "Presence window",
-    g.mutable(unit, "PresenceLatest", { ...sitting, k: g.natural, n: g.natural }, (r) => [r.child, r.stage]),
+    g.mutable(unit, "PresenceLatest", { ...sitting, k: g.natural, n: g.natural }, (r) => [
+      r.child,
+      r.stage,
+    ]),
   );
   const PresenceSessionLast = named(
     "Presence window",
-    g.mutable(unit, "PresenceSessionLast", { ...sitting, k: g.natural, n: g.natural }, (r) => [r.child, r.stage, r.k]),
+    g.mutable(unit, "PresenceSessionLast", { ...sitting, k: g.natural, n: g.natural }, (r) => [
+      r.child,
+      r.stage,
+      r.k,
+    ]),
   );
   const PartClock = named(
     "Part clock",
-    g.mutable(unit, "PartClock", g.withComputed({
-        ...sitting,
-        banked: Micros,
-        during: g.range(Moment),
-        n: g.natural,
-        part: g.natural,
-        window: g.natural,
-      }, (r) => ({
-        prior: g.computed(
-          g.natural,
-          priorOrdinal(r.n),
-        ),
-      })), (r) => [r.child, r.stage, r.part]),
+    g.mutable(
+      unit,
+      "PartClock",
+      g.withComputed(
+        {
+          ...sitting,
+          banked: Micros,
+          during: g.range(Moment),
+          n: g.natural,
+          part: g.natural,
+          window: g.natural,
+        },
+        (r) => ({
+          prior: g.computed(g.natural, priorOrdinal(r.n)),
+        }),
+      ),
+      (r) => [r.child, r.stage, r.part],
+    ),
   );
   const PartStretch = named(
     "Part clock",
-    g.relationUnder(unit, "PartStretch", g.withComputed({
-        ...sitting,
-        before: Micros,
-        during: g.range(Moment),
-        n: g.natural,
-        part: g.natural,
-        window: g.natural,
-      }, (r) => ({
-        /**
-         * PENDING(EMPTY-ENUMS g.boundedRange, cut 2): grizzle proves no precondition of range.upper/range.lower over
-         * `g.range(Moment)` (GZ0090); `during` becomes `g.boundedRange(Moment)`, whose bounds are total.
-         */
-        end: g.computed(Moment, g.upper(r.during)),
-        from: g.computed(Moment, g.lower(r.during)),
-        prior: g.computed(
-          g.natural,
-          priorOrdinal(r.n),
-        ),
-        priorWindow: g.computed(
-          g.natural,
-          priorOrdinal(r.window),
-        ),
-        /**
-         * PENDING(SUM-DIGEST refinement literal, cut 2): asMicros's zero arm, `Micros.of(...)`, describes as its base,
-         * numeric(20,0), not as Micros (GZ0205), a grizzle finding: a refinement's own literal carries the refinement.
-         */
-        reached: g.computed(
-          Micros,
-          asMicros(
-            g.add(
-              r.before,
-              g.cast(g.numericOf(20, 0), g.sub(
-                  g.sub(
-                    g.upper(r.during),
-                    g.lower(r.during),
-                  ),
-                  1n,
-                )),
+    g.relationUnder(
+      unit,
+      "PartStretch",
+      g.withComputed(
+        {
+          ...sitting,
+          before: Micros,
+          during: g.range(Moment),
+          n: g.natural,
+          part: g.natural,
+          window: g.natural,
+        },
+        (r) => ({
+          /**
+           * PENDING(EMPTY-ENUMS g.boundedRange, cut 2): grizzle proves no precondition of
+           * range.upper/range.lower over `g.range(Moment)` (GZ0090); `during` becomes
+           * `g.boundedRange(Moment)`, whose bounds are total.
+           */
+          end: g.computed(Moment, g.upper(r.during)),
+          from: g.computed(Moment, g.lower(r.during)),
+          prior: g.computed(g.natural, priorOrdinal(r.n)),
+          priorWindow: g.computed(g.natural, priorOrdinal(r.window)),
+          /**
+           * PENDING(SUM-DIGEST refinement literal, cut 2): asMicros's zero arm, `Micros.of(...)`,
+           * describes as its base, numeric(20,0), not as Micros (GZ0205), a grizzle finding: a
+           * refinement's own literal carries the refinement.
+           */
+          reached: g.computed(
+            Micros,
+            asMicros(
+              g.add(
+                r.before,
+                g.cast(g.numericOf(20, 0), g.sub(g.sub(g.upper(r.during), g.lower(r.during)), 1n)),
+              ),
             ),
           ),
-        ),
-      })), (r) => [r.child, r.stage, r.part, r.n]),
+        }),
+      ),
+      (r) => [r.child, r.stage, r.part, r.n],
+    ),
   );
   /**
    * A sitting whose outcomes are final, stored at the instant the write that made it so stamps (a
@@ -507,7 +553,11 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, unit: g.LockGroup, l
    */
   const SittingFinal = named(
     "Final instant",
-    g.relationUnder(unit, "SittingFinal", { ...sitting, at: g.stamp(Instant) }, (r) => [r.child, r.stage, r.at]),
+    g.relationUnder(unit, "SittingFinal", { ...sitting, at: g.stamp(Instant) }, (r) => [
+      r.child,
+      r.stage,
+      r.at,
+    ]),
   );
   const ShuffleRank = named(
     "One rank a member",
@@ -569,8 +619,12 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, unit: g.LockGroup, l
   const placedPriors = named(
     "Placed from the first",
     g.inclusion(
-      "MemberPlace_where_child_stage_prior_in_MemberPlace", g.hidden, g.on(
-        g.select(MemberPlace, (p) => g.gt(p.place, 1n)), (x) => [x.child, x.stage, x.prior]),
+      "MemberPlace_where_child_stage_prior_in_MemberPlace",
+      g.hidden,
+      g.on(
+        g.select(MemberPlace, (p) => g.gt(p.place, 1n)),
+        (x) => [x.child, x.stage, x.prior],
+      ),
       g.on(MemberPlace, (x) => [x.child, x.stage, x.place]),
     ),
   );
@@ -578,7 +632,12 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, unit: g.LockGroup, l
   const laws = [
     named(
       "Moment of its test session",
-      g.inclusion("TestMoment_child_stage_in_TestSession_child_stage", g.hidden, g.on(TestMoment, (x) => [x.child, x.stage]), g.on(TestSession, (x) => [x.child, x.stage])),
+      g.inclusion(
+        "TestMoment_child_stage_in_TestSession_child_stage",
+        g.hidden,
+        g.on(TestMoment, (x) => [x.child, x.stage]),
+        g.on(TestSession, (x) => [x.child, x.stage]),
+      ),
     ),
     named(
       "Moment",
@@ -616,42 +675,76 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, unit: g.LockGroup, l
         g.on(TestMoment, (x) => [x.child, x.stage, x.at]),
       ),
     ),
-    named("Moment key", g.key("TestVisit_child_stage_at_key", g.hidden, g.on(TestVisit, (x) => [x.child, x.stage, x.at]))),
-    named("Moment key", g.key("TestSuspension_child_stage_at_key", g.hidden, g.on(TestSuspension, (x) => [x.child, x.stage, x.at]))),
+    named(
+      "Moment key",
+      g.key(
+        "TestVisit_child_stage_at_key",
+        g.hidden,
+        g.on(TestVisit, (x) => [x.child, x.stage, x.at]),
+      ),
+    ),
+    named(
+      "Moment key",
+      g.key(
+        "TestSuspension_child_stage_at_key",
+        g.hidden,
+        g.on(TestSuspension, (x) => [x.child, x.stage, x.at]),
+      ),
+    ),
     named(
       "Visits between suspensions",
       g.inclusion(
-        "TestVisit_child_stage_pred_k_in_TestSuspension_child_stage_k", g.hidden, g.on(TestVisit, (x) => [x.child, x.stage, g.pred(x.k)]),
+        "TestVisit_child_stage_pred_k_in_TestSuspension_child_stage_k",
+        g.hidden,
+        g.on(TestVisit, (x) => [x.child, x.stage, g.pred(x.k)]),
         g.on(TestSuspension, (x) => [x.child, x.stage, x.k]),
       ),
     ),
     named(
       "Suspension of a visit",
       g.inclusion(
-        "TestSuspension_child_stage_k_in_TestVisit_child_stage_k", g.hidden, g.on(TestSuspension, (x) => [x.child, x.stage, x.k]),
+        "TestSuspension_child_stage_k_in_TestVisit_child_stage_k",
+        g.hidden,
+        g.on(TestSuspension, (x) => [x.child, x.stage, x.k]),
         g.on(TestVisit, (x) => [x.child, x.stage, x.k]),
       ),
     ),
     named(
       "Presented in a visit",
       g.inclusion(
-        "TestPresented_child_stage_k_in_TestVisit_child_stage_k", g.hidden, g.on(TestPresented, (x) => [x.child, x.stage, x.k]),
+        "TestPresented_child_stage_k_in_TestVisit_child_stage_k",
+        g.hidden,
+        g.on(TestPresented, (x) => [x.child, x.stage, x.k]),
         g.on(TestVisit, (x) => [x.child, x.stage, x.k]),
       ),
     ),
     named(
       "End of a visit",
-      g.inclusion("PartEnd_child_stage_k_in_TestVisit_child_stage_k", g.hidden, g.on(PartEnd, (x) => [x.child, x.stage, x.k]), g.on(TestVisit, (x) => [x.child, x.stage, x.k])),
+      g.inclusion(
+        "PartEnd_child_stage_k_in_TestVisit_child_stage_k",
+        g.hidden,
+        g.on(PartEnd, (x) => [x.child, x.stage, x.k]),
+        g.on(TestVisit, (x) => [x.child, x.stage, x.k]),
+      ),
     ),
     named(
       "Presence of its test session",
-      g.inclusion("Presence_child_stage_in_TestSession_child_stage", g.hidden, g.on(Presence, (x) => [x.child, x.stage]), g.on(TestSession, (x) => [x.child, x.stage])),
+      g.inclusion(
+        "Presence_child_stage_in_TestSession_child_stage",
+        g.hidden,
+        g.on(Presence, (x) => [x.child, x.stage]),
+        g.on(TestSession, (x) => [x.child, x.stage]),
+      ),
     ),
     named(
       "Windows in turn",
       g.inclusion(
-        "Presence_where_child_stage_prior_priorEnd_priorK_in_Presence", g.hidden, g.on(
-          g.select(Presence, (p) => g.gt(p.n, 0n)), (x) => [x.child, x.stage, x.prior, x.priorEnd, x.priorK]),
+        "Presence_where_child_stage_prior_priorEnd_priorK_in_Presence",
+        g.hidden,
+        g.on(
+          g.select(Presence, (p) => g.gt(p.n, 0n)),
+          (x) => [x.child, x.stage, x.prior, x.priorEnd, x.priorK],
+        ),
         g.on(Presence, (x) => [x.child, x.stage, x.n, x.end, x.k]),
       ),
     ),
@@ -667,16 +760,15 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, unit: g.LockGroup, l
     named(
       "Windows in turn",
       g.tupleConstraint("Window_in_its_session_order", g.hidden, Presence, (p) =>
-        g.and(
-          g.ge(p.k, p.priorK),
-          g.or(g.gt(p.n, 0n), g.eq(p.priorK, p.k)),
-        ),
+        g.and(g.ge(p.k, p.priorK), g.or(g.gt(p.n, 0n), g.eq(p.priorK, p.k))),
       ),
     ),
     named(
       "Window in its session",
       g.inclusion(
-        "Presence_child_stage_k_began_in_TestVisit_child_stage_k_at", g.hidden, g.on(Presence, (x) => [x.child, x.stage, x.k, x.began]),
+        "Presence_child_stage_k_began_in_TestVisit_child_stage_k_at",
+        g.hidden,
+        g.on(Presence, (x) => [x.child, x.stage, x.k, x.began]),
         g.on(TestVisit, (x) => [x.child, x.stage, x.k, x.at]),
       ),
     ),
@@ -688,148 +780,226 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, unit: g.LockGroup, l
     ),
     named(
       "Latest window",
-      g.inclusion("Presence_child_stage_in_PresenceLatest_child_stage", g.hidden, g.on(Presence, (x) => [x.child, x.stage]), g.on(PresenceLatest, (x) => [x.child, x.stage])),
+      g.inclusion(
+        "Presence_child_stage_in_PresenceLatest_child_stage",
+        g.hidden,
+        g.on(Presence, (x) => [x.child, x.stage]),
+        g.on(PresenceLatest, (x) => [x.child, x.stage]),
+      ),
     ),
     named(
       "Latest window",
       g.inclusion(
-        "PresenceLatest_child_stage_n_k_in_Presence_child_stage_n_k", g.hidden, g.on(PresenceLatest, (x) => [x.child, x.stage, x.n, x.k]),
+        "PresenceLatest_child_stage_n_k_in_Presence_child_stage_n_k",
+        g.hidden,
+        g.on(PresenceLatest, (x) => [x.child, x.stage, x.n, x.k]),
         g.on(Presence, (x) => [x.child, x.stage, x.n, x.k]),
       ),
     ),
     named(
       "Latest window",
       g.inclusion(
-        "Presence_child_stage_k_in_PresenceSessionLast_child_stage_k", g.hidden, g.on(Presence, (x) => [x.child, x.stage, x.k]),
+        "Presence_child_stage_k_in_PresenceSessionLast_child_stage_k",
+        g.hidden,
+        g.on(Presence, (x) => [x.child, x.stage, x.k]),
         g.on(PresenceSessionLast, (x) => [x.child, x.stage, x.k]),
       ),
     ),
     named(
       "Latest window",
       g.inclusion(
-        "PresenceSessionLast_child_stage_k_n_in_Presence_child_stage_k_n", g.hidden, g.on(PresenceSessionLast, (x) => [x.child, x.stage, x.k, x.n]),
+        "PresenceSessionLast_child_stage_k_n_in_Presence_child_stage_k_n",
+        g.hidden,
+        g.on(PresenceSessionLast, (x) => [x.child, x.stage, x.k, x.n]),
         g.on(Presence, (x) => [x.child, x.stage, x.k, x.n]),
       ),
     ),
     named(
       "Latest window",
       g.inclusion(
-        "PresenceLatest_child_stage_k_n_in_PresenceSessionLast", g.hidden, g.on(PresenceLatest, (x) => [x.child, x.stage, x.k, x.n]),
+        "PresenceLatest_child_stage_k_n_in_PresenceSessionLast",
+        g.hidden,
+        g.on(PresenceLatest, (x) => [x.child, x.stage, x.k, x.n]),
         g.on(PresenceSessionLast, (x) => [x.child, x.stage, x.k, x.n]),
       ),
     ),
     named(
       "Latest window",
       g.inclusion(
-        "Presence_where_child_stage_priorK_prior_in_PresenceSessionLast", g.hidden, g.on(
-          g.select(Presence, (p) => g.lt(p.priorK, p.k)), (x) => [x.child, x.stage, x.priorK, x.prior]),
+        "Presence_where_child_stage_priorK_prior_in_PresenceSessionLast",
+        g.hidden,
+        g.on(
+          g.select(Presence, (p) => g.lt(p.priorK, p.k)),
+          (x) => [x.child, x.stage, x.priorK, x.prior],
+        ),
         g.on(PresenceSessionLast, (x) => [x.child, x.stage, x.k, x.n]),
       ),
     ),
     named(
       "End at a window",
-      g.inclusion("PartEnd_child_stage_window_in_Presence_child_stage_n", g.hidden, g.on(PartEnd, (x) => [x.child, x.stage, x.window]), g.on(Presence, (x) => [x.child, x.stage, x.n])),
-    ),
-    named(
-      "Clock on screen",
       g.inclusion(
-        "PartClock_child_stage_window_in_Presence_child_stage_n", g.hidden, g.on(PartClock, (x) => [x.child, x.stage, x.window]),
+        "PartEnd_child_stage_window_in_Presence_child_stage_n",
+        g.hidden,
+        g.on(PartEnd, (x) => [x.child, x.stage, x.window]),
         g.on(Presence, (x) => [x.child, x.stage, x.n]),
       ),
     ),
     named(
       "Clock on screen",
       g.inclusion(
-        "PartStretch_child_stage_window_end_in_Presence", g.hidden, g.on(PartStretch, (x) => [x.child, x.stage, x.window, x.end]),
+        "PartClock_child_stage_window_in_Presence_child_stage_n",
+        g.hidden,
+        g.on(PartClock, (x) => [x.child, x.stage, x.window]),
+        g.on(Presence, (x) => [x.child, x.stage, x.n]),
+      ),
+    ),
+    named(
+      "Clock on screen",
+      g.inclusion(
+        "PartStretch_child_stage_window_end_in_Presence",
+        g.hidden,
+        g.on(PartStretch, (x) => [x.child, x.stage, x.window, x.end]),
         g.on(Presence, (x) => [x.child, x.stage, x.n, x.end]),
       ),
     ),
     named(
       "Clock on screen",
       g.inclusion(
-        "PartStretch_where_child_stage_window_from_in_Presence", g.hidden, g.on(
-          g.select(PartStretch, (p) => g.gt(p.n, 0n)), (x) => [x.child, x.stage, x.window, x.from]),
+        "PartStretch_where_child_stage_window_from_in_Presence",
+        g.hidden,
+        g.on(
+          g.select(PartStretch, (p) => g.gt(p.n, 0n)),
+          (x) => [x.child, x.stage, x.window, x.from],
+        ),
         g.on(Presence, (x) => [x.child, x.stage, x.n, x.from]),
       ),
     ),
     named(
       "Stretches in turn",
       g.inclusion(
-        "PartStretch_where_in_PartStretch", g.hidden, g.on(
-          g.select(PartStretch, (p) => g.gt(p.n, 0n)), (x) => [x.child, x.stage, x.part, x.prior, x.priorWindow]),
+        "PartStretch_where_in_PartStretch",
+        g.hidden,
+        g.on(
+          g.select(PartStretch, (p) => g.gt(p.n, 0n)),
+          (x) => [x.child, x.stage, x.part, x.prior, x.priorWindow],
+        ),
         g.on(PartStretch, (x) => [x.child, x.stage, x.part, x.n, x.window]),
       ),
     ),
     named(
       "Stretches in turn",
       g.inclusion(
-        "PartClock_child_stage_part_pred_n_in_PartStretch", g.hidden, g.on(PartClock, (x) => [x.child, x.stage, x.part, g.pred(x.n)]),
+        "PartClock_child_stage_part_pred_n_in_PartStretch",
+        g.hidden,
+        g.on(PartClock, (x) => [x.child, x.stage, x.part, g.pred(x.n)]),
         g.on(PartStretch, (x) => [x.child, x.stage, x.part, x.n]),
       ),
     ),
     named(
       "Stretches in turn",
       g.inclusion(
-        "PartStretch_child_stage_part_in_PartClock_child_stage_part", g.hidden, g.on(PartStretch, (x) => [x.child, x.stage, x.part]),
+        "PartStretch_child_stage_part_in_PartClock_child_stage_part",
+        g.hidden,
+        g.on(PartStretch, (x) => [x.child, x.stage, x.part]),
         g.on(PartClock, (x) => [x.child, x.stage, x.part]),
       ),
     ),
     named(
       "Banked time",
       g.inclusion(
-        "PartStretch_where_child_stage_part_prior_before_in_PartStretch", g.hidden, g.on(
-          g.select(PartStretch, (p) => g.gt(p.n, 0n)), (x) => [x.child, x.stage, x.part, x.prior, x.before]),
+        "PartStretch_where_child_stage_part_prior_before_in_PartStretch",
+        g.hidden,
+        g.on(
+          g.select(PartStretch, (p) => g.gt(p.n, 0n)),
+          (x) => [x.child, x.stage, x.part, x.prior, x.before],
+        ),
         g.on(PartStretch, (x) => [x.child, x.stage, x.part, x.n, x.reached]),
       ),
     ),
     named(
       "Banked time",
       g.tupleConstraint("Stretch_from_nothing", g.hidden, PartStretch, (p) =>
-        g.or(
-          g.gt(p.n, 0n),
-          g.eq(p.before, Micros.of(g.Decimal.ofInteger(0n))),
-        ),
+        g.or(g.gt(p.n, 0n), g.eq(p.before, Micros.of(g.Decimal.ofInteger(0n)))),
       ),
     ),
     named(
       "Banked time",
       g.tupleConstraint("Clock_from_nothing", g.hidden, PartClock, (p) =>
-        g.or(
-          g.gt(p.n, 0n),
-          g.eq(p.banked, Micros.of(g.Decimal.ofInteger(0n))),
-        ),
+        g.or(g.gt(p.n, 0n), g.eq(p.banked, Micros.of(g.Decimal.ofInteger(0n)))),
       ),
     ),
-    named("Final key", g.key("SittingFinal_child_stage_key", g.hidden, g.on(SittingFinal, (x) => [x.child, x.stage]))),
+    named(
+      "Final key",
+      g.key(
+        "SittingFinal_child_stage_key",
+        g.hidden,
+        g.on(SittingFinal, (x) => [x.child, x.stage]),
+      ),
+    ),
     named(
       "Rank of its test session",
-      g.inclusion("ShuffleRank_child_stage_in_TestSession_child_stage", g.hidden, g.on(ShuffleRank, (x) => [x.child, x.stage]), g.on(TestSession, (x) => [x.child, x.stage])),
+      g.inclusion(
+        "ShuffleRank_child_stage_in_TestSession_child_stage",
+        g.hidden,
+        g.on(ShuffleRank, (x) => [x.child, x.stage]),
+        g.on(TestSession, (x) => [x.child, x.stage]),
+      ),
     ),
-    named("One member a rank", g.key("ShuffleRank_child_stage_rank_key", g.hidden, g.on(ShuffleRank, (x) => [x.child, x.stage, x.rank]))),
+    named(
+      "One member a rank",
+      g.key(
+        "ShuffleRank_child_stage_rank_key",
+        g.hidden,
+        g.on(ShuffleRank, (x) => [x.child, x.stage, x.rank]),
+      ),
+    ),
     named(
       "Ranked members only",
       g.inclusion(
-        "ShuffleRank_in_MemberPlace", g.hidden, g.on(ShuffleRank, (x) => [x.child, x.stage, x.package, x.path, x.ref, x.section]),
+        "ShuffleRank_in_MemberPlace",
+        g.hidden,
+        g.on(ShuffleRank, (x) => [x.child, x.stage, x.package, x.path, x.ref, x.section]),
         g.on(MemberPlace, (x) => [x.child, x.stage, x.package, x.path, x.ref, x.section]),
       ),
     ),
     named(
       "Place of its test session",
-      g.inclusion("MemberPlace_child_stage_in_TestSession_child_stage", g.hidden, g.on(MemberPlace, (x) => [x.child, x.stage]), g.on(TestSession, (x) => [x.child, x.stage])),
+      g.inclusion(
+        "MemberPlace_child_stage_in_TestSession_child_stage",
+        g.hidden,
+        g.on(MemberPlace, (x) => [x.child, x.stage]),
+        g.on(TestSession, (x) => [x.child, x.stage]),
+      ),
     ),
     named(
       "Placed item of its package",
-      g.inclusion("MemberPlace_package_path_in_Document_package_path", g.hidden, g.on(MemberPlace, (x) => [x.package, x.path]), g.on(Document, (x) => [x.package, x.path])),
+      g.inclusion(
+        "MemberPlace_package_path_in_Document_package_path",
+        g.hidden,
+        g.on(MemberPlace, (x) => [x.package, x.path]),
+        g.on(Document, (x) => [x.package, x.path]),
+      ),
     ),
-    named("One member a place", g.key("MemberPlace_child_stage_place_key", g.hidden, g.on(MemberPlace, (x) => [x.child, x.stage, x.place]))),
-    named("One member a place", g.key("MemberPlace_child_stage_prior_key", g.hidden, g.on(MemberPlace, (x) => [x.child, x.stage, x.prior]))),
+    named(
+      "One member a place",
+      g.key(
+        "MemberPlace_child_stage_place_key",
+        g.hidden,
+        g.on(MemberPlace, (x) => [x.child, x.stage, x.place]),
+      ),
+    ),
+    named(
+      "One member a place",
+      g.key(
+        "MemberPlace_child_stage_prior_key",
+        g.hidden,
+        g.on(MemberPlace, (x) => [x.child, x.stage, x.prior]),
+      ),
+    ),
     named(
       "Placed from the first",
       g.tupleConstraint("Placed_from_first", g.hidden, MemberPlace, (p) =>
-        g.and(
-          g.ge(p.place, 1n),
-          g.eq(g.sub(p.place, p.prior), 1n),
-        ),
+        g.and(g.ge(p.place, 1n), g.eq(g.sub(p.place, p.prior), 1n)),
       ),
     ),
     placedPriors,

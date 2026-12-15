@@ -14,16 +14,7 @@ import { configurationMediaTypes } from "#qti/qti/configuration-media-policy.ts"
 import { kindedMediaTypes } from "#qti/qti/kinded-media-policy.ts";
 import { extensionMediaTypes } from "#qti/qti/media-policy.ts";
 
-
-
-
-
-
-
-
-
-
-import type { baseTypeValues, cardinalityValues } from "#qti/qti/rosters.schema.ts"
+import type { baseTypeValues, cardinalityValues } from "#qti/qti/rosters.schema.ts";
 /**
  * The roots whose documents declare variables and hold processing: items and tests (QTI 3.0.1
  * §4.5, §5.98). The extractor writes declaration and processing facts under these alone (Neon r2
@@ -31,39 +22,15 @@ import type { baseTypeValues, cardinalityValues } from "#qti/qti/rosters.schema.
  */
 export const processingRoots = ["item", "test"] as const;
 
-
-
 /**
  * A `BaseType` handle.
  */
 export type BaseTypeHandle = (typeof baseTypeValues)[number];
 
-
-
 /**
  * A `Cardinality` handle.
  */
 export type CardinalityHandle = (typeof cardinalityValues)[number];
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 /**
  * A type the player's media policy serves a file as.
@@ -72,27 +39,3 @@ export type ServedType =
   | (typeof extensionMediaTypes)[keyof typeof extensionMediaTypes]
   | (typeof configurationMediaTypes)[keyof typeof configurationMediaTypes]
   | keyof typeof kindedMediaTypes;
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

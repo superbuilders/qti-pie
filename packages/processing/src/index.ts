@@ -75,10 +75,7 @@ export {
   rubricsOf,
   scoreOf,
 } from "#processing/rubric.ts";
-export {
-  rubricBodySource,
-  rubricForms,
-} from "#processing/rubric.schema.ts";
+export { rubricBodySource, rubricForms } from "#processing/rubric.schema.ts";
 
 export type { Definition } from "#processing/registry.ts";
 

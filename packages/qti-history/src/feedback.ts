@@ -52,7 +52,7 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema"
+import * as g from "@bjornpagen/grizzle/schema";
 import type {
   Feedback,
   FeedbackQuestion,
@@ -179,7 +179,7 @@ export const feedbackFactsOf = (
   readonly FeedbackQuestion: ReadonlyArray<g.CallerRow<typeof FeedbackQuestion>>;
   readonly FeedbackQuestionWithdrawn: ReadonlyArray<g.CallerRow<typeof FeedbackQuestionWithdrawn>>;
   /**
-   * grizzle's CallerRow types a bytea attribute as its literal's PostgreSQL text (`g.bytea`'s
+   * Grizzle's CallerRow types a bytea attribute as its literal's PostgreSQL text (`g.bytea`'s
    * `Typed<Bytea, string>`), while its runtime encodes a bytea from its bytes (run's kit.ts
    * `bytea`): the host sends the text's bytes. UNSURE(grizzle): CallerRow of a bytea.
    */

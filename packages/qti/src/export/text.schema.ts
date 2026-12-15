@@ -1,16 +1,17 @@
 /**
- * A stored document's canonical text by its key (design T), as a rule body an application nests inside its own read:
- * the schema half of `#qti/export/text.ts`, which reads that text into the element tree `@qti-pie/processing`
- * compiles and re-exports this module.
+ * A stored document's canonical text by its key (design T), as a rule body an application nests
+ * inside its own read: the schema half of `#qti/export/text.ts`, which reads that text into the
+ * element tree `@qti-pie/processing` compiles and re-exports this module.
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema"
+import * as g from "@bjornpagen/grizzle/schema";
 import type { EntryPath, PackageName } from "#qti/qti/limits.schema.ts";
 import { Content, Document } from "#qti/qti/package.schema.ts";
 
 /**
- * The relations {@link documentTextOf} reads, by name: a read over any level that holds them nests it.
+ * The relations {@link documentTextOf} reads, by name: a read over any level that holds them nests
+ * it.
  */
 type TextNames = (typeof Document)["name"] | (typeof Content)["name"];
 

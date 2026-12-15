@@ -41,7 +41,6 @@ import { admitPackage, foreignTraitsOf } from "@qti-pie/qti/import/program.ts";
 import type { QtiPackage } from "@qti-pie/qti/import/admit.ts";
 import { nameHexOf } from "@qti-pie/qti/qti/limits.ts";
 
-
 import {
   acceptedItem,
   acceptedTest,
@@ -67,12 +66,6 @@ import { publishedRubricRowsOf } from "#ledger/rubrics.ts";
 import type { PublishedRubric } from "#ledger/rubrics.ts";
 import { readAloudOf } from "#ledger/speech.ts";
 import type { SpeechRefused } from "#ledger/speech.ts";
-
-
-
-
-
-
 
 /**
  * One document of a package as pantry admitted it: its path, its root and its canonical text, the
@@ -260,7 +253,9 @@ export const readAloudRefusedOf = Effect.fn("publication.readAloud")(function* r
  * it to them at its COMMIT.
  */
 export interface ForeignReads<Trait, E, R> {
-  /** pantry's `itemTraitsOf`: the traits of the items of the given packages. */
+  /**
+   * Pantry's `itemTraitsOf`: the traits of the items of the given packages.
+   */
   readonly itemTraitsOf: (input: {
     readonly packages: readonly { readonly package: gRun.Sha256 }[];
   }) => Effect.Effect<
@@ -268,12 +263,13 @@ export interface ForeignReads<Trait, E, R> {
     E,
     R
   >;
-  /** {@link publisherOf}'s `recordedItemsOf`: one package's items that hold an application of a recorded class. */
-  readonly recordedItemsOf: (input: { readonly package: gRun.Sha256 }) => Effect.Effect<
-    Iterable<{ readonly path: string }>,
-    E,
-    R
-  >;
+  /**
+   * {@link publisherOf}'s `recordedItemsOf`: one package's items that hold an application of a
+   * recorded class.
+   */
+  readonly recordedItemsOf: (input: {
+    readonly package: gRun.Sha256;
+  }) => Effect.Effect<Iterable<{ readonly path: string }>, E, R>;
 }
 
 /**
@@ -329,16 +325,16 @@ export const foreignRecordedOf = <
  * of its items and tests ({@link verdictsOf}), each keyed by the package's name, which the
  * `package` parameter states; and, beside the input, each document plate's read-aloud refuses
  * (`readAloudRefused`, {@link readAloudRefusedOf}), for the host to report or to refuse the package
- * on. It judges no law or domain of the database's (PostgreSQL is their one judge), and reads the database only through `reads`, the
- * publisher's own reads of the other packages its item refs name ({@link ForeignReads}): their
- * items' traits and their items that hold an application of a recorded class, which the publish
- * states at its own package (`ItemRefTrait`, `RecordedItemRef`). It refuses a package one of whose
- * compiled items some rendering would print more text than plate's `<Item>` writes, plate's
- * "Printed text bound" (`PrintedTextTooLarge`), or one of whose compiled tests' rubrics would print
- * more than `<Rubric>` writes (`RubricPrintedTextTooLarge`), since such content could never be
- * shown: the upload is where that content defect is refused, before any student is served it. The
- * media files, each with its digest, go in the application's store before the call, as pantry's
- * `importPackage` puts them.
+ * on. It judges no law or domain of the database's (PostgreSQL is their one judge), and reads the
+ * database only through `reads`, the publisher's own reads of the other packages its item refs name
+ * ({@link ForeignReads}): their items' traits and their items that hold an application of a
+ * recorded class, which the publish states at its own package (`ItemRefTrait`, `RecordedItemRef`).
+ * It refuses a package one of whose compiled items some rendering would print more text than
+ * plate's `<Item>` writes, plate's "Printed text bound" (`PrintedTextTooLarge`), or one of whose
+ * compiled tests' rubrics would print more than `<Rubric>` writes (`RubricPrintedTextTooLarge`),
+ * since such content could never be shown: the upload is where that content defect is refused,
+ * before any student is served it. The media files, each with its digest, go in the application's
+ * store before the call, as pantry's `importPackage` puts them.
  *
  * @param pkg - The package, as `readPackage` or `admitEntries` read it. Its name is its content's
  *   digest (`packageNameOf` of `@qti-pie/qti/import/extract.ts`), which no caller gives.
@@ -348,11 +344,11 @@ export const foreignRecordedOf = <
  *   not an earlier package published it, so its items compile against them and its use of each is
  *   held to the version stored.
  * @returns `input`, what the publisher's `publish` takes (`R.write(publish, input, who)`), its
- *   parameters: each relation's rows by its name and the package, the media files to store first, and the
- *   read-aloud refusals, which hold only plate's (`SpeechRefused`); pantry's `ImportRefused` where
- *   its admission refuses the package, and `RubricMisfit` (`#ledger/rubrics.ts`) where a version's
- *   parts do not fit, each of which publishes nothing; or `PrintedTextTooLarge` or
- *   `RubricPrintedTextTooLarge` naming the first document refused.
+ *   parameters: each relation's rows by its name and the package, the media files to store first,
+ *   and the read-aloud refusals, which hold only plate's (`SpeechRefused`); pantry's
+ *   `ImportRefused` where its admission refuses the package, and `RubricMisfit`
+ *   (`#ledger/rubrics.ts`) where a version's parts do not fit, each of which publishes nothing; or
+ *   `PrintedTextTooLarge` or `RubricPrintedTextTooLarge` naming the first document refused.
  */
 export const publishInputOf = Effect.fn("publication.input")(function* publishInputOf<Trait, E, R>(
   pkg: QtiPackage,
@@ -393,6 +389,3 @@ export const publishInputOf = Effect.fn("publication.input")(function* publishIn
     readAloudRefused,
   };
 });
-
-
-

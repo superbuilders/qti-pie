@@ -1,4 +1,4 @@
-import * as g from "@bjornpagen/grizzle/schema"
+import * as g from "@bjornpagen/grizzle/schema";
 import { PackageName, QtiIdentifier } from "@qti-pie/qti/qti/limits.schema.ts";
 import type { LoginLimit } from "@qti-pie/qti/qti/logins.schema.ts";
 import { insertPackageOf, publishPoliciesOf } from "@qti-pie/qti/qti/logins.schema.ts";
@@ -40,7 +40,7 @@ import type { DeliveryLevel } from "#ledger/sitting-programs.schema.ts";
  * @param qti.itemTraitsOf - Its query of the traits of a set of packages' items.
  * @param limit - The installation's connection limit for the login.
  * @returns The principal, its login role, its program and its reads (`itemTraitsOf` among them,
- * the `Qti` level's, which its `declarations` carry).
+ *   the `Qti` level's, which its `declarations` carry).
  */
 export const publisherOf = (
   delivery: DeliveryLevel,
@@ -148,7 +148,10 @@ export const publisherOf = (
    */
   const recorded = g
     .transition(delivery.layer)
-    .params({ RecordedItemRef: g.tuplesOf(RecordedItemRef).without("package"), package: PackageName })
+    .params({
+      RecordedItemRef: g.tuplesOf(RecordedItemRef).without("package"),
+      package: PackageName,
+    })
     .changes((u) => [
       u.insert(RecordedItemRef, (r, p) => {
         const { document, path, start } = r.vars({ ownRecorded: TestMember }).ownRecorded;
@@ -181,8 +184,8 @@ export const publisherOf = (
    * The principal's rows, every row of each stored relation its programs touch: `Qti`'s, which
    * `publish`'s package write inserts and its laws read, and which `itemTraitsOf` and
    * `recordedItemsOf` read through the derived `ItemTrait` and `RecordedApplication` (pantry's
-   * `publishPoliciesOf`); and the verdicts, the recorded item refs and the rubrics' relations, which
-   * `publish` inserts beside them (`RubricVersion` read by `rubricFamilyOf` too). A derived
+   * `publishPoliciesOf`); and the verdicts, the recorded item refs and the rubrics' relations,
+   * which `publish` inserts beside them (`RubricVersion` read by `rubricFamilyOf` too). A derived
    * relation takes no policy of its own: it is read through its body's. No relation of a learner:
    * it reaches none.
    */

@@ -61,8 +61,8 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema"
-import * as gRun from "@bjornpagen/grizzle/run"
+import * as g from "@bjornpagen/grizzle/schema";
+import * as gRun from "@bjornpagen/grizzle/run";
 import { Effect, Schema } from "effect";
 import { Base64 } from "effect/encoding";
 import type { CatIncidentKindTerm } from "#ledger/cat/rosters.schema.ts";
@@ -82,7 +82,7 @@ import type { CheckedIncident } from "#ledger/cat/validate.ts";
 import type { LedgerLevel, AnyLearnerBinding } from "#ledger/ledger.schema.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.schema.ts";
 
-import { catLuid } from "#ledger/cat/registrations.schema.ts"
+import { catLuid } from "#ledger/cat/registrations.schema.ts";
 /**
  * The relations of a section's registrations, by name and by the mode a role writes each by: every
  * one closed, inserted by {@link catRegistrationRecordOf}'s one write, so a role's insert list names
@@ -117,16 +117,18 @@ export type CatRegistrationName = keyof typeof catRegistrationWrites;
  * left out, which the write stamps with its one moment of the section's clock.
  */
 export type CatRegistrationRows = {
-  readonly [K in CatRegistrationName]: ReadonlyArray<g.CallerRows<LedgerLevel<string, AnyLearnerBinding>>[K]>;
+  readonly [K in CatRegistrationName]: ReadonlyArray<
+    g.CallerRows<LedgerLevel<string, AnyLearnerBinding>>[K]
+  >;
 };
 
 /**
- * The one write of a section's registration call (docs/cat/engine-seam.md, "The writes of a
- * call"): its rows as array members, computed on the host from the engine's checked answer
- * ({@link registerSection}, {@link verifySection}, {@link retireSection}), each relation's rows its
- * facts at the call, its parameters the plan's facts (`plan.facts`) by relation. An application may
- * compose it into a write of its own (metis's publish), so a registration commits with what made it.
- * Each relation's rows are a relation parameter of its name, of the attributes its caller writes
+ * The one write of a section's registration call (docs/cat/engine-seam.md, "The writes of a call"):
+ * its rows as array members, computed on the host from the engine's checked answer ({@link
+ * registerSection}, {@link verifySection}, {@link retireSection}), each relation's rows its facts at
+ * the call, its parameters the plan's facts (`plan.facts`) by relation. An application may compose
+ * it into a write of its own (metis's publish), so a registration commits with what made it. Each
+ * relation's rows are a relation parameter of its name, of the attributes its caller writes
  * (`g.tuplesOfEach`), every instant left out.
  *
  * @param delivery - The delivery level.
@@ -193,19 +195,22 @@ export const catRegistrationRecordOf = (delivery: DeliveryLevel) => {
 export const catSectionFilesOf = (level: DeliveryLevel) => {
   const { AdaptiveRefTarget, Package, Document } = level.relations;
 
-  return g.query("catSectionFiles", level.layer).params({ path: Document.heading.path, testPackage: Package.heading.package }).rule((r, p) => {
-    const { role, section, target } = r.vars({ file: AdaptiveRefTarget }).file;
+  return g
+    .query("catSectionFiles", level.layer)
+    .params({ path: Document.heading.path, testPackage: Package.heading.package })
+    .rule((r, p) => {
+      const { role, section, target } = r.vars({ file: AdaptiveRefTarget }).file;
 
-    return r
-      .atom(AdaptiveRefTarget, {
-        package: p.testPackage,
-        path: p.path,
-        role,
-        section,
-        target,
-      })
-      .project({ role, section, target });
-  });
+      return r
+        .atom(AdaptiveRefTarget, {
+          package: p.testPackage,
+          path: p.path,
+          role,
+          section,
+          target,
+        })
+        .project({ role, section, target });
+    });
 };
 
 /**
@@ -218,21 +223,24 @@ export const catSectionFilesOf = (level: DeliveryLevel) => {
 export const catSectionMediaOf = (level: DeliveryLevel) => {
   const { AdaptiveRefTarget, Document, Media, Package } = level.relations;
 
-  return g.query("catSectionMedia", level.layer).params({ path: Document.heading.path, testPackage: Package.heading.package }).rule((r, p) => {
-    const { role, section, target } = r.vars({ mediaFile: AdaptiveRefTarget }).mediaFile;
-    const { mediaDigest } = r.vars({ media: Media }).media;
+  return g
+    .query("catSectionMedia", level.layer)
+    .params({ path: Document.heading.path, testPackage: Package.heading.package })
+    .rule((r, p) => {
+      const { role, section, target } = r.vars({ mediaFile: AdaptiveRefTarget }).mediaFile;
+      const { mediaDigest } = r.vars({ media: Media }).media;
 
-    return r
-      .atom(AdaptiveRefTarget, {
-        package: p.testPackage,
-        path: p.path,
-        role,
-        section,
-        target,
-      })
-      .atom(Media, { mediaDigest, package: p.testPackage, path: target })
-      .project({ digest: mediaDigest, role, section, target });
-  });
+      return r
+        .atom(AdaptiveRefTarget, {
+          package: p.testPackage,
+          path: p.path,
+          role,
+          section,
+          target,
+        })
+        .atom(Media, { mediaDigest, package: p.testPackage, path: target })
+        .project({ digest: mediaDigest, role, section, target });
+    });
 };
 
 /**
@@ -246,18 +254,21 @@ export const catSectionMediaOf = (level: DeliveryLevel) => {
 export const catSectionEnginesOf = (level: DeliveryLevel) => {
   const { CatSectionEngine, Document, Package } = level.relations;
 
-  return g.query("catSectionEngines", level.layer).params({ path: Document.heading.path, testPackage: Package.heading.package }).rule((r, p) => {
-    const { engine, section } = r.vars({ sectionEngine: CatSectionEngine }).sectionEngine;
+  return g
+    .query("catSectionEngines", level.layer)
+    .params({ path: Document.heading.path, testPackage: Package.heading.package })
+    .rule((r, p) => {
+      const { engine, section } = r.vars({ sectionEngine: CatSectionEngine }).sectionEngine;
 
-    return r
-      .atom(CatSectionEngine, {
-        engine,
-        package: p.testPackage,
-        path: p.path,
-        section,
-      })
-      .project({ engine, section });
-  });
+      return r
+        .atom(CatSectionEngine, {
+          engine,
+          package: p.testPackage,
+          path: p.path,
+          section,
+        })
+        .project({ engine, section });
+    });
 };
 
 /**
@@ -270,18 +281,21 @@ export const catSectionEnginesOf = (level: DeliveryLevel) => {
 export const catSectionsUsableOf = (level: DeliveryLevel) => {
   const { CatSectionUsable, Document, Package } = level.relations;
 
-  return g.query("catSectionsUsable", level.layer).params({ path: Document.heading.path, testPackage: Package.heading.package }).rule((r, p) => {
-    const { n, section } = r.vars({ usableSection: CatSectionUsable }).usableSection;
+  return g
+    .query("catSectionsUsable", level.layer)
+    .params({ path: Document.heading.path, testPackage: Package.heading.package })
+    .rule((r, p) => {
+      const { n, section } = r.vars({ usableSection: CatSectionUsable }).usableSection;
 
-    return r
-      .atom(CatSectionUsable, {
-        n,
-        path: p.path,
-        section,
-        testPackage: p.testPackage,
-      })
-      .project({ n, section });
-  });
+      return r
+        .atom(CatSectionUsable, {
+          n,
+          path: p.path,
+          section,
+          testPackage: p.testPackage,
+        })
+        .project({ n, section });
+    });
 };
 
 /**
@@ -331,62 +345,91 @@ export const catRegistrationReadsOf = (level: DeliveryLevel) => {
     testPackage: p.testPackage,
   });
 
-  const catSectionRequestsOf = g.query("catSectionRequestsOf", level.layer).params(sectionParams).rule((r, p) => {
-    const { configuration, engine, n } = r.vars({ request: CatSectionRequest }).request;
+  const catSectionRequestsOf = g
+    .query("catSectionRequestsOf", level.layer)
+    .params(sectionParams)
+    .rule((r, p) => {
+      const { configuration, engine, n } = r.vars({ request: CatSectionRequest }).request;
 
-    return r
-      .atom(CatSectionRequest, { configuration, engine, n, ...keyOf(p) })
-      .project({ configuration, engine, n });
-  });
-  const catSectionRequestUsagedataOf = g.query("catSectionRequestUsagedataOf", level.layer).params(sectionParams).rule((r, p) => {
-    const { digest, n } = r.vars({ requestUsagedata: CatSectionRequestUsagedata }).requestUsagedata;
+      return r
+        .atom(CatSectionRequest, { configuration, engine, n, ...keyOf(p) })
+        .project({ configuration, engine, n });
+    });
+  const catSectionRequestUsagedataOf = g
+    .query("catSectionRequestUsagedataOf", level.layer)
+    .params(sectionParams)
+    .rule((r, p) => {
+      const { digest, n } = r.vars({
+        requestUsagedata: CatSectionRequestUsagedata,
+      }).requestUsagedata;
 
-    return r.atom(CatSectionRequestUsagedata, { digest, n, ...keyOf(p) }).project({ digest, n });
-  });
-  const catSectionRequestMetadataOf = g.query("catSectionRequestMetadataOf", level.layer).params(sectionParams).rule((r, p) => {
-    const { digest, n } = r.vars({ requestMetadata: CatSectionRequestMetadata }).requestMetadata;
+      return r.atom(CatSectionRequestUsagedata, { digest, n, ...keyOf(p) }).project({ digest, n });
+    });
+  const catSectionRequestMetadataOf = g
+    .query("catSectionRequestMetadataOf", level.layer)
+    .params(sectionParams)
+    .rule((r, p) => {
+      const { digest, n } = r.vars({ requestMetadata: CatSectionRequestMetadata }).requestMetadata;
 
-    return r.atom(CatSectionRequestMetadata, { digest, n, ...keyOf(p) }).project({ digest, n });
-  });
-  const catSectionIdentifiersOf = g.query("catSectionIdentifiersOf", level.layer).params(sectionParams).rule((r, p) => {
-    const { identifier, n } = r.vars({ answered: CatSection }).answered;
+      return r.atom(CatSectionRequestMetadata, { digest, n, ...keyOf(p) }).project({ digest, n });
+    });
+  const catSectionIdentifiersOf = g
+    .query("catSectionIdentifiersOf", level.layer)
+    .params(sectionParams)
+    .rule((r, p) => {
+      const { identifier, n } = r.vars({ answered: CatSection }).answered;
 
-    return r.atom(CatSection, { identifier, n, ...keyOf(p) }).project({ identifier, n });
-  });
-  const catSectionEndsOf = g.query("catSectionEndsOf", level.layer).params(sectionParams).rule((r, p) => {
-    const { by, n } = r.vars({ ended: CatSectionEnd }).ended;
+      return r.atom(CatSection, { identifier, n, ...keyOf(p) }).project({ identifier, n });
+    });
+  const catSectionEndsOf = g
+    .query("catSectionEndsOf", level.layer)
+    .params(sectionParams)
+    .rule((r, p) => {
+      const { by, n } = r.vars({ ended: CatSectionEnd }).ended;
 
-    return r.atom(CatSectionEnd, { by, n, ...keyOf(p) }).project({ by, n });
-  });
-  const catSectionReadsOf = g.query("catSectionReadsOf", level.layer).params(sectionParams).rule((r, p) => {
-    const { n, r: read } = r.vars({ read: CatSectionRead }).read;
+      return r.atom(CatSectionEnd, { by, n, ...keyOf(p) }).project({ by, n });
+    });
+  const catSectionReadsOf = g
+    .query("catSectionReadsOf", level.layer)
+    .params(sectionParams)
+    .rule((r, p) => {
+      const { n, r: read } = r.vars({ read: CatSectionRead }).read;
 
-    return r.atom(CatSectionRead, { n, r: read, ...keyOf(p) }).project({ n, r: r.max(read) });
-  });
-  const catSectionIncidentsOf = g.query("catSectionIncidentsOf", level.layer).params(sectionParams).rule((r, p) => {
-    const { i, n } = r.vars({ incident: CatSectionIncident }).incident;
+      return r.atom(CatSectionRead, { n, r: read, ...keyOf(p) }).project({ n, r: r.max(read) });
+    });
+  const catSectionIncidentsOf = g
+    .query("catSectionIncidentsOf", level.layer)
+    .params(sectionParams)
+    .rule((r, p) => {
+      const { i, n } = r.vars({ incident: CatSectionIncident }).incident;
 
-    return r.atom(CatSectionIncident, { i, n, ...keyOf(p) }).project({ i: r.max(i), n });
-  });
-  const catSectionWritesOf = g.query("catSectionWritesOf", level.layer).params(sectionParams).rule((r, p) => {
-    const { n, w } = r.vars({ write: CatSectionMoment }).write;
+      return r.atom(CatSectionIncident, { i, n, ...keyOf(p) }).project({ i: r.max(i), n });
+    });
+  const catSectionWritesOf = g
+    .query("catSectionWritesOf", level.layer)
+    .params(sectionParams)
+    .rule((r, p) => {
+      const { n, w } = r.vars({ write: CatSectionMoment }).write;
 
-    return r.atom(CatSectionMoment, { n, w, ...keyOf(p) }).project({ n, w: r.max(w) });
-  });
-  const catSectionLuidOf = g.query("catSectionLuidOf", level.layer).params({ engine: CatEngine.one, identifier: catLuid }).rule((r, p) => {
-    const { n, path, section, testPackage } = r.vars({ holder: CatSection }).holder;
+      return r.atom(CatSectionMoment, { n, w, ...keyOf(p) }).project({ n, w: r.max(w) });
+    });
+  const catSectionLuidOf = g
+    .query("catSectionLuidOf", level.layer)
+    .params({ engine: CatEngine.one, identifier: catLuid })
+    .rule((r, p) => {
+      const { n, path, section, testPackage } = r.vars({ holder: CatSection }).holder;
 
-    return r
-      .atom(CatSection, {
-        engine: p.engine,
-        identifier: p.identifier,
-        n,
-        path,
-        section,
-        testPackage,
-      })
-      .project({ n, path, section, testPackage });
-  });
+      return r
+        .atom(CatSection, {
+          engine: p.engine,
+          identifier: p.identifier,
+          n,
+          path,
+          section,
+          testPackage,
+        })
+        .project({ n, path, section, testPackage });
+    });
 
   return {
     catSectionEndsOf,

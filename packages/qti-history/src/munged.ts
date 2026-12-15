@@ -9,7 +9,7 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema"
+import * as g from "@bjornpagen/grizzle/schema";
 import type { PublishedRubric } from "@qti-pie/ledger/rubrics.ts";
 import type { Option } from "effect";
 import type { ChoiceSet, ChoiceShape, InteractionType } from "#qti-history/relations.schema.ts";

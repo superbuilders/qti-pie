@@ -7,7 +7,7 @@
  *
  * @module
  */
-import type * as g from "@bjornpagen/grizzle/schema"
+import type * as g from "@bjornpagen/grizzle/schema";
 import { Effect, Result } from "effect";
 import { admitHeldEntries } from "@qti-pie/qti/import/admit.ts";
 import { packageNameOf, sha256Of } from "@qti-pie/qti/import/extract.ts";

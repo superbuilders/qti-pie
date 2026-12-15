@@ -7,7 +7,7 @@
  * @module
  */
 
-import * as g from "@bjornpagen/grizzle/schema"
+import * as g from "@bjornpagen/grizzle/schema";
 import { insertItemOf, insertStimulusOf, insertTestOf } from "@qti-pie/qti/qti/logins.schema.ts";
 import {
   RubricAllAny,

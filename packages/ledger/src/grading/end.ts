@@ -5,20 +5,20 @@
  * rows, so no other value reaches the write (G5 §4).
  *
  * An end ends every unended part through the part it names, or, a move into a later part, every
- * unended part before the member it moves to, all at one instant (`#ledger/sitting-programs.schema.ts`
- * endPart, crossedParts). Each part it ends but the test's last is graded on its own
- * (`@qti-pie/processing` gradePart: the members its end closes, each an item ref of the part, and
- * its members whose answer is pending, with no test outcome processing, §5.159.5); where it ends
- * the test's last part, that end is the sitting's (`SittingEnd`), graded once over every member
- * (`gradeSitting`): its closing members the last part's, every earlier part's carried (those the
- * same end graded from their part's grade, the others as the ledger holds them), so the test's
- * outcome processing runs once, after every submission (§5.102, "Run after the end"). Each end's
- * read is its grade's proof (`EndRead`, by the part's place): a completion of a pending grade
- * rebuilds it and checks its digest (`#ledger/grading/completion.ts`).
+ * unended part before the member it moves to, all at one instant
+ * (`#ledger/sitting-programs.schema.ts` endPart, crossedParts). Each part it ends but the test's
+ * last is graded on its own (`@qti-pie/processing` gradePart: the members its end closes, each an
+ * item ref of the part, and its members whose answer is pending, with no test outcome processing,
+ * §5.159.5); where it ends the test's last part, that end is the sitting's (`SittingEnd`), graded
+ * once over every member (`gradeSitting`): its closing members the last part's, every earlier
+ * part's carried (those the same end graded from their part's grade, the others as the ledger holds
+ * them), so the test's outcome processing runs once, after every submission (§5.102, "Run after the
+ * end"). Each end's read is its grade's proof (`EndRead`, by the part's place): a completion of a
+ * pending grade rebuilds it and checks its digest (`#ledger/grading/completion.ts`).
  *
  * @module
  */
-import type * as g from "@bjornpagen/grizzle/schema"
+import type * as g from "@bjornpagen/grizzle/schema";
 import { gradePart, gradeSitting, proofOf } from "@qti-pie/processing";
 import type {
   CarriedMember,
@@ -504,11 +504,11 @@ export const endParamsOf = <E, R>(rows: SubmitRows, programs: Programs<E, R>) =>
  * of the parts it ends ({@link endParamsOf}), none where it ends none, and the application's graded
  * write, built from the grades alone, once, a state that moved under the grade answered as stale
  * (`#ledger/grading/shell.ts`): an end through a part (its read `endInputsOf`, its write
- * `#ledger/grading/writes.schema.ts` endPartGradedOf), or a presentation, which ends every part it leaves
- * (its read `moveInputsOf`, its write presentGradedOf). The end submits every member it closes
- * without validation (QTI 3.0.1 §4.6: validate-responses governs an individual part's per-item
- * submission alone), and a stored value passed tier (a) at its save (`#ledger/grading/save.ts`),
- * so an end is never refused: its grades have no refused arm.
+ * `#ledger/grading/writes.schema.ts` endPartGradedOf), or a presentation, which ends every part it
+ * leaves (its read `moveInputsOf`, its write presentGradedOf). The end submits every member it
+ * closes without validation (QTI 3.0.1 §4.6: validate-responses governs an individual part's
+ * per-item submission alone), and a stored value passed tier (a) at its save
+ * (`#ledger/grading/save.ts`), so an end is never refused: its grades have no refused arm.
  *
  * @param call - The application's read and write.
  * @param call.read - Its end or move read (`#ledger/grading/reads.schema.ts`), served clocked, its one row

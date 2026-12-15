@@ -33,11 +33,11 @@
  * Each law is one or two key probes a write: a member's part by `(package, path, document)`, then a
  * part's end by `(child, stage, part)`, and the part before it by `(package, path, part)`.
  */
-import * as g from "@bjornpagen/grizzle/schema"
-import { named } from "#ledger/laws.schema.ts"
-import type { Declaration } from "@qti-pie/qti/level.schema.ts"
+import * as g from "@bjornpagen/grizzle/schema";
+import { named } from "#ledger/laws.schema.ts";
+import type { Declaration } from "@qti-pie/qti/level.schema.ts";
 
-import type { itemSessionsOf } from "#ledger/item-sessions.schema.ts"
+import type { itemSessionsOf } from "#ledger/item-sessions.schema.ts";
 import type { AnyLearnerBinding } from "#ledger/ledger.schema.ts";
 
 /**
@@ -46,7 +46,9 @@ import type { AnyLearnerBinding } from "#ledger/ledger.schema.ts";
  *
  * MERGE: lane LV exports `SessionsLevel` beside itemSessionsOf; import it from there and drop this.
  */
-type SessionsLevel<Root extends string, Learner extends AnyLearnerBinding> = ReturnType<typeof itemSessionsOf<Root, Learner>>
+type SessionsLevel<Root extends string, Learner extends AnyLearnerBinding> = ReturnType<
+  typeof itemSessionsOf<Root, Learner>
+>;
 
 /**
  * The item sessions of a sitting's members whose part has ended, by the item session's key: the
@@ -56,7 +58,10 @@ type SessionsLevel<Root extends string, Learner extends AnyLearnerBinding> = Ret
  * @param ledger - The Ledger level.
  * @returns The query.
  */
-export const endedMembersOf = <const Root extends string, const Learner extends AnyLearnerBinding>(queryName: string, ledger: SessionsLevel<Root, Learner>) => {
+export const endedMembersOf = <const Root extends string, const Learner extends AnyLearnerBinding>(
+  queryName: string,
+  ledger: SessionsLevel<Root, Learner>,
+) => {
   const { ItemSession, PartEnd, TestMember, TestSession } = ledger.relations;
 
   return g.query(queryName, ledger.layer).rule((r) => {
@@ -89,14 +94,29 @@ export const endedMembersOf = <const Root extends string, const Learner extends 
  * @param ledger - The Ledger level.
  * @returns The query, by the presentation's key and its member's item document.
  */
-export const openPresentationsOf = <const Root extends string, const Learner extends AnyLearnerBinding>(queryName: string, ledger: SessionsLevel<Root, Learner>) => {
+export const openPresentationsOf = <
+  const Root extends string,
+  const Learner extends AnyLearnerBinding,
+>(
+  queryName: string,
+  ledger: SessionsLevel<Root, Learner>,
+) => {
   const { PartEnd, TestMember, TestPresented, TestSession } = ledger.relations;
 
   return g
     .query(queryName, ledger.layer)
     .rule((r) => {
-      const { child, stage, package: pkg, path, at, k } = r.vars({ openUnended: TestPresented }).openUnended;
-      const { package: testPackage, path: test } = r.vars({ openUnendedSitting: TestSession }).openUnendedSitting;
+      const {
+        child,
+        stage,
+        package: pkg,
+        path,
+        at,
+        k,
+      } = r.vars({ openUnended: TestPresented }).openUnended;
+      const { package: testPackage, path: test } = r.vars({
+        openUnendedSitting: TestSession,
+      }).openUnendedSitting;
       const { part } = r.vars({ openUnendedMember: TestMember }).openUnendedMember;
 
       return r
@@ -113,8 +133,17 @@ export const openPresentationsOf = <const Root extends string, const Learner ext
         .project({ at, child, k, package: pkg, path, stage });
     })
     .rule((r) => {
-      const { child, stage, package: pkg, path, at, k } = r.vars({ openBefore: TestPresented }).openBefore;
-      const { package: testPackage, path: test } = r.vars({ openBeforeSitting: TestSession }).openBeforeSitting;
+      const {
+        child,
+        stage,
+        package: pkg,
+        path,
+        at,
+        k,
+      } = r.vars({ openBefore: TestPresented }).openBefore;
+      const { package: testPackage, path: test } = r.vars({
+        openBeforeSitting: TestSession,
+      }).openBeforeSitting;
       const { part } = r.vars({ openBeforeMember: TestMember }).openBeforeMember;
       const { at: ended } = r.vars({ openBeforeEnd: PartEnd }).openBeforeEnd;
 
@@ -142,7 +171,9 @@ export const openPresentationsOf = <const Root extends string, const Learner ext
  * @returns The derived relations and their laws, and the query of each sitting's end
  *   (`sittingEnds`) for the level's relations to read, and every query built here (`declarations`).
  */
-export const partEndsOf = <const Root extends string, const Learner extends AnyLearnerBinding>(ledger: SessionsLevel<Root, Learner>) => {
+export const partEndsOf = <const Root extends string, const Learner extends AnyLearnerBinding>(
+  ledger: SessionsLevel<Root, Learner>,
+) => {
   const {
     PartEnd,
     ResponseSnapshot,
@@ -167,7 +198,11 @@ export const partEndsOf = <const Root extends string, const Learner extends AnyL
     return r.atom(TestPart, { package: pkg, path, start }).project({ package: pkg, path, start });
   });
   const priorParts = g.query("priorParts", ledger.layer).rule((r) => {
-    const { package: pkg, path, start: part } = r.vars({ laterPart: partPlaces.bind({}) }).laterPart;
+    const {
+      package: pkg,
+      path,
+      start: part,
+    } = r.vars({ laterPart: partPlaces.bind({}) }).laterPart;
     const { start: before } = r.vars({ earlierPart: partPlaces.bind({}) }).earlierPart;
 
     return r
@@ -209,137 +244,159 @@ export const partEndsOf = <const Root extends string, const Learner extends AnyL
   /**
    * {@link sittingEnds} as a relation of the Delivery level.
    */
-  const SittingEnd = g.derivedRelation("SittingEnd", (r) => { const source = sittingEnds.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { at: row.at, by: row.by, child: row.child, k: row.k, stage: row.stage }).project({ at: row.at, by: row.by, child: row.child, k: row.k, stage: row.stage }) });
+  const SittingEnd = g.derivedRelation("SittingEnd", (r) => {
+    const source = sittingEnds.bind({});
+    const { row } = r.vars({ row: source });
+    return r
+      .atom(source, { at: row.at, by: row.by, child: row.child, k: row.k, stage: row.stage })
+      .project({ at: row.at, by: row.by, child: row.child, k: row.k, stage: row.stage });
+  });
 
   /**
    * {@link priorParts} as a relation of the Delivery level: the part after an ended one, where a
    * resumption enters (`#ledger/sitting-programs.schema.ts` lastEntries).
    */
-  const PriorPart = g.derivedRelation("PriorPart", (r) => { const source = priorParts.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { package: row.package, part: row.part, path: row.path, prior: row.prior }).project({ package: row.package, part: row.part, path: row.path, prior: row.prior }) });
+  const PriorPart = g.derivedRelation("PriorPart", (r) => {
+    const source = priorParts.bind({});
+    const { row } = r.vars({ row: source });
+    return r
+      .atom(source, { package: row.package, part: row.part, path: row.path, prior: row.prior })
+      .project({ package: row.package, part: row.part, path: row.path, prior: row.prior });
+  });
 
   /**
    * Each part's end with its sitting's test: `test` the test's path, `part` the part's place.
    */
-  const EndedPart = g.derivedRelation(
-    "EndedPart",
-    (r) => {
-      const { child, stage, part } = r.vars({ endedPart: PartEnd }).endedPart;
-      const { package: pkg, path: test } = r.vars({ endedTest: TestSession }).endedTest;
+  const EndedPart = g.derivedRelation("EndedPart", (r) => {
+    const { child, stage, part } = r.vars({ endedPart: PartEnd }).endedPart;
+    const { package: pkg, path: test } = r.vars({ endedTest: TestSession }).endedTest;
 
-      return r
-        .atom(PartEnd, { child, part, stage })
-        .atom(TestSession, { child, package: pkg, path: test, stage })
-        .project({ package: pkg, part, test });
-    },
-  );
+    return r
+      .atom(PartEnd, { child, part, stage })
+      .atom(TestSession, { child, package: pkg, path: test, stage })
+      .project({ package: pkg, part, test });
+  });
 
   /**
    * Each presentation of a member of a part after the first, by its sitting, with the place of the
    * part before the member's (`part`): what "Parts in turn" holds ended.
    */
-  const PresentedPrior = g.derivedRelation(
-    "PresentedPrior",
-    (r) => {
-      const { child, stage, package: pkg, path } = r.vars({ presentedInPart: TestPresented }).presentedInPart;
-      const { package: testPackage, path: test } = r.vars({ presentedSitting: TestSession }).presentedSitting;
-      const { part } = r.vars({ presentedMember: TestMember }).presentedMember;
-      const { prior } = r.vars({ presentedPrior: priorParts.bind({}) }).presentedPrior;
+  const PresentedPrior = g.derivedRelation("PresentedPrior", (r) => {
+    const {
+      child,
+      stage,
+      package: pkg,
+      path,
+    } = r.vars({ presentedInPart: TestPresented }).presentedInPart;
+    const { package: testPackage, path: test } = r.vars({
+      presentedSitting: TestSession,
+    }).presentedSitting;
+    const { part } = r.vars({ presentedMember: TestMember }).presentedMember;
+    const { prior } = r.vars({ presentedPrior: priorParts.bind({}) }).presentedPrior;
 
-      return r
-        .atom(TestPresented, { child, package: pkg, path, stage })
-        .atom(TestSession, { child, package: testPackage, path: test, stage })
-        .atom(TestMember, {
-          document: path,
-          itemPackage: pkg,
-          package: testPackage,
-          part,
-          path: test,
-        })
-        .atom(priorParts.bind({}), { package: testPackage, part, path: test, prior })
-        .project({ child, part: prior, stage });
-    },
-  );
+    return r
+      .atom(TestPresented, { child, package: pkg, path, stage })
+      .atom(TestSession, { child, package: testPackage, path: test, stage })
+      .atom(TestMember, {
+        document: path,
+        itemPackage: pkg,
+        package: testPackage,
+        part,
+        path: test,
+      })
+      .atom(priorParts.bind({}), { package: testPackage, part, path: test, prior })
+      .project({ child, part: prior, stage });
+  });
 
   /**
    * Each end of a part after the first, by its sitting, with the place of the part before it
    * (`part`): what "Ends in turn" holds ended.
    */
-  const EndedPrior = g.derivedRelation(
-    "EndedPrior",
-    (r) => {
-      const { child, stage, part } = r.vars({ endedLater: PartEnd }).endedLater;
-      const { package: pkg, path: test } = r.vars({ endedLaterSitting: TestSession }).endedLaterSitting;
-      const { prior } = r.vars({ endedPrior: priorParts.bind({}) }).endedPrior;
+  const EndedPrior = g.derivedRelation("EndedPrior", (r) => {
+    const { child, stage, part } = r.vars({ endedLater: PartEnd }).endedLater;
+    const { package: pkg, path: test } = r.vars({
+      endedLaterSitting: TestSession,
+    }).endedLaterSitting;
+    const { prior } = r.vars({ endedPrior: priorParts.bind({}) }).endedPrior;
 
-      return r
-        .atom(PartEnd, { child, part, stage })
-        .atom(TestSession, { child, package: pkg, path: test, stage })
-        .atom(priorParts.bind({}), { package: pkg, part, path: test, prior })
-        .project({ child, part: prior, stage });
-    },
-  );
+    return r
+      .atom(PartEnd, { child, part, stage })
+      .atom(TestSession, { child, package: pkg, path: test, stage })
+      .atom(priorParts.bind({}), { package: pkg, part, path: test, prior })
+      .project({ child, part: prior, stage });
+  });
 
   /**
    * Each presentation of a member of a part that has ended, beside that end: `presented` the
    * presentation's instant, `ended` the end's, each of the sitting's one clock.
    */
-  const PartPresentation = g.derivedRelation(
-    "PartPresentation",
-    (r) => {
-      const { child, stage, package: pkg, path, at } = r.vars({ presentedEnded: TestPresented }).presentedEnded;
-      const { package: testPackage, path: test } = r.vars({ presentedEndedSitting: TestSession }).presentedEndedSitting;
-      const { part } = r.vars({ presentedEndedMember: TestMember }).presentedEndedMember;
-      const { at: ended } = r.vars({ presentedEnd: PartEnd }).presentedEnd;
+  const PartPresentation = g.derivedRelation("PartPresentation", (r) => {
+    const {
+      child,
+      stage,
+      package: pkg,
+      path,
+      at,
+    } = r.vars({ presentedEnded: TestPresented }).presentedEnded;
+    const { package: testPackage, path: test } = r.vars({
+      presentedEndedSitting: TestSession,
+    }).presentedEndedSitting;
+    const { part } = r.vars({ presentedEndedMember: TestMember }).presentedEndedMember;
+    const { at: ended } = r.vars({ presentedEnd: PartEnd }).presentedEnd;
 
-      return r
-        .atom(TestPresented, { at, child, package: pkg, path, stage })
-        .atom(TestSession, { child, package: testPackage, path: test, stage })
-        .atom(TestMember, {
-          document: path,
-          itemPackage: pkg,
-          package: testPackage,
-          part,
-          path: test,
-        })
-        .atom(PartEnd, { at: ended, child, part, stage })
-        .project({ child, ended, presented: at, stage });
-    },
-  );
+    return r
+      .atom(TestPresented, { at, child, package: pkg, path, stage })
+      .atom(TestSession, { child, package: testPackage, path: test, stage })
+      .atom(TestMember, {
+        document: path,
+        itemPackage: pkg,
+        package: testPackage,
+        part,
+        path: test,
+      })
+      .atom(PartEnd, { at: ended, child, part, stage })
+      .project({ child, ended, presented: at, stage });
+  });
 
   /**
    * Each response snapshot of a member of a part that has ended, a save or an attempt, beside that
    * end: `saved` the snapshot's instant, its item session's clock, and `ended` the end's, the
    * sitting's, compared as readings of the one database clock.
    */
-  const PartSnapshot = g.derivedRelation(
-    "PartSnapshot",
-    (r) => {
-      const { child, package: pkg, path, stage, at } = r.vars({ partSnapshot: ResponseSnapshot }).partSnapshot;
-      const { package: testPackage, path: test } = r.vars({ partSnapshotSitting: TestSession }).partSnapshotSitting;
-      const { part } = r.vars({ partSnapshotMember: TestMember }).partSnapshotMember;
-      const { at: ended } = r.vars({ partSnapshotEnd: PartEnd }).partSnapshotEnd;
+  const PartSnapshot = g.derivedRelation("PartSnapshot", (r) => {
+    const {
+      child,
+      package: pkg,
+      path,
+      stage,
+      at,
+    } = r.vars({ partSnapshot: ResponseSnapshot }).partSnapshot;
+    const { package: testPackage, path: test } = r.vars({
+      partSnapshotSitting: TestSession,
+    }).partSnapshotSitting;
+    const { part } = r.vars({ partSnapshotMember: TestMember }).partSnapshotMember;
+    const { at: ended } = r.vars({ partSnapshotEnd: PartEnd }).partSnapshotEnd;
 
-      return r
-        .atom(ResponseSnapshot, { at, child, package: pkg, path, stage })
-        .atom(TestSession, { child, package: testPackage, path: test, stage })
-        .atom(TestMember, {
-          document: path,
-          itemPackage: pkg,
-          package: testPackage,
-          part,
-          path: test,
-        })
-        .atom(PartEnd, { at: ended, child, part, stage })
-        .project({
-          child,
-          ended: ended,
-          package: pkg,
-          path,
-          saved: at,
-          stage,
-        });
-    },
-  );
+    return r
+      .atom(ResponseSnapshot, { at, child, package: pkg, path, stage })
+      .atom(TestSession, { child, package: testPackage, path: test, stage })
+      .atom(TestMember, {
+        document: path,
+        itemPackage: pkg,
+        package: testPackage,
+        part,
+        path: test,
+      })
+      .atom(PartEnd, { at: ended, child, part, stage })
+      .project({
+        child,
+        ended: ended,
+        package: pkg,
+        path,
+        saved: at,
+        stage,
+      });
+  });
 
   const relations = [
     PriorPart,
@@ -355,21 +412,27 @@ export const partEndsOf = <const Root extends string, const Learner extends AnyL
     named(
       "Part of its test",
       g.inclusion(
-        "EndedPart_package_test_part_in_TestPart_package_path_start", g.hidden, g.on(EndedPart, (x) => [x.package, x.test, x.part]),
+        "EndedPart_package_test_part_in_TestPart_package_path_start",
+        g.hidden,
+        g.on(EndedPart, (x) => [x.package, x.test, x.part]),
         g.on(TestPart, (x) => [x.package, x.path, x.start]),
       ),
     ),
     named(
       "Parts in turn",
       g.inclusion(
-        "PresentedPrior_child_stage_part_in_PartEnd_child_stage_part", g.hidden, g.on(PresentedPrior, (x) => [x.child, x.stage, x.part]),
+        "PresentedPrior_child_stage_part_in_PartEnd_child_stage_part",
+        g.hidden,
+        g.on(PresentedPrior, (x) => [x.child, x.stage, x.part]),
         g.on(PartEnd, (x) => [x.child, x.stage, x.part]),
       ),
     ),
     named(
       "Ends in turn",
       g.inclusion(
-        "EndedPrior_child_stage_part_in_PartEnd_child_stage_part", g.hidden, g.on(EndedPrior, (x) => [x.child, x.stage, x.part]),
+        "EndedPrior_child_stage_part_in_PartEnd_child_stage_part",
+        g.hidden,
+        g.on(EndedPrior, (x) => [x.child, x.stage, x.part]),
         g.on(PartEnd, (x) => [x.child, x.stage, x.part]),
       ),
     ),
@@ -381,20 +444,40 @@ export const partEndsOf = <const Root extends string, const Learner extends AnyL
     ),
     named(
       "Ended part never saved",
-      g.tupleConstraint("Ended_part_never_saved", g.hidden, PartSnapshot, (p) => g.le(p.saved, p.ended)),
+      g.tupleConstraint("Ended_part_never_saved", g.hidden, PartSnapshot, (p) =>
+        g.le(p.saved, p.ended),
+      ),
     ),
     named(
       "Final after the end",
-      g.inclusion("SittingFinal_child_stage_in_SittingEnd_child_stage", g.hidden, g.on(SittingFinal, (x) => [x.child, x.stage]), g.on(SittingEnd, (x) => [x.child, x.stage])),
+      g.inclusion(
+        "SittingFinal_child_stage_in_SittingEnd_child_stage",
+        g.hidden,
+        g.on(SittingFinal, (x) => [x.child, x.stage]),
+        g.on(SittingEnd, (x) => [x.child, x.stage]),
+      ),
     ),
     named(
       "Run after the end",
-      g.inclusion("TestOutcomeRun_child_stage_in_SittingEnd_child_stage", g.hidden, g.on(TestOutcomeRun, (x) => [x.child, x.stage]), g.on(SittingEnd, (x) => [x.child, x.stage])),
+      g.inclusion(
+        "TestOutcomeRun_child_stage_in_SittingEnd_child_stage",
+        g.hidden,
+        g.on(TestOutcomeRun, (x) => [x.child, x.stage]),
+        g.on(SittingEnd, (x) => [x.child, x.stage]),
+      ),
     ),
   ] as const;
 
-  /** Every query built here, for the level to carry up to the module that exports it (descOf reaches none other). */
-  const declarations: ReadonlyArray<Declaration> = [partPlaces, priorParts, finalParts, sittingEnds];
+  /**
+   * Every query built here, for the level to carry up to the module that exports it (descOf reaches
+   * none other).
+   */
+  const declarations: ReadonlyArray<Declaration> = [
+    partPlaces,
+    priorParts,
+    finalParts,
+    sittingEnds,
+  ];
 
   return { declarations, laws, priorParts, relations, sittingEnds } as const;
 };

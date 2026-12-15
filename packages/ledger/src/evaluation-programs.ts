@@ -1,7 +1,8 @@
 /**
- * The rows the evaluator's write `record` (`#ledger/evaluation-programs.schema.ts` evaluationProgramsOf) takes of a
- * grader's replies, built on the host: each reply's cell, its feedback as the ledger stores it, and the rows of a list
- * of replies ({@link evaluationRowsOf}). The write itself is the schema module's, re-exported here.
+ * The rows the evaluator's write `record` (`#ledger/evaluation-programs.schema.ts`
+ * evaluationProgramsOf) takes of a grader's replies, built on the host: each reply's cell, its
+ * feedback as the ledger stores it, and the rows of a list of replies ({@link evaluationRowsOf}).
+ * The write itself is the schema module's, re-exported here.
  *
  * @module
  */

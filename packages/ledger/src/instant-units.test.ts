@@ -12,13 +12,14 @@
  * never read as.
  *
  * A `timestamp` column is a reading of the database's clock (a transaction time: an operator's
- * evaluation), and the ledger's clocks are int8 microseconds since the Unix epoch, a child's history
- * among them (`Instant`, the stamps of `learnerUnit`'s clock: a moment, a part's end, a snapshot), so
- * one meets the other only as `epochMicros(instant)`. grizzle refuses each mix: GZ0225 ("no greatest takes (timestamp, int8)")
- * and GZ0205. tsc refuses most mixes too, though not a union whose arms disagree. Behind a derived
- * relation's inferred head at grizzle next `c34f4be5`, the refusal became an internal compiler
- * error that hid every other refusal (docs/grizzle-findings.md). This walk needs no engine and no
- * typecheck, so it holds the class on its own.
+ * evaluation), and the ledger's clocks are int8 microseconds since the Unix epoch, a child's
+ * history among them (`Instant`, the stamps of `learnerUnit`'s clock: a moment, a part's end, a
+ * snapshot), so one meets the other only as `epochMicros(instant)`. grizzle refuses each mix:
+ * GZ0225 ("no greatest takes (timestamp, int8)") and GZ0205. tsc refuses most mixes too, though not
+ * a union whose arms disagree. Behind a derived relation's inferred head at grizzle next
+ * `c34f4be5`, the refusal became an internal compiler error that hid every other refusal
+ * (docs/grizzle-findings.md). This walk needs no engine and no typecheck, so it holds the class on
+ * its own.
  *
  * The oracle is the description's own types: base and imported attributes as declared, a derived
  * relation's or a bound query's attribute as its first arm projects it, and casts and `epochMicros`
@@ -27,7 +28,7 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema"
+import * as g from "@bjornpagen/grizzle/schema";
 import { assert, describe, it } from "@effect/vitest";
 import { rootLevel } from "@qti-pie/qti/level.schema.ts";
 import { qtiOf } from "@qti-pie/qti/qti/schema.schema.ts";
@@ -57,7 +58,10 @@ const grader = {
  * The probe application's learner type: printable ASCII of 1 to 255 characters, as
  * `law-names.test.ts` declares it.
  */
-const ProbeLearner = g.refinement("ProbeLearner", g.str.matchingWithin(g.regex("^[\\x20-\\x7E]{1,255}$"), 255));
+const ProbeLearner = g.refinement(
+  "ProbeLearner",
+  g.str.matchingWithin(g.regex("^[\\x20-\\x7E]{1,255}$"), 255),
+);
 /**
  * A Clerk user's id, the stand-in's.
  */
@@ -69,11 +73,9 @@ const Session = g.claims("Session", { sub: ClerkUser }, g.fromToken);
 /**
  * The stand-in account: a Clerk user beside the learner they sign in as.
  */
-const ClerkAccount = g.relation(
-  "ClerkAccount",
-  { clerk: ClerkUser, person: ProbeLearner },
-  (r) => [r.clerk],
-);
+const ClerkAccount = g.relation("ClerkAccount", { clerk: ClerkUser, person: ProbeLearner }, (r) => [
+  r.clerk,
+]);
 /**
  * The stand-in's access level, a root below the ledger.
  */

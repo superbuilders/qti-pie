@@ -7,9 +7,10 @@
  * brought into qti and processing; this refuses it. A stylesheet or other asset key keeps its own
  * extension and is no module; the package's own entry, `.`, names no file.
  *
- * Each schema module's export (`./x.schema.ts`) has its generated pair beside it (`./x.schema.g.js`, the module
- * `grizzle generate` writes, its types and its code), unless a pattern key (`./*`) exports both: a consumer of a schema
- * module imports its generated module, and a manifest a codemod copies as given must name it.
+ * Each schema module's export (`./x.schema.ts`) has its generated pair beside it
+ * (`./x.schema.g.js`, the module `grizzle generate` writes, its types and its code), unless a
+ * pattern key (`./*`) exports both: a consumer of a schema module imports its generated module, and
+ * a manifest a codemod copies as given must name it.
  *
  * @module
  */

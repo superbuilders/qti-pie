@@ -94,7 +94,10 @@ const coreEntries = (): readonly string[] => {
     Schema.Struct({
       exports: Schema.Record(
         Schema.String,
-        Schema.Union([Schema.String, Schema.Struct({ default: Schema.String, types: Schema.String })]),
+        Schema.Union([
+          Schema.String,
+          Schema.Struct({ default: Schema.String, types: Schema.String }),
+        ]),
       ),
     }),
   )(JSON.parse(readFileSync(path.join(packageRoot, "package.json"), "utf8")));
