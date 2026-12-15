@@ -27,6 +27,7 @@
 	},
 	"devDependencies": {
 		"@bjornpagen/devtools": "workspace:*",
+		"@bjornpagen/grizzle-engine": "workspace:*",
 		"@bjornpagen/grizzle-schema": "workspace:*",
 		"@bjornpagen/grizzle-text": "workspace:*",
 		"@bjornpagen/testing": "workspace:*",
