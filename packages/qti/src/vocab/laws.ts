@@ -211,7 +211,7 @@ const documentLayerRules = [
  * restatement breaks the laws over the same rows too, the attribute's admission, the text's XML
  * production and the derived string value, and a refusal is named by the most specific rule it
  * breaks, so a restatement ranked with the tree would be named by those laws and never by its own
- * (`complete.oracle.test.ts`, a mutation of each such row).
+ * (`#qti/test/oracle-complete/complete.ts`, a mutation of each such row).
  *
  * A specific law says what in the content to change, and a general one only that the representation
  * broke, so a QTI rule is listed before a tree law and a content-order law before a family law.

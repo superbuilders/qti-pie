@@ -1,7 +1,7 @@
 /**
  * The mutations of the law oracle's laws over the document layer (§1.3 and §1.4): the node laws,
  * the character-data arms and the names, each drawn to break exactly its law in an accepted package
- * (`src/test/complete.oracle.test.ts`).
+ * (`#qti/test/oracle-complete/complete.ts`).
  */
 import type { Mutation } from "#qti/test/oracle-complete/mutation.ts";
 
