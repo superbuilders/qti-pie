@@ -1,12 +1,12 @@
 /**
  * `sourceBytesMax`, held to its derivation from the rules it rests on, recomputed here
- * independently: munge's slot rule (QTICONVERT int2 a78c2ab8, `munge.ts` `admitsSlot`; the per-kind
- * floors below) over every attribute pantry's reference census types (`referenceAttributes`, read
- * by element local name as munge's byte scan reads it), beside the media attributes munge reads on
- * any element. For each element, the best set of its slot attributes, each at its kind's floor,
- * packed in one self-closing tag, gives the most growth a sent byte carries; the maximum over every
- * element, and over a card's text, is the bound's ratio, so a new slot kind or census attribute
- * that raises it fails here.
+ * independently: munge's slot rule (metis aa15d532b, `timeback-import/src/munge.ts` `admitsSlot`;
+ * the per-form floors below) over every attribute pantry's reference census types
+ * (`referenceAttributes`, read by element local name as munge's byte scan reads it), beside the
+ * media attributes munge reads on any element. For each element, the best set of its slot
+ * attributes, each at its kind's floor, packed in one self-closing tag, gives the most growth a
+ * sent byte carries; the maximum over every element, and over a card's text, is the bound's ratio,
+ * so a new slot kind or census attribute that raises it fails here.
  *
  * @module
  */
@@ -23,10 +23,11 @@ import {
 /**
  * The shortest value munge's slot rule slots in an attribute of each reference form (`admitsSlot`):
  * a URI an absolute address naming a one-letter host, `ttp://a` (7 bytes, `SLOT_ABSOLUTE`; `data:`
- * 16 and a digest path 72 are longer), a srcset candidate a digest-named address (72), a PCI
- * module's or configuration's path a non-empty relative path (1).
+ * 16 and a digest path 72 are longer), a srcset candidate a digest-named address (72). A PCI's
+ * forms, `module` and `package`, have none: munge never slots a PCI's module or configuration
+ * address (`isPciForm`, metis#214), which its loader resolves as written.
  */
-const floorOf: Readonly<Record<string, number>> = { module: 1, package: 1, srcset: 72, uri: 7 };
+const floorOf: Readonly<Record<string, number>> = { srcset: 72, uri: 7 };
 
 /**
  * A packing's growth and bytes, compared as fractions.

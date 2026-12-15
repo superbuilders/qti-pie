@@ -42,6 +42,7 @@
     "src/test/corpus.ts",
     "src/test/records.ts",
     "src/test/refusals.ts",
-    "src/words.ts"
+    "src/words.ts",
+    "src/interactions/area.ts"
   ]
 }

@@ -8,17 +8,18 @@
  * by upstream's request body ({@link maxBodyBytes}, which also bounds its XML declaration), plus
  * each slot's growth, `placeholderBytes` less the slot's own bytes. The slots stand in the text
  * upstream's parse measures ({@link maxDocumentBytes}), and the most growth one sent byte can carry
- * ({@link growthPerSentByte}) is set by the densest packing munge's slot rule allows: QTICONVERT
- * int2 a78c2ab8, `munge.ts` `admitsSlot`, which slots an address only where its trimmed octets are
- * non-empty, do not start with `#`, and are absolute (`SLOT_ABSOLUTE`,
- * `^(?:h?ttps?://[^/?#\s]+|data:)`: at least 7 bytes, `ttp://a`; `data:` at least 16), a package
- * digest path (at least 72), or a non-empty PCI relative path, in the attributes pantry's reference
- * census types and in `src`, `data`, `poster` and an `href` but a `*-ref`'s on any element
- * (`source-slots.ts` `mediaAddressesOf`). The densest packing is four 7-byte absolute addresses on
- * HTML's quotation `q`, whose `cite` the census types as a URI, in its four shortest such
- * attributes (`#qti-history/source-bound.test.ts` recomputes it over every element and kind the
- * census names): `<q src="ttp://a" data="ttp://a" href="ttp://a" cite="ttp://a"/>`, 63 bytes that
- * grow by 4 × (83 − 7) = 304.
+ * ({@link growthPerSentByte}) is set by the densest packing munge's slot rule allows: metis
+ * aa15d532b, `timeback-import/src/munge.ts` `admitsSlot`, which slots an address only where its
+ * trimmed octets are non-empty, do not start with `#`, and are absolute (`SLOT_ABSOLUTE`,
+ * `^(?:h?ttps?://[^/?#\s]+|data:)`: at least 7 bytes, `ttp://a`; `data:` at least 16) or a package
+ * digest path (at least 72), in the attributes pantry's reference census types but a PCI's
+ * (`isPciForm`: the `module` and `package` forms, whose addresses a PCI's loader resolves and munge
+ * never slots, metis#214) and in `src`, `data`, `poster` and an `href` but a `*-ref`'s on any
+ * element (`source-slots.ts` `mediaAddressesOf`). The densest packing is four 7-byte absolute
+ * addresses on HTML's quotation `q`, whose `cite` the census types as a URI, in its four shortest
+ * such attributes (`#qti-history/source-bound.test.ts` recomputes it over every element and kind
+ * the census names): `<q src="ttp://a" data="ttp://a" href="ttp://a" cite="ttp://a"/>`, 63 bytes
+ * that grow by 4 × (83 − 7) = 304.
  *
  * @module
  */
