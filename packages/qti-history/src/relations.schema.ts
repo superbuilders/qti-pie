@@ -349,6 +349,27 @@ export const VersionSent = g.relation(
 );
 
 /**
+ * Each kept version that is a re-derivation: the converter run again over the very bytes its
+ * `origin` was derived from (the sent text, or a hand-repaired version's repaired text), stored as
+ * a new version (one above the key's greatest, as every new version is) by the change `seq`, which
+ * follows the change that held `origin` current; it carries its origin's sent digest, copied, so a
+ * PUT of the text the origin was sent as is still no change. A version with no row was derived from
+ * bytes a writer sent ("Re-derivation"). The origin is a column, not `number - 1`: a lost version
+ * may follow a key's current one.
+ */
+export const VersionRederived = g.relation(
+  "VersionRederived",
+  {
+    identifier: DocumentIdentifier,
+    kind: DocumentRoot.one,
+    number: g.natural,
+    origin: g.natural,
+    seq: g.natural,
+  },
+  (v) => [v.identifier, v.kind, v.number],
+);
+
+/**
  * An item's interaction type as the old service named it, in its extraction's order (the first of
  * these interactions the item holds), or `unknown` where it holds none: what a `?version=N` read
  * serves beside the root's title.

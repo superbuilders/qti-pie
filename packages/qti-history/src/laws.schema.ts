@@ -79,6 +79,7 @@ import {
   VersionListing,
   VersionPrompt,
   VersionRawXml,
+  VersionRederived,
   VersionRepair,
   VersionSent,
   VersionTestMode,
@@ -217,6 +218,10 @@ export const documentLaws = {
   "Raw XML kept": {
     source:
       "a list's rawXml~ matches the bytes TimeBack stored, its media addresses as written, never a stored source's placeholders, so every version whose source has a media slot keeps the bytes its writer sent, stored once by their digest",
+  },
+  "Re-derivation": {
+    source:
+      "a re-derived version is the converter's reading of the very bytes its origin was derived from, carrying the origin's sent digest, made current by the change right after one that held the origin current on a live key, so a corrected version is bound to its origin, to the bytes and to the sent digest both carry",
   },
   "Reference target": {
     source:
@@ -954,6 +959,35 @@ export const lawStatements = {
       g.hidden,
       g.on(VersionDocument, (r) => [r.identifier, r.kind, r.number, g.pred(r.repairs)]),
       g.on(VersionRepair, (r) => [r.identifier, r.kind, r.number, r.place]),
+    ),
+  ],
+  "Re-derivation": [
+    g.tupleConstraint("VersionRederived_Origin_before", g.hidden, VersionRederived, (r) =>
+      g.and(g.lt(r.origin, r.number), g.gt(r.seq, 0n)),
+    ),
+    g.inclusion(
+      "in_VersionRederived_version",
+      g.hidden,
+      g.on(VersionRederived, (r) => [r.kind, r.identifier, r.number, r.seq]),
+      g.on(DocumentVersion, (r) => [r.kind, r.identifier, r.number, r.seq]),
+    ),
+    g.inclusion(
+      "in_VersionRederived_current",
+      g.hidden,
+      g.on(VersionRederived, (r) => [r.kind, r.identifier, r.seq, r.number]),
+      g.on(
+        g.select(DocumentChange, (r) => g.eq(r.standing, Standing.value.live)),
+        (r) => [r.kind, r.identifier, r.seq, r.version],
+      ),
+    ),
+    g.inclusion(
+      "in_VersionRederived_origin_current",
+      g.hidden,
+      g.on(VersionRederived, (r) => [r.kind, r.identifier, g.pred(r.seq), r.origin]),
+      g.on(
+        g.select(DocumentChange, (r) => g.eq(r.standing, Standing.value.live)),
+        (r) => [r.kind, r.identifier, r.seq, r.version],
+      ),
     ),
   ],
   "Reference target": [

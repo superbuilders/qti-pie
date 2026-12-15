@@ -96,6 +96,7 @@ import {
   VersionListing,
   VersionPrompt,
   VersionRawXml,
+  VersionRederived,
   VersionRepair,
   VersionSent,
   VersionTestMode,
@@ -590,6 +591,69 @@ export const testReplyRow = (q: ReplyReadOf) =>
  * A key's reply as a write reads it back after its changes.
  */
 export type ReplyBody = typeof itemReplyRow | typeof stimulusReplyRow | typeof testReplyRow;
+
+/**
+ * A re-derivation's own facts, and the key's reply read back after the call's changes: the
+ * re-derived version (`version`, added by the call's change `seq`) bound to its `origin`, and the
+ * origin's sent digest and JSON copies, copied in the statement from the origin's rows, never stated
+ * by the caller, so a PUT of the text the origin was sent as stays no change and the replies serve
+ * the writer's JSON as the origin did. The laws of "Re-derivation" hold the rest: the origin current
+ * at the change before `seq`, and one input for both.
+ *
+ * @param reply - The key's reply.
+ * @returns The transition.
+ */
+export const rederivedReplying = (reply: ReplyBody) =>
+  g
+    .transition(qti)
+    .params({
+      identifier: DocumentIdentifier,
+      kind: DocumentRoot.one,
+      origin: g.natural,
+      seq: g.natural,
+      version: g.natural,
+    })
+    .changes((u, p) => [
+      u.insert(VersionRederived, (r) =>
+        r.project({
+          identifier: p.identifier,
+          kind: p.kind,
+          number: p.version,
+          origin: p.origin,
+          seq: p.seq,
+        }),
+      ),
+      u.insert(VersionSent, (r) => {
+        const { s } = r.vars({ s: VersionSent });
+        return r
+          .atom(VersionSent, {
+            identifier: p.identifier,
+            kind: p.kind,
+            number: p.origin,
+            sent: s.sent,
+          })
+          .project({ identifier: p.identifier, kind: p.kind, number: p.version, sent: s.sent });
+      }),
+      u.insert(VersionJson, (r) => {
+        const { j } = r.vars({ j: VersionJson });
+        return r
+          .atom(VersionJson, {
+            bodyDigest: j.bodyDigest,
+            contentDigest: j.contentDigest,
+            identifier: p.identifier,
+            kind: p.kind,
+            number: p.origin,
+          })
+          .project({
+            bodyDigest: j.bodyDigest,
+            contentDigest: j.contentDigest,
+            identifier: p.identifier,
+            kind: p.kind,
+            number: p.version,
+          });
+      }),
+      u.readBack("reply", reply),
+    ]);
 
 /**
  * {@link versionSentFacts}, and the key's reply read back after the call's changes.

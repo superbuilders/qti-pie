@@ -50,6 +50,7 @@ import {
   MediaFile,
   MediaUrl,
   ModulePath,
+  RawXmlBytes,
   ResponseRename,
   ResponseValueShift,
   SourceBytes,
@@ -67,6 +68,7 @@ import {
   VersionDocument,
   VersionInteraction,
   VersionJson,
+  VersionRawXml,
   VersionRepair,
   VersionSent,
 } from "#qti-history/relations.schema.ts";
@@ -829,6 +831,113 @@ export const sourceOf = g
       .project({ bytes: b.bytes, source: v.source, sourceSlotCount: b.slots });
   })
   .nest({ sourceSlots: (child, row) => child.rule(sourceSlotsOf(row)) }, g.many);
+
+/**
+ * The parts of a re-derivation's read both arms read: the key's current change, live, and its
+ * version's converted identity, every column of `VersionDocument` a converter's output decides.
+ */
+const rederivationHeadOf =
+  (identifier: TermOf<typeof DocumentIdentifier>, kind: TermOf<typeof DocumentRoot.one>) =>
+  (r: QtiRule) => {
+    const { c, v } = r.vars({ c: CurrentChange, v: VersionDocument });
+    const head = r
+      .atom(CurrentChange, {
+        identifier,
+        kind,
+        revision: c.revision,
+        seq: c.seq,
+        standing: c.standing,
+        version: c.version,
+      })
+      .select(g.eq(c.standing, Standing.value.live))
+      .atom(VersionDocument, {
+        digest: v.digest,
+        extractor: v.extractor,
+        identifier,
+        kind,
+        number: c.version,
+        renamedResponses: v.renamedResponses,
+        renames: v.renames,
+        repairs: v.repairs,
+        rootTitleDigest: v.rootTitleDigest,
+        source: v.source,
+        sourceIdentifier: v.sourceIdentifier,
+        titleDigest: v.titleDigest,
+      });
+    const row = {
+      digest: v.digest,
+      extractor: v.extractor,
+      renamedResponses: v.renamedResponses,
+      renames: v.renames,
+      repairs: v.repairs,
+      revision: c.revision,
+      rootTitleDigest: v.rootTitleDigest,
+      seq: c.seq,
+      source: v.source,
+      sourceIdentifier: v.sourceIdentifier,
+      titleDigest: v.titleDigest,
+      version: c.version,
+    };
+    return { c, head, row };
+  };
+
+/**
+ * What a re-derivation of a key reads and decides by (QTI-service's corrected reading of a key's
+ * current version), one statement at one snapshot: the key's current change, live (`seq`, the
+ * change the write follows, and `version`, its origin); the origin's converted identity, every
+ * column of `VersionDocument` a converter decides, which the host compares with its new reading's,
+ * writing nothing where all are equal; the origin's input, the bytes it was derived from, by the
+ * origin's own rows ("Re-derivation"'s `VersionInput`): `RawXmlBytes` at its `VersionRawXml` where
+ * its source has a media slot, its `SourceBytes` where it has none (`slots` 0), two disjoint arms,
+ * so one byte table is read; and, nested, the key's greatest version number, one above which the
+ * write numbers the new version, since a lost version may follow the current one. No row: no such
+ * key, or the key withdrawn.
+ *
+ * Bound, first principles: one descent of `CurrentChange`'s key and one of `VersionDocument`'s,
+ * then one arm's one or two (`VersionRawXml` and `RawXmlBytes`, or `SourceBytes`), and one descent
+ * of `DocumentVersion`'s key from its greatest end: at most six index descents and one row, its
+ * input bytes at most the 10 MiB a sent document holds, read whole from TOAST, as `itemReplyOf`
+ * reads a source.
+ */
+export const rederivationOf = g
+  .query("rederivationOf", qti)
+  .params({ identifier: DocumentIdentifier, kind: DocumentRoot.one })
+  .rule((r, p) => {
+    const { x, b } = r.vars({ x: VersionRawXml, b: RawXmlBytes });
+    const { c, head, row } = rederivationHeadOf(p.identifier, p.kind)(r);
+    return head
+      .atom(VersionRawXml, {
+        identifier: p.identifier,
+        kind: p.kind,
+        number: c.version,
+        rawXmlDigest: x.rawXmlDigest,
+      })
+      .atom(RawXmlBytes, { bytes: b.bytes, rawXmlDigest: x.rawXmlDigest })
+      .project({ ...row, input: g.cast(g.bytea.any, b.bytes) });
+  })
+  .rule((r, p) => {
+    const { b } = r.vars({ b: SourceBytes });
+    const { head, row } = rederivationHeadOf(p.identifier, p.kind)(r);
+    return head
+      .atom(SourceBytes, { bytes: b.bytes, slots: b.slots, source: row.source })
+      .select(g.eq(b.slots, 0n))
+      .project({ ...row, input: g.cast(g.bytea.any, b.bytes) });
+  })
+  .nest(
+    {
+      greatest: (child) =>
+        child
+          .rule((r, p) => {
+            const { v } = r.vars({ v: DocumentVersion });
+            return r
+              .atom(DocumentVersion, { identifier: p.identifier, kind: p.kind, number: v.number })
+              .project({ number: v.number });
+          })
+          .orderBy((h) => [g.desc(h.number)])
+          .take(1),
+    },
+    g.one,
+  );
 
 /**
  * Each address a live write's source names whose verdict is a file, by the SHA-256 of the address's

@@ -22,6 +22,7 @@ import {
   metadataAt,
   modulePathsOf,
   ownerAt,
+  rederivationOf,
   sourceOf,
   standingsOf,
   stimulusReplyOf,
@@ -55,6 +56,7 @@ import {
   naturalTop,
   insertStimulus,
   rawXmlFacts,
+  rederivedReplying,
   referenceFacts,
   revisionAfter,
   rubricFacts,
@@ -311,6 +313,97 @@ export const continueWrite = g.updateProgram(
   [],
   () => [],
 );
+
+/**
+ * A re-derivation's change (QTI-service's corrected reading of a key's current version): the next
+ * change of a live key (`read`, with `seq` the one after), inserted only where the change it read is
+ * live, its `createdAt` carried, its `updatedAt` the database's clock never below the change it
+ * follows, its revision one past the greater of that change's and the floor, and its version the
+ * re-derived one (`version`), one past the version the change it read holds current
+ * ("Re-derivation"). It sets no owner, metadata or tools: it keeps the presence and the pointer of
+ * each that the change it follows names.
+ */
+const rederiveChanges = g
+  .transition(qti)
+  .params({
+    identifier: DocumentIdentifier,
+    kind: DocumentRoot.one,
+    read: g.natural,
+    seq: g.natural,
+    version: g.natural,
+  })
+  .changes((u, p) => [
+    u.insert(DocumentChange, (r) => {
+      const { b, f } = r.vars({ b: DocumentChange, f: RevisionFloor });
+      return r
+        .atom(DocumentChange, {
+          createdAt: b.createdAt,
+          hasMetadata: b.hasMetadata,
+          hasOwner: b.hasOwner,
+          hasTools: b.hasTools,
+          identifier: p.identifier,
+          kind: p.kind,
+          metadataSeq: b.metadataSeq,
+          ownerSeq: b.ownerSeq,
+          seq: p.read,
+          standing: Standing.value.live,
+          toolsSeq: b.toolsSeq,
+          updatedAt: b.updatedAt,
+        })
+        .atom(RevisionFloor, { floor: f.floor, source: ChangeSource.value.store })
+        .select(g.eq(g.sub(p.seq, 1n), g.cast(g.int8, p.read)))
+        .project({
+          createdAt: b.createdAt,
+          floor: f.floor,
+          hasMetadata: b.hasMetadata,
+          hasOwner: b.hasOwner,
+          hasTools: b.hasTools,
+          identifier: p.identifier,
+          kind: p.kind,
+          metadataSeq: b.metadataSeq,
+          ownerSeq: b.ownerSeq,
+          seq: p.seq,
+          source: ChangeSource.value.store,
+          standing: Standing.value.live,
+          toolsSeq: b.toolsSeq,
+          updatedAt: stampedAfter(b.updatedAt, b.createdAt),
+          version: p.version,
+        });
+    }),
+    u.insert(ChangeRevision, (r) => {
+      const { c, f } = r.vars({ c: ChangeRevision, f: RevisionFloor });
+      return r
+        .atom(DocumentChange, {
+          identifier: p.identifier,
+          kind: p.kind,
+          seq: p.read,
+          standing: Standing.value.live,
+        })
+        .atom(ChangeRevision, {
+          identifier: p.identifier,
+          kind: p.kind,
+          revision: c.revision,
+          seq: p.read,
+        })
+        .atom(RevisionFloor, { floor: f.floor, source: ChangeSource.value.store })
+        .select(g.eq(g.sub(p.seq, 1n), g.cast(g.int8, p.read)))
+        .project({
+          floor: f.floor,
+          identifier: p.identifier,
+          kind: p.kind,
+          revision: revisionAfter(c.revision, f.floor),
+          seq: p.seq,
+          source: ChangeSource.value.store,
+        });
+    }),
+  ]);
+
+/**
+ * A re-derivation (QTI-service's): {@link rederiveChanges} and every fact the re-derived version
+ * states but its sent digest and JSON copies, which {@link rederivedReplying} copies from its
+ * origin.
+ */
+const rederiveWriteChanges = g.parallel(rederiveChanges, versionFacts, mediaFileFacts);
 
 /**
  * A revival of a withdrawn key: inserted only where the change it read is withdrawn; live again,
@@ -685,6 +778,66 @@ export const continueTestPublished = g.updateProgram(
 );
 
 /**
+ * A re-derivation of a live item's current version that publishes the corrected item package.
+ */
+export const rederiveItemPublished = g.updateProgram(
+  "rederiveItemPublished",
+  qti,
+  g.call,
+  g.parallel(
+    insertItem,
+    rederiveWriteChanges,
+    referenceFacts,
+    mediaVerdictFacts,
+    rubricFacts,
+    rederivedReplying(itemReplyRow),
+  ),
+  [],
+  [],
+  () => [],
+);
+
+/**
+ * A re-derivation of a live stimulus's current version that publishes the corrected stimulus
+ * package.
+ */
+export const rederiveStimulusPublished = g.updateProgram(
+  "rederiveStimulusPublished",
+  qti,
+  g.call,
+  g.parallel(
+    insertStimulus,
+    rederiveWriteChanges,
+    referenceFacts,
+    mediaVerdictFacts,
+    rederivedReplying(stimulusReplyRow),
+  ),
+  [],
+  [],
+  () => [],
+);
+
+/**
+ * A re-derivation of a live test's current version that publishes the corrected test package.
+ */
+export const rederiveTestPublished = g.updateProgram(
+  "rederiveTestPublished",
+  qti,
+  g.call,
+  g.parallel(
+    insertTest,
+    rederiveWriteChanges,
+    referenceFacts,
+    mediaVerdictFacts,
+    structureFacts,
+    rederivedReplying(testReplyRow),
+  ),
+  [],
+  [],
+  () => [],
+);
+
+/**
  * A revival that publishes a new item package.
  */
 export const reviveItemPublished = g.updateProgram(
@@ -1018,6 +1171,7 @@ export const writerReads = [
   mediaExtensionsOf,
   mediaUrlsOf,
   modulePathsOf,
+  rederivationOf,
   revisionFloor,
   sourceOf,
   standingsOf,
@@ -1050,6 +1204,9 @@ export const writerUpdates = [
   putItemPublished,
   putStimulusPublished,
   putTestPublished,
+  rederiveItemPublished,
+  rederiveStimulusPublished,
+  rederiveTestPublished,
   reviveItemPublished,
   reviveStimulusPublished,
   reviveTestPublished,

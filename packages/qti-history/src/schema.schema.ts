@@ -97,6 +97,7 @@ import {
   VersionListing,
   VersionPrompt,
   VersionRawXml,
+  VersionRederived,
   VersionRepair,
   VersionSent,
   VersionTestMode,
@@ -256,6 +257,7 @@ export const TimebackStored = levelOver(
     DocumentVersion,
     VersionDocument,
     VersionSent,
+    VersionRederived,
     VersionJson,
     VersionListing,
     VersionInteraction,
@@ -700,6 +702,82 @@ export const VersionAfter = g.derivedRelationKeyed(
 );
 
 /**
+ * Each kept version's input, the digest of the bytes it was derived from: the bytes its writer sent
+ * (`RawXmlBytes`, named by {@link VersionRawXml}) where its source has a media slot, and its source
+ * itself where it has none, since a source of no slot is those bytes; a hand-repaired version's are
+ * its repaired text. A re-derivation reads its origin's and states its own the same
+ * ("Re-derivation").
+ */
+export const VersionInput = g
+  .derivedRelationKeyed(
+    "VersionInput",
+    (r) => {
+      const { x } = r.vars({ x: VersionRawXml });
+      return r
+        .atom(VersionRawXml, {
+          identifier: x.identifier,
+          kind: x.kind,
+          number: x.number,
+          rawXmlDigest: x.rawXmlDigest,
+        })
+        .project({
+          identifier: x.identifier,
+          input: x.rawXmlDigest,
+          kind: x.kind,
+          number: x.number,
+        });
+    },
+    (h) => [h.identifier, h.kind, h.number, h.input],
+  )
+  .rule((r) => {
+    const { v, b } = r.vars({ v: VersionDocument, b: SourceBytes });
+    return r
+      .atom(VersionDocument, {
+        identifier: v.identifier,
+        kind: v.kind,
+        number: v.number,
+        source: v.source,
+      })
+      .atom(SourceBytes, { slots: b.slots, source: v.source })
+      .select(g.eq(b.slots, 0n))
+      .project({ identifier: v.identifier, input: v.source, kind: v.kind, number: v.number });
+  });
+
+/**
+ * Each re-derivation whose version and origin share one sent digest and one input: the
+ * re-derivations the laws admit, so every {@link VersionRederived} row is one ("Re-derivation").
+ */
+export const RederivedFrom = g.derivedRelationKeyed(
+  "RederivedFrom",
+  (r) => {
+    const { d, s, i } = r.vars({ d: VersionRederived, s: VersionSent, i: VersionInput });
+    return r
+      .atom(VersionRederived, {
+        identifier: d.identifier,
+        kind: d.kind,
+        number: d.number,
+        origin: d.origin,
+      })
+      .atom(VersionSent, { identifier: d.identifier, kind: d.kind, number: d.number, sent: s.sent })
+      .atom(VersionSent, { identifier: d.identifier, kind: d.kind, number: d.origin, sent: s.sent })
+      .atom(VersionInput, {
+        identifier: d.identifier,
+        input: i.input,
+        kind: d.kind,
+        number: d.number,
+      })
+      .atom(VersionInput, {
+        identifier: d.identifier,
+        input: i.input,
+        kind: d.kind,
+        number: d.origin,
+      })
+      .project({ identifier: d.identifier, kind: d.kind, number: d.number });
+  },
+  (h) => [h.identifier, h.kind, h.number],
+);
+
+/**
  * Each identifier's live feedback row, the one not withdrawn: at most one ("Feedback live once"),
  * in the identifier's unit, where the routes find the row they address.
  */
@@ -812,6 +890,8 @@ export const Timeback = levelOver(
     ChangeStep,
     VersionAdded,
     VersionAfter,
+    VersionInput,
+    RederivedFrom,
     BundledExternalReference,
     RepairedAtFloor,
     RenamedResponse,
@@ -902,6 +982,12 @@ export const Timeback = levelOver(
         g.select(RevisionFloor, (f) => g.eq(f.source, ChangeSource.value.store)),
         (f) => [f.floor],
       ),
+    ),
+    g.inclusion(
+      "in_VersionRederived_from",
+      g.hidden,
+      g.on(VersionRederived, (d) => [d.kind, d.identifier, d.number]),
+      g.on(RederivedFrom, (d) => [d.kind, d.identifier, d.number]),
     ),
     g.inclusion(
       "in_BundledExternalReference_12",
