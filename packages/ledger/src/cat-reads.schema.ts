@@ -938,15 +938,19 @@ const buildCatInputs = <N extends string, S extends gSchema.AnyQueryProgram & gS
   const attachments = catAttachmentsOf(delivery);
   const pin = learnerPinOf(delivery.learner);
   const sittings: S = source.sittings;
-  // The source's layer stands above the delivery level, so its names hold the delivery level's; TypeScript states no
-  // lower bound on N, so the layer is read at the delivery level's names (grizzle's describe checks the reach).
+  /**
+   * The source's layer stands above the delivery level, so its names hold the delivery level's; TypeScript states no
+   * lower bound on N, so the layer is read at the delivery level's names (grizzle's describe checks the reach).
+   */
   const layer = source.layer as unknown as Parameters<typeof gSchema.query<DeliveryNames>>[1];
 
   const built = gSchema
     .query("catInputs", layer)
     .params({ ...(sittings.params as gSchema.NoParams), ...catPriorDataParams })
     .rule((r, p) => {
-      // The sittings query bound to the read's own parameters of the same names, which `.params` declared from its own.
+      /**
+       * The sittings query bound to the read's own parameters of the same names, which `.params` declared from its own.
+       */
       const terms: Readonly<Record<string, unknown>> = p;
       const own = sittings.bind(
         Object.fromEntries(Object.keys(sittings.params).map((name) => [name, terms[name]])) as never,
@@ -971,7 +975,7 @@ const buildCatInputs = <N extends string, S extends gSchema.AnyQueryProgram & gS
         });
     })
     .nest(attachments.children, gSchema.many);
-  // The served parameters as built: the sittings query's, then the read's own.
+  /** The served parameters as built: the sittings query's, then the read's own. */
   const served = built as typeof built & { readonly params: S["params"] & typeof catPriorDataParams };
 
   return declaring(served, [served, attachments]);

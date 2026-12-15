@@ -1995,11 +1995,13 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * The changes of a sign of presence ({@link presenceAt}), shared by the beacon ({@link
    * beaconTest}), which reads back what they put.
    *
+   * PENDING(N-GRANTS-WRITES mapped pins, cut 1): each put (Presence, PresenceLatest, PresenceSessionLast, PartClock) is a
+   * learner's put, its key pinned through the learner mapping (learnerPinOf).
+   *
    * @param u - The transition's update.
    * @returns The changes.
    */
   const presenceChanges: Parameters<typeof overPresence.changes>[0] = (u) => [
-    // PENDING(N-GRANTS-WRITES mapped pins, cut 1): a learner's put, its key pinned through the learner mapping (learnerPinOf).
     u.put(f.Presence, (r, p) => {
       const windows = signWindows.bind({ sittings: p.sittings });
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
@@ -2020,7 +2022,6 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
           stage,
         });
     }),
-    // PENDING(N-GRANTS-WRITES mapped pins, cut 1): a learner's put, its key pinned through the learner mapping (learnerPinOf).
     u.put(f.PresenceLatest, (r, p) => {
       const windows = signWindows.bind({ sittings: p.sittings });
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
@@ -2028,7 +2029,6 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
 
       return r.atom(pin.mapping, bindings).atom(windows, { k, n, stage }).project({ child, k, n, stage });
     }),
-    // PENDING(N-GRANTS-WRITES mapped pins, cut 1): a learner's put, its key pinned through the learner mapping (learnerPinOf).
     u.put(f.PresenceSessionLast, (r, p) => {
       const windows = signWindows.bind({ sittings: p.sittings });
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
@@ -2036,7 +2036,6 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
 
       return r.atom(pin.mapping, bindings).atom(windows, { k, n, stage }).project({ child, k, n, stage });
     }),
-    // PENDING(N-GRANTS-WRITES mapped pins, cut 1): a learner's put, its key pinned through the learner mapping (learnerPinOf).
     u.put(f.PartClock, (r, p) => {
       const clocks = presenceClocks.bind({ sittings: p.sittings });
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);

@@ -39,9 +39,10 @@ export const keyedDigest = <V1 extends string, V2 extends string>(
  *
  * @param digest - The digest.
  * @returns Its hex digits.
+ *
+ * PENDING(SUM-DIGEST g.hex, Tue 15 Dec 12:00Z): grizzle's `g.hex(bytes)`, encode(bytes, 'hex') whatever the session,
+ * replaces the translate, a hard cutover; SUM-DIGEST's PG19 assertion (orderingRank = createHmac) holds it.
  */
-// PENDING(SUM-DIGEST g.hex, Tue 15 Dec 12:00Z): grizzle's `g.hex(bytes)`, encode(bytes, 'hex') whatever the session,
-// replaces the translate, a hard cutover; SUM-DIGEST's PG19 assertion (orderingRank = createHmac) holds it.
 const hexOf = <V extends string>(digest: gSchema.Expr<gSchema.Prim<"sha256">, V>): gSchema.Expr<gSchema.Text, V> =>
   gSchema.translate(gSchema.cast(gSchema.str.any, digest), "\\x", "")
 

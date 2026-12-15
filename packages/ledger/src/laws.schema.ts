@@ -8,9 +8,10 @@ import type { LedgerLawName, LawDeclaration, Filed } from "#ledger/laws.ts";
  *
  * @param name The law's name in {@link ledgerLaws}.
  * @param declaration The declaration the law comes from.
- * @returns The declaration's copy, carrying the entry, which the level declares and reads.
+ * @returns The declaration's copy, carrying the entry (its source `ledgerLaws[name].source`), which the level declares
+ *   and reads.
  */
 export const named = <const S extends LawDeclaration>(
   name: LedgerLawName,
   declaration: Filed<S>,
-): S => /* source: ledgerLaws[name].source */ declaration;
+): S => declaration;

@@ -684,6 +684,11 @@ const FeedBesideLatestRules = gSchema
     FeedBesideLatest,
   ] as const;
 
+  /**
+   * The CAT session level's laws, each by its catalog name. "Reported at its processing": a reported item's attempt is
+   * a processed attempt of its session, at that attempt's own instant, so no writer can store a CatSubmissionAttempt
+   * at any other `at`.
+   */
   const laws = [
     named(
       "Session in an adaptive section of its test",
@@ -853,10 +858,6 @@ const FeedBesideLatestRules = gSchema
     ),
     named(
       "Reported at its processing",
-      /**
-       * A reported item's attempt is a processed attempt of its session, at that attempt's own
-       * instant: no writer can store a CatSubmissionAttempt at any other `at`.
-       */
       gSchema.inclusion(
         "CatSubmissionAttempt_in_ProcessedAttempt", gSchema.hidden,
         gSchema.on(CatSubmissionAttempt, (x) => [x.child, x.stage, x.package, x.path, x.at]),

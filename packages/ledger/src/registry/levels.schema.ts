@@ -136,9 +136,10 @@ export const registryOf = <const Root extends string>(
 
   /**
    * The registered classes, by their names: a later class appends, since codes are history.
+   *
+   * PENDING(N-SURFACE: empty enumeration, lands Wed 16 Dec 04:00Z): an empty roster makes this an uninhabited
+   * type, whose relations are empty by construction; no branching on roster size.
    */
-  // PENDING(N-SURFACE: empty enumeration, lands Wed 16 Dec 04:00Z): an empty roster makes this an uninhabited
-  // type, whose relations are empty by construction; no branching on roster size.
   const OperatorClass = gSchema.enumeration(
     "OperatorClass",
     roster.operators.map((operator) => operator.class),
@@ -152,9 +153,10 @@ export const registryOf = <const Root extends string>(
 
   /**
    * The names a registered contract gives its operands and its record result's fields, each once.
+   *
+   * PENDING(N-SURFACE: empty enumeration, lands Wed 16 Dec 04:00Z): an empty roster makes this an uninhabited
+   * type, whose relations are empty by construction; no branching on roster size.
    */
-  // PENDING(N-SURFACE: empty enumeration, lands Wed 16 Dec 04:00Z): an empty roster makes this an uninhabited
-  // type, whose relations are empty by construction; no branching on roster size.
   const ContractName = gSchema.enumeration(
     "ContractName",
     [
@@ -192,9 +194,10 @@ export const registryOf = <const Root extends string>(
   /**
    * The machine graders at their versions, in roster order: a later version appends, and a class's
    * last is in force.
+   *
+   * PENDING(N-SURFACE: empty enumeration, lands Wed 16 Dec 04:00Z): an empty roster makes this an uninhabited
+   * type, whose relations are empty by construction; no branching on roster size.
    */
-  // PENDING(N-SURFACE: empty enumeration, lands Wed 16 Dec 04:00Z): an empty roster makes this an uninhabited
-  // type, whose relations are empty by construction; no branching on roster size.
   const GraderVersion = gSchema.enumeration(
     "GraderVersion",
     roster.graders.map(({ version }) => version),
@@ -211,9 +214,10 @@ export const registryOf = <const Root extends string>(
    * The CAT 1.0 engines the deployment calls, by their roster names, in roster order: a later
    * engine appends, since codes are history (docs/cat/resources.md, `CatEngine`). A name is the
    * deployment's own and is never sent: an engine's identity in CAT is its ref's href.
+   *
+   * PENDING(N-SURFACE: empty enumeration, lands Wed 16 Dec 04:00Z): an empty roster makes this an uninhabited
+   * type, whose relations are empty by construction; no branching on roster size.
    */
-  // PENDING(N-SURFACE: empty enumeration, lands Wed 16 Dec 04:00Z): an empty roster makes this an uninhabited
-  // type, whose relations are empty by construction; no branching on roster size.
   const CatEngine = gSchema.enumeration(
     "CatEngine",
     roster.catEngines.map(({ engine }) => engine),
@@ -223,9 +227,10 @@ export const registryOf = <const Root extends string>(
    * The hrefs the deployment's engines are named by, each once, in roster order: a closed
    * relation's key is closed ids, so {@link CatEngineRef} is keyed by an href's roster term and
    * holds its text beside it.
+   *
+   * PENDING(N-SURFACE: empty enumeration, lands Wed 16 Dec 04:00Z): an empty roster makes this an uninhabited
+   * type, whose relations are empty by construction; no branching on roster size.
    */
-  // PENDING(N-SURFACE: empty enumeration, lands Wed 16 Dec 04:00Z): an empty roster makes this an uninhabited
-  // type, whose relations are empty by construction; no branching on roster size.
   const CatEngineHref = gSchema.enumeration(
     "CatEngineHref",
     roster.catEngines.flatMap(({ hrefs }) => hrefs),
@@ -724,12 +729,16 @@ export const registryOf = <const Root extends string>(
         .project({ package: pkg, path, reason: ProfileReason.one.of(reason), start });
     });
 
-  /** The rules of OutsideProfile, one per arm of its union. */
+  /** The essay and default operand slots no operand fills, each a query of OutsideProfile's arm. */
   const unfilledEssayQuery = unfilled("unfilledEssays", "essay", essayOperands, "essayOperand");
   const unfilledDefaultQuery = unfilled("unfilledDefaults", "default", defaultOperands, "defaultOperand");
   const unfilledEssays = unfilledEssayQuery.bind({});
   const unfilledDefaults = unfilledDefaultQuery.bind({});
 
+  /**
+   * The rules of OutsideProfile, one per arm of its union. The literal-member arm reads only the operand kinds that
+   * hold members, a `qti-multiple` and a `qti-ordered`, whose literal form holds only base values.
+   */
   const OutsideProfileRules = gSchema
       .query("OutsideProfileRules", RegistryRoster.layer)
       .rule((r) => {
@@ -843,8 +852,6 @@ export const registryOf = <const Root extends string>(
             path,
             rank,
           })
-          // The operand kinds that hold members, a `qti-multiple` and a `qti-ordered`, whose literal
-          // form holds only base values.
           .select(gSchema.isIn(kind, OperandKind.value.multiple, OperandKind.value.ordered))
           .project({
             package: pkg,
