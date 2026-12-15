@@ -114,6 +114,36 @@ const holds = (node: RegexNode): ((text: string) => boolean) => {
 /**
  * The bound of the second language's DFA: the text analysis' own.
  */
+/**
+ * A pair in both orders, as given and swapped: intersection is commutative, so each law over a pair
+ * is judged with its operands either way round.
+ *
+ * @param a - The first.
+ * @param b - The second.
+ * @returns The pair, then the pair swapped.
+ */
+const bothOrders = <A>(a: A, b: A): readonly (readonly [A, A])[] => [
+  [a, b],
+  [b, a],
+];
+
+/**
+ * The languages over an alphabet that a text's length alone decides, each with the length rule
+ * that decides it and its name: the texts of an even length, and those of one code point or more.
+ *
+ * @param any - Any one code point of the alphabet.
+ * @returns The languages, each with its rule and name.
+ */
+const lengthLanguages = (
+  any: RegexNode,
+): readonly (readonly [RegexNode, (n: number) => boolean, string])[] => {
+  const builder = new RegexBuilder();
+  return [
+    [builder.repeat(seq([any, any]), 0, "unbounded"), (n) => n % 2 === 0, "of an even length"],
+    [builder.repeat(any, 1, "unbounded"), (n) => n > 0, "of one code point or more"],
+  ];
+};
+
 const limits = Object.freeze({ maxStates: regexDfaMaxStates, maxWork: regexDfaMaxWork });
 
 /**
@@ -259,17 +289,8 @@ describe("the intersection of two languages of whole texts", () => {
             const any = set(
               charSet(Arr.map(alphabet, (cp): readonly [number, number] => [cp, cp])),
             );
-            const builder = new RegexBuilder();
-            const even = builder.repeat(seq([any, any]), 0, "unbounded");
-            const nonempty = builder.repeat(any, 1, "unbounded");
-            for (const [other, lengthHolds, what] of [
-              [even, (n: number) => n % 2 === 0, "of an even length"],
-              [nonempty, (n: number) => n > 0, "of one code point or more"],
-            ] as const) {
-              for (const [a, b] of [
-                [k.left, other],
-                [other, k.left],
-              ] as const) {
+            for (const [other, lengthHolds, what] of lengthLanguages(any)) {
+              for (const [a, b] of bothOrders(k.left, other)) {
                 const read = intersect(a, b, limits);
                 assert(read.ok, "a small pair's intersection is within the DFA's bound");
                 const ofRead = holds(read.value);
@@ -289,10 +310,7 @@ describe("the intersection of two languages of whole texts", () => {
             ]);
             const ofWider = holds(wider);
             if (Arr.some(k.texts, (text) => ofWider(text) && !ofLeft(text))) {
-              for (const [a, b] of [
-                [k.left, wider],
-                [wider, k.left],
-              ] as const) {
+              for (const [a, b] of bothOrders(k.left, wider)) {
                 const kept = intersect(a, b, limits);
                 assert(kept.ok, "a small pair's intersection is within the DFA's bound");
                 assert.strictEqual(
