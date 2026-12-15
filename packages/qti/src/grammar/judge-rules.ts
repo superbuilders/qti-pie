@@ -30,13 +30,13 @@ import {
   mathHeadQualifiers,
   mathQualifiers,
 } from "#qti/grammar/expression.ts";
-import type { Breach, Judgment, LawName, Visited } from "#qti/grammar/judge.ts";
-import { attributeNameOf, isElement } from "#qti/grammar/judge.ts";
+import type { Breach, Judgment, LawName, Visited } from "#qti/grammar/judge-terms.ts";
 import { foreignKinds, isForeignKind } from "#qti/grammar/kinds.ts";
 import { expandedText } from "#qti/grammar/names.ts";
 import { grammar as production } from "#qti/grammar/production.ts";
 import { expandedNameOf } from "#qti/grammar/type-names.ts";
 import { governorOf } from "#qti/grammar/views.ts";
+import { attributeNameOf, isElement } from "#qti/grammar/xdm-nodes.ts";
 import type { Composed } from "#qti/model/composed.ts";
 import { attributePrefixOf, handleNameOf } from "#qti/model/xdm.ts";
 import type { XdmAttribute, XdmDocument, XdmElement } from "#qti/model/xdm.ts";

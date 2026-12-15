@@ -21,7 +21,7 @@ import { handleOf } from "#qti/import/handles.ts";
 import { booleanOf } from "#qti/grammar/domains.ts";
 import { attributeValueOf, walk } from "#qti/grammar/judge.ts";
 import { grammar } from "#qti/grammar/production.ts";
-import type { Visited } from "#qti/grammar/judge.ts";
+import type { Visited } from "#qti/grammar/judge-terms.ts";
 import { baseIn, documentBase, hrefTextOf, packageItemRefOf, resolveIn } from "#qti/import/href.ts";
 import type { HrefBase, HrefResolution, PackageItemResolution } from "#qti/import/href.ts";
 import type { AdmittedDocument } from "#qti/import/admit.ts";

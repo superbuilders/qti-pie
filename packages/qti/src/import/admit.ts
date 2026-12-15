@@ -40,8 +40,8 @@ import {
   visitedOf,
   walk,
 } from "#qti/grammar/judge.ts";
-import type { LawName } from "#qti/grammar/judge.ts";
-import type { Breach, JudgeWork } from "#qti/grammar/judge.ts";
+import type { JudgeWork } from "#qti/grammar/judge.ts";
+import type { Breach, LawName } from "#qti/grammar/judge-terms.ts";
 import { breachLine, noBound, textExplained } from "#qti/grammar/explained.ts";
 import { grammar } from "#qti/grammar/production.ts";
 import {
