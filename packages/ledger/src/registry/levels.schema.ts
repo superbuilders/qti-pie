@@ -770,6 +770,7 @@ export const registryOf = <const Root extends string>(
           path,
           start,
         } = r.vars({ bound: boundOperators.bind({}) }).bound;
+        const { arity } = r.vars({ declared: CustomOperator }).declared;
 
         return r
           .atom(boundOperators.bind({}), {
@@ -779,7 +780,8 @@ export const registryOf = <const Root extends string>(
             path,
             start,
           })
-          .select(gSchema.ne(elementChildren, gSchema.constantAt(CustomOperator, { class: operatorClass }, (c) => c.arity)))
+          .atom(CustomOperator, { arity, class: operatorClass })
+          .select(gSchema.ne(elementChildren, arity))
           .project({ package: pkg, path, reason: ProfileReason.value.operatorArity, start });
       })
       .rule((r) => {
