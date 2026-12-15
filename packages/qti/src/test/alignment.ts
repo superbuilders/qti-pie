@@ -181,7 +181,7 @@ const readingEntries = {
   },
   "applied-limit-at-take": {
     owner:
-      'the ledger\'s `PartBudget` and `PartUnlimited` (`@qti-pie/ledger/sittings.ts`), the application\'s applied limit stated at the take with AfA PNP 3.0\'s `maxTimeWithAdditionalTime` (`@qti-pie/afa-pnp/time.ts`), held by "Timed part budgeted", "Budget of a timed part", "One budget a part" and "Budget never below its limit" (`@qti-pie/ledger/delivery.ts`); pantry stores `max-time` as written',
+      'the ledger\'s `PartBudget` and `PartUnlimited` (`@qti-pie/ledger/sittings.schema.ts`), the application\'s applied limit stated at the take with AfA PNP 3.0\'s `maxTimeWithAdditionalTime` (`@qti-pie/afa-pnp/time.ts`), held by "Timed part budgeted", "Budget of a timed part", "One budget a part" and "Budget never below its limit" (`@qti-pie/ledger/delivery.ts`); pantry stores `max-time` as written',
     status: "G",
   },
   "area-coords-fit": { owner: "plate scores; pantry stores `coords` as written", status: "G" },
