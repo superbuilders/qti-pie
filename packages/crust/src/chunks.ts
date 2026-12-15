@@ -34,8 +34,7 @@ export type TextChunks = ReadonlyArray<WellFormedText> & { readonly [chunksBrand
 /**
  * Chunks made by a writer or a cut (see the header). Unchecked: their making is the proof.
  */
-const minted: (chunks: ReadonlyArray<WellFormedText>) => asserts chunks is TextChunks = () =>
-  undefined;
+const minted: (chunks: ReadonlyArray<WellFormedText>) => asserts chunks is TextChunks = () => {};
 
 /**
  * How many UTF-16 code units a chunk holds at most: Node's default high-water mark of a byte

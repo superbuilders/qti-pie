@@ -84,8 +84,8 @@ const dotLedEmptyThenUp = (path: string): boolean => {
     return false;
   }
   let depth = 1;
-  for (const segment of Str.split(Str.slice(1)(rest), "/")) {
-    depth += segment === ".." ? -1 : segment === "." ? 0 : 1;
+  for (const step of Str.split(Str.slice(1)(rest), "/")) {
+    depth += step === ".." ? -1 : step === "." ? 0 : 1;
     if (depth === 0) {
       return true;
     }

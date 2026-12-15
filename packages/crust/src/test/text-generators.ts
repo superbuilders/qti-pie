@@ -431,8 +431,8 @@ const wholeSetGen =
   (alphabet: Arr.NonEmptyReadonlyArray<number>): Gen<RegexNode> =>
   (source) => {
     const picked = Arr.filter(alphabet, () => source.draw(int(0, 2)) === 0);
-    const cps = picked.length > 0 ? picked : [source.draw(element(alphabet))];
-    return set(charSet(Arr.map(cps, (cp): readonly [number, number] => [cp, cp])));
+    const members = picked.length > 0 ? picked : [source.draw(element(alphabet))];
+    return set(charSet(Arr.map(members, (cp): readonly [number, number] => [cp, cp])));
   };
 
 /**

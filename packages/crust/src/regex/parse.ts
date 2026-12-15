@@ -761,7 +761,7 @@ class Parser {
       return {
         at,
         closes:
-          this.#grammar.kind === "call" ? { kind: "look", direction: "ahead", sense } : "assertion",
+          this.#grammar.kind === "call" ? { direction: "ahead", kind: "look", sense } : "assertion",
         kind: "group",
       };
     }
@@ -775,7 +775,7 @@ class Parser {
         at,
         closes:
           this.#grammar.kind === "call"
-            ? { kind: "look", direction: "behind", sense }
+            ? { direction: "behind", kind: "look", sense }
             : "assertion",
         kind: "group",
       };

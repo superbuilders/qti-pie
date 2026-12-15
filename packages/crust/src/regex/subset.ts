@@ -35,7 +35,7 @@ export type Config = number & { readonly [configBrand]: true };
  * A number Configurations numbered, as the Config it is. Unchecked: each caller read it from
  * Configurations' own tables.
  */
-const numbered: (n: number) => asserts n is Config = () => undefined;
+const numbered: (n: number) => asserts n is Config = () => {};
 
 /**
  * The configuration a successor table holds at `i`, none where the edge's guard blocks it (-1).

@@ -342,18 +342,18 @@ const resolution = (
     const path = walked(r.path);
     return {
       climbed: path.climbed,
-      target: recomposed({ ...r, scheme: b.scheme, path: path.path }),
+      target: recomposed({ ...r, path: path.path, scheme: b.scheme }),
     };
   }
   if (r.path === "") {
     return {
       climbed: 0,
       target: recomposed({
-        scheme: b.scheme,
         authority: b.authority,
+        fragment: r.fragment,
         path: b.path,
         query: r.query.kind === "stated" ? r.query : b.query,
-        fragment: r.fragment,
+        scheme: b.scheme,
       }),
     };
   }
@@ -361,11 +361,11 @@ const resolution = (
   return {
     climbed: path.climbed,
     target: recomposed({
-      scheme: b.scheme,
       authority: b.authority,
+      fragment: r.fragment,
       path: path.path,
       query: r.query,
-      fragment: r.fragment,
+      scheme: b.scheme,
     }),
   };
 };
