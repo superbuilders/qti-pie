@@ -5082,3 +5082,42 @@ Repro: `~/.cache/qti-pie/LA/repro3/` (grizzle only; `run.sh`, log `~/.cache/qti-
   reaches the planner. On the mirror, without the law, a save serialized after its part's end commits stamped after
   the end (`~/.cache/qti-pie/LA/evidence/exercise-lamb-210968a6.log`, `D LATE snapshots`), what the law exists to refuse.
   OPEN.
+## A served read that antijoins a bound query, or a derived relation, answers GZ0920 "Plan.Catalogue: the planner failed a read" (grizzle defect; at next `9a61a3e6`, lane LA2 under LEDGER-NEXT, 2026-12-15)
+
+Met building lane LA2's mirror of the sitting moves (the full ledger chain does not generate at this pin): a resumption's
+sitting read antijoining the open candidate session (`r.antijoin(openVisit.bind({ sittings }), { stage })`, the form of
+`#ledger/sitting-programs.schema.ts` closedSitting), and the open candidate session antijoining the sitting's end as a
+derived relation (`r.antijoin(SittingEnd, { child, stage })`, SittingEnd derived from PartEnd at the test's last part,
+the ledger's openVisit form), each answer the internal compiler error in the read; the same reads antijoining stored
+relations generate. Site: `compiler/plan/src/Grizzle/Plan/Catalogue.idr:584` (`planned at (Left _) = Internal (...
+PlanFailed ...)`), which turns the planner's `Left` into the ICE and loses the unplanned form's name. Reproduction,
+grizzle only: `~/.cache/qti-pie/LA2/repro/planner/` (README.txt; `./run.sh`: `antijoin-bound`, `antijoin-derived` exit
+70 GZ0920, `passes` exit 0). Workaround in our code: none; the ledger keeps both forms, and the mirror stores SittingEnd
+and reads one resumption. OPEN.
+
+## `g.added` cannot be read through a bound relation parameter: exported, its query is refused GZ0605; unexported, GZ0105 (grizzle documented limit; at next `9a61a3e6`, lane LA2, 2026-12-15)
+
+Met gating a sign of presence on the row its move's stratum wrote (`presenceAt.bind({ sittings: q })`, `q` reading
+`g.added(TestMoment)`): an exported query over `g.added` is checked as a standalone read with no change before it,
+GZ0605 AddedNotInserted (`compiler/ir/src/Grizzle/Check/Program.idr:481`, its `envAdded` empty), and an unexported one
+cannot be bound (GZ0105, `packages/schema/src/desc-of.ts:409`). `g.added`'s doc (`packages/schema/src/schema.ts:903`)
+admits it in a stratum's changes and lets alone, so this is the documented limit, not a defect; a bound query is read
+where its stratum starts (lane LA2's mirror: the winners' signs are written). The ledger reads the row as stored
+instead, at the call's own instant (`movedNow`, `answeredNow`, `savedNow`: `epochMicros(at) = epochMicros(now())`,
+a row only the call can have added, a second call at that microsecond refused by the row's key), the same fact with
+no weaker model. Reproduction: `~/.cache/qti-pie/LA2/repro/` (`repro.schema.ts`, out-1.log GZ0605, out-2.log
+`bound-added` GZ0105). CLOSED as a limit.
+
+## A call's own clock stamp is no term a rule reads, so a sign of presence cannot be gated on the row its move wrote but by `g.added` inlined in every sign rule (grizzle gap; at next `210968a6`, lane LA2, 2026-12-15)
+
+Lane LA2 gated each sign of presence on its move's own row, read as stored where the sign's stratum starts: the
+sitting's `TestMoment` (or the answered or saved member's `ResponseSnapshot`) whose instant equals the call's
+`now()` (`lane-la2-held`). At `9a61a3e6`, where those instants were `g.transactionTime`, that row is exactly the call's;
+at `210968a6` every child instant is a stamp of the learner's clock (`g.stamp`: greatest(the call's clock, the last
+stamp + 1), `packages/schema/src/index.ts:724`), and no term gives a rule the call's stamp (`index.ts` exports
+`transactionTimestamp` alone as the call's instant, `:742`), so the stored row is no longer identifiable as the call's,
+and a bound query cannot read `g.added` (the limit above). The one form left is `g.added(TestMoment)` /
+`g.added(ResponseSnapshot)` as an atom of each of the sign's five rules, which lane LA2's mirror generated at
+`9a61a3e6` (`~/.cache/qti-pie/LA2/scratch/lmv.v15.ts`, `answeredPresence`, `enteredPresence`) and which duplicates
+the sign per gate. Ask: a term for the call's stamp at a lock group's key (the value `g.stamp` writes), or `g.added`
+in a bound query's let. The presence gate is held on `lane-la2-held`. OPEN.
