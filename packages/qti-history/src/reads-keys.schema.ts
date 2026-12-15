@@ -1296,12 +1296,12 @@ export const gradingReadOf = gSchema
       rubrics: (child, row) =>
         child.rule(rubricRowsOf(row)).nest(
           {
-            criteria: (grand, found) => grand.rule(rubricCriteriaOf(found)),
-            weights: (grand, found) => grand.rule(rubricWeightsOf(found)),
-            roles: (grand, found) => grand.rule(rubricRolesOf(found)),
             allAny: (grand, found) => grand.rule(rubricAllAnyOf(found)),
-            kOfN: (grand, found) => grand.rule(rubricKOfNOf(found)),
             caps: (grand, found) => grand.rule(rubricCapsOf(found)),
+            criteria: (grand, found) => grand.rule(rubricCriteriaOf(found)),
+            kOfN: (grand, found) => grand.rule(rubricKOfNOf(found)),
+            roles: (grand, found) => grand.rule(rubricRolesOf(found)),
+            weights: (grand, found) => grand.rule(rubricWeightsOf(found)),
           },
           gSchema.many,
         ),
@@ -1360,12 +1360,12 @@ export const gradingReadAt = gSchema
       rubrics: (child, row) =>
         child.rule(rubricRowsOf(row)).nest(
           {
-            criteria: (grand, found) => grand.rule(rubricCriteriaOf(found)),
-            weights: (grand, found) => grand.rule(rubricWeightsOf(found)),
-            roles: (grand, found) => grand.rule(rubricRolesOf(found)),
             allAny: (grand, found) => grand.rule(rubricAllAnyOf(found)),
-            kOfN: (grand, found) => grand.rule(rubricKOfNOf(found)),
             caps: (grand, found) => grand.rule(rubricCapsOf(found)),
+            criteria: (grand, found) => grand.rule(rubricCriteriaOf(found)),
+            kOfN: (grand, found) => grand.rule(rubricKOfNOf(found)),
+            roles: (grand, found) => grand.rule(rubricRolesOf(found)),
+            weights: (grand, found) => grand.rule(rubricWeightsOf(found)),
           },
           gSchema.many,
         ),
