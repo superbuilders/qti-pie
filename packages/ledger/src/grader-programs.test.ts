@@ -511,29 +511,6 @@ const compositionJudgement: () => Judgement = (() => {
   };
 })();
 
-/**
- * The programs whose `BrowserReading` grizzle cannot yet describe, so neither rule can be proven of them: each a
- * composite write binding a query whose projection computes a value of a type the description cannot state yet
- * (GZ0108, `endReaches`'s `reach`), so the transition holds no lowering. PENDING(N-SURFACE inferred heads, Tue 15 Dec
- * 16:00Z): when grizzle describes such a projection, each case below goes red, and its program joins the proven ones
- * (this list emptied, with its cases).
- */
-const pending: ReadonlyArray<string> = ["grading writes: answerGradedOf", "grading writes: catAnswerGradedOf"];
-
-/**
- * Whether a pending program is still undescribed for GZ0108, so its BrowserReading is unproven.
- *
- * @param program - The program's label.
- * @returns Whether its verdict is GZ0108's undescribed.
- */
-const undescribedForGz0108 = (program: string): boolean => {
-  const made = factories.find(([factory]) => factory === "grading writes")?.[1];
-  const walked = programsOf("grading writes", made?.()).find((w) => w.program === program);
-  const verdict = walked === undefined ? undefined : compositionJudgement().judged.get(walked.value)?.verdict;
-
-  return verdict?.kind === "undescribed" && verdict.reason.startsWith("undescribed (GZ0108");
-};
-
 describe("the grader's programs", () => {
   it("build programs, each factory, and take no parameter reaching the learner's type (a)", () => {
     const empty = factories.filter(([factory, made]) => programsOf(factory, made()).length === 0).map(([factory]) => factory);
@@ -545,27 +522,10 @@ describe("the grader's programs", () => {
   it("take no clock parameter, any factory's (b)", () => {
     const proven = provenIn(compositionJudgement());
     const found = factories.flatMap(([factory, made]) =>
-      clockOffences(
-        programsOf(factory, made()),
-        clockAllowList,
-        (walked) => proven(walked) || pending.includes(walked.program),
-      ),
+      clockOffences(programsOf(factory, made()), clockAllowList, proven),
     );
     assert.deepStrictEqual(found, [], `clock parameters:\n${found.join("\n")}`);
   });
-
-  /**
-   * PENDING(N-SURFACE inferred heads, Tue 15 Dec 16:00Z): throws, so the case passes, exactly while a pending program
-   * is undescribed for GZ0108; when grizzle describes them all, it goes red.
-   */
-  const noneUndescribed = () => {
-    const undescribed = pending.filter(undescribedForGz0108);
-    assert.deepStrictEqual(undescribed, [], `undescribed for GZ0108: ${undescribed.join(", ")}`);
-  };
-  it.fails(
-    `PENDING(N-SURFACE inferred heads, Tue 15 Dec 16:00Z): ${pending.join(", ")} are undescribed (GZ0108), so their BrowserReading is unproven`,
-    noneUndescribed,
-  );
 });
 
 /**

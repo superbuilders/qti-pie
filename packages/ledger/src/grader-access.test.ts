@@ -319,17 +319,12 @@ describe("grizzle's compiled isolation", () => {
     assert.deepStrictEqual(compiled, { kind: "generated" }, JSON.stringify(compiled).slice(0, 4000));
   });
 
-  /**
-   * Compiles the grader's read of the session's own notes. PENDING(N-GRANTS-WRITES mapped pins, Tue 15 Dec): the
-   * engine at 06d20e04 does not yet compile a claim read in a rule's atom through the mapping (GZ0090, "this engine
-   * does not implement this expression yet"), the pin every learner-keyed program of the ledger reads its learner by
-   * (`learnerPinOf`). It fails until the engine compiles it, then this case goes red: make it `it` then.
-   */
+  /** Compiles the grader's read of the session's own notes, its learner pinned through the mapping (`learnerPinOf`). */
   const compilesPinnedRead = async () => {
     const compiled = await compile({ itemText, layers: miniLayers, login: miniGrader.login, ownNotes, principal: miniGrader.principal });
     assert.deepStrictEqual(compiled, { kind: "generated" }, JSON.stringify(compiled).slice(0, 4000));
   };
-  it.fails("compiles a read of the session's own learner's rows, pinned through the mapping", compilesPinnedRead);
+  it("compiles a read of the session's own learner's rows, pinned through the mapping", compilesPinnedRead);
 
   it("refuses a policy beside the scope covering its relation (BesideScope)", async () => {
     const principal = gSchema.principal("beside", miniApp.layer, [MiniSession], [ownNotes], [], [], [], [gSchema.policy(Note, gSchema.allTuples)], [miniScope], []);

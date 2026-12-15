@@ -458,7 +458,6 @@ export const deliveryOf = <const Root extends string, const Learner extends AnyL
       });
   });
 
-  /** PENDING(N-SURFACE inferred heads, Tue 16:00Z): sittingMinimums.micros computed, refused GZ0108 until then. */
   const PartMinimum = gSchema.derivedRelation("PartMinimum", (r) => { const source = sittingMinimums.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { child: row.child, micros: row.micros, part: row.part, stage: row.stage }).project({ child: row.child, micros: row.micros, part: row.part, stage: row.stage }) });
 
   /** The rules of PartAllowance, one per arm of its union. */
@@ -501,8 +500,6 @@ const PartAllowanceRules = gSchema
    * Each timed part's applied limit beside its `max-time` in microseconds: additional testing time
    * is time "the user will be allowed" in addition (AfA PNP 3.0 Table 4.1.20), so the limit is
    * never below it.
-   *
-   * PENDING(N-SURFACE inferred heads, Tue 16:00Z): BudgetFloor.floor computed, refused GZ0108 until then.
    */
   const BudgetFloor = gSchema.derivedRelation(
     "BudgetFloor",
@@ -635,8 +632,6 @@ const PartAllowanceRules = gSchema
    * PieceThrough: each piece of a part's on-screen time ({@link partPieces}) with the part's time
    * through it, `through`, the sum of the part's pieces whose start is at or before its own. Its own
    * derived relation, the grouped sum {@link OnScreenRunOut} reads (formerly a rule interior stage).
-   *
-   * PENDING(N-SURFACE inferred heads, Tue 16:00Z): PieceThrough.through computed, refused GZ0108 until then.
    */
   const PieceThrough = gSchema.derivedRelation("PieceThrough", (r) => {
     const partPiecesRows = partPieces.bind({});
@@ -669,8 +664,6 @@ const PartAllowanceRules = gSchema
    * after them, and a part with none has no credited window), its run-out to {@link OnScreenRunOut}
    * always, and every reader reads the clock, one key probe. A part whose time ran out banks no
    * further stretch, so past the limit the clock stays at it while this definition grows.
-   *
-   * PENDING(N-SURFACE inferred heads, Tue 16:00Z): OnScreenTime.micros computed, refused GZ0108 until then.
    */
   const OnScreenTime = gSchema.derivedRelation(
     "OnScreenTime",
@@ -690,8 +683,6 @@ const PartAllowanceRules = gSchema
    * `before`, below the limit, and `through` it at or above. The
    * definition of a part's run-out, which no program and no law reads ({@link PartRunOut} is the
    * clock's, one key probe).
-   *
-   * PENDING(N-SURFACE inferred heads, Tue 16:00Z): OnScreenRunOut.at computed, refused GZ0108 until then.
    */
   const OnScreenRunOut = gSchema.derivedRelation(
     "OnScreenRunOut",
@@ -748,7 +739,6 @@ const PartAllowanceRules = gSchema
       });
   });
 
-  /** PENDING(N-SURFACE inferred heads, Tue 16:00Z): clockRunOuts.at computed, refused GZ0108 until then. */
   const PartRunOut = gSchema.derivedRelation("PartRunOut", (r) => { const source = clockRunOuts.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { at: row.at, child: row.child, part: row.part, stage: row.stage }).project({ at: row.at, child: row.child, part: row.part, stage: row.stage }) });
 
   /**
@@ -976,8 +966,6 @@ const ClockReachRules = gSchema
    * part's stop ({@link PartStop}). "Clock on screen" holds them equal, so the current stretch is
    * exactly its window's piece of the part ({@link partPieces}). Keyed probes of the window, the
    * start and the stop.
-   *
-   * PENDING(N-SURFACE inferred heads, Tue 16:00Z): ClockReachRules.lower, ClockReachRules.to, ClockReachRules.upper computed, refused GZ0108 until then.
    */
   const ClockReach = gSchema.derivedRelation("ClockReach", (r) => { const source = ClockReachRules.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { child: row.child, from: row.from, lower: row.lower, part: row.part, stage: row.stage, to: row.to, upper: row.upper }).project({ child: row.child, from: row.from, lower: row.lower, part: row.part, stage: row.stage, to: row.to, upper: row.upper }) });
 
@@ -990,8 +978,6 @@ const ClockReachRules = gSchema
    * a later window while its part is open, so its window had ended, and a window after the part's
    * first stretch opened after the part's start, a sign's reading never before the open part's
    * start. Driven by the sitting's part starts, one row a started part, each a few key probes.
-   *
-   * PENDING(N-SURFACE inferred heads, Tue 16:00Z): StretchReach.lower computed, refused GZ0108 until then.
    */
   const StretchReach = gSchema.derivedRelation(
     "StretchReach",
@@ -1075,9 +1061,6 @@ const MinimumEndRules = gSchema
       .query("MinimumEndRules", ledger.layer)
       .rule((r) => {
         const { child, stage, part } = r.vars({ minimumEnd: PartEnd }).minimumEnd;
-        /**
-         * PENDING(N-SURFACE inferred heads, Tue 16:00Z): sittingMinimums.micros computed, refused GZ0108 until then.
-         */
         const { micros } = r.vars({ minimumOfEnd: sittingMinimums.bind({}) }).minimumOfEnd;
         const { banked, during } = r.vars({ minimumClock: PartClock }).minimumClock;
 
@@ -1101,9 +1084,6 @@ const MinimumEndRules = gSchema
       })
       .rule((r) => {
         const { child, stage, part } = r.vars({ minimumUnclockedEnd: PartEnd }).minimumUnclockedEnd;
-        /**
-         * PENDING(N-SURFACE inferred heads, Tue 16:00Z): sittingMinimums.micros computed, refused GZ0108 until then.
-         */
         const { micros } = r.vars({ minimumOfUnclockedEnd: sittingMinimums.bind({}) }).minimumOfUnclockedEnd;
 
         return r
@@ -1131,7 +1111,6 @@ const MinimumEndRules = gSchema
    * counted its minimum. It reads `PartMinimum`'s stored table, the query its definition imports. A
    * clock only grows after its part's end, so a law the end met holds after it. Keyed probes.
    */
-  /** PENDING(N-SURFACE inferred heads, Tue 16:00Z): MinimumEndRules.counted computed, refused GZ0108 until then. */
   const MinimumEnd = gSchema.derivedRelation("MinimumEnd", (r) => { const source = MinimumEndRules.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { child: row.child, counted: row.counted, micros: row.micros, part: row.part, stage: row.stage }).project({ child: row.child, counted: row.counted, micros: row.micros, part: row.part, stage: row.stage }) });
 
   /**
@@ -1139,8 +1118,6 @@ const MinimumEndRules = gSchema
    * window ({@link PresenceLatest}): "Clock on screen" holds its current stretch in the latest
    * window, so no window after it credits the part. A part whose time ran out rolls no more: its
    * counted time is its limit. Keyed probes.
-   *
-   * PENDING(N-SURFACE inferred heads, Tue 16:00Z): clockRunOuts.at computed, refused GZ0108 until then.
    */
   const ClockLatest = gSchema.derivedRelation(
     "ClockLatest",
@@ -1161,10 +1138,6 @@ const MinimumEndRules = gSchema
    * where one stands: that window's first sign beside the part's stop. "Clock on screen" holds it
    * at or after the stop, so no later window credits the part. Keyed probes, the window after the
    * clock's one of the window whose `prior` is the clock's window.
-   *
-   * PENDING(N-SURFACE inferred heads, Tue 16:00Z): ClockNext.from computed, refused GZ0108 until then.
-   *
-   * PENDING(N-SURFACE inferred heads, Tue 16:00Z): clockRunOuts.at computed, refused GZ0108 until then.
    */
   const ClockNext = gSchema.derivedRelation(
     "ClockNext",
@@ -1280,8 +1253,6 @@ const UnclockedEndedRules = gSchema
    * its current stretch ({@link PartRunOut}). The stretches bank in turn ("Banked time"), each its
    * credit, none negative, so the clock's banked time is the greatest any earlier stretch reached.
    * Judged at the part, one clock row and its budget's key probe.
-   *
-   * PENDING(N-SURFACE inferred heads, Tue 16:00Z): BankedBudget.banked, BankedBudget.micros computed, refused GZ0108 until then.
    */
   const BankedBudget = gSchema.derivedRelation(
     "BankedBudget",
@@ -1383,8 +1354,6 @@ const UnclockedEndedRules = gSchema
    * candidate's), with `arrived`, the database's stamp less the in-flight grace ({@link
    * inFlightGraceMicros}), beside the instant the part ran out ({@link PartRunOut}). The end's
    * attempts, which the browser gave nothing of, are none of these.
-   *
-   * PENDING(N-SURFACE inferred heads, Tue 16:00Z): TimedResponse.arrived computed, refused GZ0108 until then.
    */
   const TimedResponse = gSchema.derivedRelation(
     "TimedResponse",
@@ -1392,7 +1361,6 @@ const UnclockedEndedRules = gSchema
       const { child, stage, package: pkg, path, at } = r.vars({ timed: testSnapshots.bind({}) }).timed;
       const { package: testPackage, path: test } = r.vars({ timedSitting: TestSession }).timedSitting;
       const { part } = r.vars({ timedMember: SittingMember }).timedMember;
-      /** PENDING(N-SURFACE inferred heads, Tue 16:00Z): clockRunOuts.at computed, refused GZ0108 until then. */
       const { at: ranOut } = r.vars({ timedRunOut: clockRunOuts.bind({}) }).timedRunOut;
 
       return r
@@ -1427,8 +1395,6 @@ const UnclockedEndedRules = gSchema
    * and the clock learns of the run-out at the first beacon past it, at most the presence grace
    * later ({@link presenceGraceMicros}), within the in-flight grace, so no presentation made before
    * the run-out was known is refused when it becomes known.
-   *
-   * PENDING(N-SURFACE inferred heads, Tue 16:00Z): TimedPresentation.arrived computed, refused GZ0108 until then.
    */
   const TimedPresentation = gSchema.derivedRelation(
     "TimedPresentation",
@@ -1436,7 +1402,6 @@ const UnclockedEndedRules = gSchema
       const { child, stage, package: pkg, path, at } = r.vars({ timedPresented: TestPresented }).timedPresented;
       const { package: testPackage, path: test } = r.vars({ timedPresentedSitting: TestSession }).timedPresentedSitting;
       const { part } = r.vars({ timedPresentedMember: SittingMember }).timedPresentedMember;
-      /** PENDING(N-SURFACE inferred heads, Tue 16:00Z): clockRunOuts.at computed, refused GZ0108 until then. */
       const { at: ranOut } = r.vars({ timedPresentedRunOut: clockRunOuts.bind({}) }).timedPresentedRunOut;
 
       return r
@@ -1486,7 +1451,6 @@ const UnclockedEndedRules = gSchema
    * late submission takes the candidate's work past it, so its members' durations do not stop.
    */
   const unlateRunOuts = gSchema.query("unlateRunOuts", ledger.layer).rule((r) => {
-    /** PENDING(N-SURFACE inferred heads, Tue 16:00Z): clockRunOuts.at computed, refused GZ0108 until then. */
     const { child, stage, part, at } = r.vars({ unlateRunOut: clockRunOuts.bind({}) }).unlateRunOut;
     const { package: pkg, path } = r.vars({ unlateSitting: TestSession }).unlateSitting;
 
@@ -1504,13 +1468,10 @@ const UnclockedEndedRules = gSchema
    * reader ({@link ItemDuration}) holds it as a {@link Micros} (formerly a rule interior stage).
    * A query, not a derived relation: its reader is a query over the sessions level, which reads no
    * relation of this one.
-   *
-   * PENDING(N-SURFACE inferred heads, Tue 16:00Z): RanOutDuration.micros computed, refused GZ0108 until then.
    */
   const RanOutDuration = gSchema.derivedRelation("RanOutDuration", (r) => {
     const presentedSpansRows = presentedSpans.bind({});
     const memberPartsRows = memberParts.bind({});
-    /** PENDING(N-SURFACE inferred heads, Tue 16:00Z): clockRunOuts.at computed, refused GZ0108 until then. */
     const clockRunOutsRows = clockRunOuts.bind({});
     const lastPresencesRows = lastPresences.bind({});
     const partStartsRows = partStarts.bind({});
@@ -1555,8 +1516,6 @@ const UnclockedEndedRules = gSchema
    * reader ({@link ItemDuration}) holds it as a {@link Micros} (formerly a rule interior stage).
    * A query, not a derived relation: its reader is a query over the sessions level, which reads no
    * relation of this one.
-   *
-   * PENDING(N-SURFACE inferred heads, Tue 16:00Z): InTimeDuration.micros computed, refused GZ0108 until then.
    */
   const InTimeDuration = gSchema.derivedRelation("InTimeDuration", (r) => {
     const presentedSpansRows = presentedSpans.bind({});
@@ -1599,8 +1558,6 @@ const UnclockedEndedRules = gSchema
    * ItemDuration: each member's built-in duration, the union of its two sums (N-DERIVED2's derived relation of
    * several rules): RanOutDuration's in a part whose time limits allow no late submission, InTimeDuration's
    * elsewhere, each held as a {@link Micros}.
-   *
-   * PENDING(N-SURFACE inferred heads, Tue 16:00Z): ItemDuration.micros computed, refused GZ0108 until then.
    */
   const ItemDuration = gSchema
     .derivedRelation("ItemDuration", (r) => {
@@ -1697,15 +1654,10 @@ const UnclockedEndedRules = gSchema
    * less 1 µs, so a window of one beacon credits nothing, and a closed tab's or a lost
    * connection's time after the last beacon credits nothing. It is no QTI duration, which stays
    * its presentations' ({@link ItemDuration}).
-   *
-   * PENDING(N-SURFACE inferred heads, Tue 16:00Z): PresentTime.micros computed, refused GZ0108 until then.
    */
   const PresentTime = gSchema.derivedRelation(
     "PresentTime",
     (r) => {
-      /**
-       * PENDING(N-SURFACE inferred heads, Tue 16:00Z): presentPieces.from, presentPieces.to computed, refused GZ0108 until then.
-       */
       const { child, stage, at, k, package: pkg, path, from, to } = r.vars({ timePiece: presentPieces.bind({}) }).timePiece;
       const days = r.series(gSchema.div(from, dayMicros), gSchema.div(gSchema.sub(to, 1n), dayMicros));
       const { at: day } = r.vars({ timeDay: days }).timeDay;
@@ -1739,8 +1691,6 @@ const UnclockedEndedRules = gSchema
    * LastPresence: each sitting's last beacon, in microseconds on the database's clock, one before
    * its latest window's end, which an application reads its candidate's absence from, by its own
    * threshold: the time since it, never a stored state.
-   *
-   * PENDING(N-SURFACE inferred heads, Tue 16:00Z): LastPresence.at computed, refused GZ0108 until then.
    */
   const LastPresence = gSchema.derivedRelation(
     "LastPresence",
