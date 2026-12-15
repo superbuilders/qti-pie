@@ -23,7 +23,8 @@
  * @module
  */
 import type * as g from "@bjornpagen/grizzle/schema";
-import type * as gRuntime from "@bjornpagen/grizzle/runtime";
+import type * as R from "@bjornpagen/grizzle/run";
+import { isObject } from "@bjornpagen/grizzle-text/json";
 import { Array as Arr, Duration, Effect, Order, Schema } from "effect";
 import type { QtiPackage } from "#qti/import/admit.ts";
 import {
@@ -49,9 +50,16 @@ import type {
 } from "#qti/qti/logins.schema.ts";
 
 /**
- * Grizzle's call errors but the `refused` one, which the import names as a `PackagesRefused`.
+ * Every error a write's or a read's call can answer, whatever constraints the write can be refused
+ * for: grizzle Next's `WriteError` of any constraint ids, a read's `ReadError` among them.
  */
-export type UnrefusedCallError = Exclude<gRuntime.CallError, { readonly _tag: "refused" }>;
+export type ImportCallError = R.WriteError<R.RefusalKeys>;
+
+/**
+ * A call's errors but the database's refusals (`R.Refused`, `R.DomainRefused`), which the import
+ * names as a `PackagesRefused`.
+ */
+export type UnrefusedCallError = Exclude<ImportCallError, R.Refused | R.DomainRefused>;
 
 /**
  * A refusal of a batch by the database, or by the read of another package's item traits one of its
@@ -86,14 +94,20 @@ export interface Imported {
 /**
  * The uploader workload's members an import calls: the four writes, `itemTraitsOf` and
  * `storedContentOf`, of any login that serves them.
+ *
+ * PENDING(B1/B19): v1's member handles (`MemberHandle`, `once`) have no Next form, and qti's
+ * generated module, whose programs `R.write` and `R.read` call, does not exist until qti generates
+ * on Next (B1) and its insert writes take caller rows (B19). This workload, {@link writeRowsOf}
+ * and {@link importCallsOf} are v1's until then; the seam every caller drives is
+ * {@link ImportCalls}, already Next's.
  */
 export interface ImportWorkload {
-  readonly insertItemWrite: gRuntime.MemberHandle<typeof insertItemWrite>;
-  readonly insertPackageWrite: gRuntime.MemberHandle<typeof insertPackageWrite>;
-  readonly insertStimulusWrite: gRuntime.MemberHandle<typeof insertStimulusWrite>;
-  readonly insertTestWrite: gRuntime.MemberHandle<typeof insertTestWrite>;
-  readonly itemTraitsOf: gRuntime.MemberHandle<typeof itemTraitsOf>;
-  readonly storedContentOf: gRuntime.MemberHandle<typeof storedContentOf>;
+  readonly insertItemWrite: MemberHandle<typeof insertItemWrite>;
+  readonly insertPackageWrite: MemberHandle<typeof insertPackageWrite>;
+  readonly insertStimulusWrite: MemberHandle<typeof insertStimulusWrite>;
+  readonly insertTestWrite: MemberHandle<typeof insertTestWrite>;
+  readonly itemTraitsOf: MemberHandle<typeof itemTraitsOf>;
+  readonly storedContentOf: MemberHandle<typeof storedContentOf>;
 }
 
 /**
@@ -106,23 +120,23 @@ export interface ImportWorkload {
  * the batch's split drives it with calls of its own. The write names the packages it founded, which
  * the import keys by their names' hex ({@link nameHexOf}) itself.
  */
-export interface ImportCalls<P = QtiPackage, R = gRuntime.CallDeadline> {
+export interface ImportCalls<P = QtiPackage, Rq = R.Deadline> {
   readonly itemTraits: (itemPackages: readonly g.Sha256[]) => Effect.Effect<
     readonly {
       readonly package: g.Sha256;
       readonly path: string;
       readonly trait: Insert["ItemRefTrait"][number]["trait"];
     }[],
-    gRuntime.CallError,
-    R
+    R.ReadError,
+    Rq
   >;
   readonly storedContent: (
     digests: readonly g.Sha256[],
-  ) => Effect.Effect<ReadonlySet<string>, gRuntime.CallError, R>;
+  ) => Effect.Effect<ReadonlySet<string>, R.ReadError, Rq>;
   readonly write: (
     insert: Insert,
     packages: Arr.NonEmptyReadonlyArray<P>,
-  ) => Effect.Effect<Iterable<g.Sha256>, gRuntime.CallError, R>;
+  ) => Effect.Effect<Iterable<g.Sha256>, ImportCallError, Rq>;
 }
 
 /**
@@ -136,7 +150,7 @@ export interface ImportCalls<P = QtiPackage, R = gRuntime.CallDeadline> {
 const writeRowsOf = (
   workload: ImportWorkload,
   insert: Insert,
-): Effect.Effect<readonly g.Sha256[], gRuntime.CallError, gRuntime.CallDeadline> => {
+): Effect.Effect<readonly g.Sha256[], ImportCallError, R.Deadline> => {
   const filled = writtenRelations.filter((relation) => insert[relation].length > 0);
   const founded = (outcome: {
     readonly reads: { readonly founded: Iterable<{ readonly package: g.Sha256 }> };
@@ -207,54 +221,51 @@ export const importCallsOf = <P = QtiPackage>(workload: ImportWorkload): ImportC
 });
 
 /**
- * A refusal's witness, as grizzle reports it.
- */
-type RefusalWitness = Extract<gRuntime.CallError, { readonly _tag: "refused" }>["witness"];
-
-/**
- * The package of the row a refusal's witness keys, where it keys one by its `package`, as its
- * name's hex ({@link nameHexOf}).
+ * The packages a refusal's rows key, by their names' hex: each confirmed row's `package`, which a
+ * key's JSON writes as base64, as grizzle's JSON writes every digest (`R.json`); none for a domain's
+ * refusal, which names no row, or a refusal a concurrent change left with none.
  *
- * @param witness - The refusal's witness.
- * @returns The package's name's hex, or none.
+ * @param error - The refusal.
+ * @returns The packages' names' hex.
  */
-const keyedPackageOf = (witness: RefusalWitness): string | undefined => {
-  const keyed =
-    witness.kind === "key" || witness.kind === "drawn" ? witness.values["package"] : undefined;
+const keyedPackagesOf = (error: R.Refused | R.DomainRefused): readonly string[] => {
+  if (error._tag === "DomainRefused" || error.violating.tag === "ConcurrentChange") {
+    return [];
+  }
 
-  return keyed instanceof Uint8Array ? keyed.toHex() : undefined;
+  return Arr.dedupe(
+    error.violating.rows.flatMap(({ json }) => {
+      const keyed = isObject(json) ? json.members.get("package") : undefined;
+
+      return typeof keyed === "string" ? [Uint8Array.fromBase64(keyed).toHex()] : [];
+    }),
+  );
 };
 
 /**
  * Name a refused call's refusal (`refusalOf` of `#qti/import/refusal.ts`) as a refusal of
- * `names`' packages, the one its witness keys where it keys one of them; fail with any other call
- * error as it is.
+ * `names`' packages: those of them its rows key, where they key any; every one of `names` where
+ * they key none. Fail with any other call error as it is.
  *
  * @param names - The packages the call writes, or whose read it is, by their names' hex.
  * @returns A handler of the call's error.
  */
 const refusedAs =
   (names: Arr.NonEmptyReadonlyArray<string>) =>
-  (error: gRuntime.CallError): Effect.Effect<never, PackagesRefused | UnrefusedCallError> => {
-    if (error._tag !== "refused") {
+  (error: ImportCallError): Effect.Effect<never, PackagesRefused | UnrefusedCallError> => {
+    if (error._tag !== "Refused" && error._tag !== "DomainRefused") {
       return Effect.fail(error);
     }
 
-    if (error.refused.kind === "missing") {
-      return Effect.die(
-        new Error(
-          `an import's write was refused as an update of a missing row, but no import writes an update: ${error.message}`,
-        ),
-      );
-    }
-
-    const keyed = keyedPackageOf(error.witness);
-    const packages: Arr.NonEmptyReadonlyArray<string> =
-      keyed !== undefined && names.includes(keyed) ? [keyed] : names;
-    const refusal = refusalOf(error.refused, error.witness);
+    const keyed = keyedPackagesOf(error);
+    const named = names.filter((name) => keyed.includes(name));
+    const packages: Arr.NonEmptyReadonlyArray<string> = Arr.isReadonlyArrayNonEmpty(named)
+      ? named
+      : names;
+    const refusal = refusalOf(error);
 
     return Effect.annotateCurrentSpan({
-      refusedKind: error.refused.kind,
+      refused: error._tag === "Refused" ? error.constraint : `${error.schema}.${error.domain}`,
       rules: refusal.rules.join("|"),
     }).pipe(Effect.andThen(Effect.fail(new PackagesRefused({ packages, refusal }))));
   };
@@ -434,10 +445,10 @@ const batchInsertOf = <P>(
  * @param programs - The batch's programs.
  * @returns The stored digests.
  */
-const storedDigestsOf = <P, R>(
-  calls: ImportCalls<P, R>,
+const storedDigestsOf = <P, Rq>(
+  calls: ImportCalls<P, Rq>,
   programs: readonly Written<P>[],
-): Effect.Effect<ReadonlySet<string>, gRuntime.CallError, R> => {
+): Effect.Effect<ReadonlySet<string>, R.ReadError, Rq> => {
   const digests = new Map(
     programs.flatMap((program) =>
       [...program.texts.keys()].map(
@@ -457,8 +468,8 @@ interface WriteOutcome {
 }
 
 /**
- * Write a batch, splitting it where grizzle refuses the call's input as past a bound of its
- * transport (`input` of reason `tooLarge`, raised on the host before any SQL, naming the bound):
+ * Write a batch, splitting it where grizzle refuses the call as past its transaction's share of the
+ * lock table (`R.OverShare`, admitted by the write's footprint before anything is sent):
  * the batch in two halves, in order, each written alone, recursing, so a batch near the bound is
  * split by construction and no number of the bound is restated here. A single package past the
  * bound is refused with grizzle's error, naming the bound. Each half is its own transaction: where
@@ -488,7 +499,7 @@ const writeSplit = <P, R>(
       })),
       Effect.catch(
         (error): Effect.Effect<WriteOutcome, PackagesRefused | UnrefusedCallError, R> => {
-          if (error._tag !== "input" || error.reason._tag !== "tooLarge" || programs.length === 1) {
+          if (error._tag !== "OverShare" || programs.length === 1) {
             return refusedAs(Arr.map(programs, ({ package: name }) => nameHexOf(name)))(error);
           }
 
@@ -552,7 +563,7 @@ const orderedOf = <P>(
  * of is `accepted`; the same content again is the same name, `unchanged`, and inserts nothing; a
  * batch holding one content twice writes it once and reports it twice. The call
  * is one transaction, so a refusal refuses it whole, `PackagesRefused` naming the package where the
- * database names it, unless the transport refused it as too large and it was written in halves,
+ * database names it, unless grizzle refused it as past its share and it was written in halves,
  * each its own transaction ({@link writeSplit}).
  *
  * A bulk load's contract, for its callers: a load runs in phases, stimuli and items before tests,
