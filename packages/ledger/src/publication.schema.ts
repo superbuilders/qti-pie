@@ -1,26 +1,10 @@
 import * as g from "@bjornpagen/grizzle/schema";
 import { PackageName, QtiIdentifier } from "@qti-pie/qti/qti/limits.schema.ts";
 import type { LoginLimit } from "@qti-pie/qti/qti/logins.schema.ts";
-import { insertPackageOf, insertPoliciesOf, qtiWrittenRelations } from "@qti-pie/qti/qti/logins.schema.ts";
+import { insertPackageOf, publishPoliciesOf } from "@qti-pie/qti/qti/logins.schema.ts";
 import { itemTraitsOf } from "@qti-pie/qti/qti/traits.schema.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.schema.ts";
 import type { publishInputOf, ForeignReads } from "#ledger/publication.ts";
-
-/**
- * Every attribute of a relation's row: what a principal that reads the relation whole is granted.
- *
- * @param row - The relation's row.
- * @returns Its fields.
- */
-const everyAttributeOf = <H extends g.Heading>(
-  row: g.Row<H>,
-): readonly [g.Row<H>[keyof H & string], ...Array<g.Row<H>[keyof H & string]>] =>
-  // A row holds a field of each attribute of its heading, and grizzle refuses a heading of none (query.ts headingOf),
-  // so the row's fields are a non-empty list of its own fields.
-  Object.values(row) as unknown as readonly [
-    g.Row<H>[keyof H & string],
-    ...Array<g.Row<H>[keyof H & string]>,
-  ];
 
 /**
  * The relation parameter of the rows a caller sends of a relation every row of which is one
@@ -56,14 +40,15 @@ const packageRowsOf = <H extends g.Heading>(r: g.Relation<string, H, "insertOnly
  * over the rows the first wrote, another package's as its caller read them. So a package is founded
  * with its verdicts or not at all ("Compiled at publication"). Whoever holds the login's password
  * publishes packages and runs no read, update or delete through it: every relation it writes is
- * closed, so its principal holds an insert policy of each and no update or delete, and a package's
- * name is one revision forever.
+ * closed, so its principal's derived privileges hold an insert of each and no update or delete,
+ * and a package's name is one revision forever.
  *
  * The rows of `CompileVerdict`, `RubricApplied`, `RubricUse` and the caller's `RecordedItemRef`
  * are each one package's: the caller sends them without `package`, which the program's own
- * parameter `package` fixes. The principal's policies ({@link publisherOf}'s `policies`) are one
- * per relation and operation: an insert of every relation `publish` writes, and a read of every
- * relation its reads and its rules read, `Qti`'s stored relations among them, each of every tuple.
+ * parameter `package` fixes. The principal's policies are one per relation its programs touch, each
+ * of every row: every relation `publish` writes, and every stored relation its reads, its rules
+ * and its laws read, `Qti`'s stored relations among them. Its privileges on each are what its
+ * programs touch (grizzle's derived least privilege); it takes no scope and opens no level.
  *
  * Its installation states its connection limit (pantry's `LoginLimit`): the sessions of the login
  * its own processes open at once, each process's pool times the processes. No host's number is the
@@ -71,7 +56,9 @@ const packageRowsOf = <H extends g.Heading>(r: g.Relation<string, H, "insertOnly
  *
  * @param delivery - The delivery level.
  * @param limit - The installation's connection limit for the login.
- * @returns The principal, its login role, its policies, its program and its reads.
+ * @returns The principal, its login role, its program and its reads (`itemTraitsOf` among them,
+ * which an installation exports with the others: grizzle's descOf reaches a read only through a
+ * module's exports).
  */
 export const publisherOf = (delivery: DeliveryLevel, limit: LoginLimit) => {
   const {
@@ -87,7 +74,6 @@ export const publisherOf = (delivery: DeliveryLevel, limit: LoginLimit) => {
     RubricUse,
     RubricVersion,
     RubricWeight,
-    ItemTrait,
     TestMember,
   } = delivery.relations;
 
@@ -203,12 +189,39 @@ export const publisherOf = (delivery: DeliveryLevel, limit: LoginLimit) => {
 
   const itemTraits = itemTraitsOf(delivery);
 
+  /**
+   * The principal's rows, every row of each stored relation its programs touch: `Qti`'s, which
+   * `publish`'s package write inserts and its laws read, and which `itemTraitsOf` and
+   * `recordedItemsOf` read through the derived `ItemTrait` and `RecordedApplication` (pantry's
+   * `publishPoliciesOf`); and the verdicts, the recorded item refs and the rubrics' relations, which
+   * `publish` inserts beside them (`RubricVersion` read by `rubricFamilyOf` too). A derived
+   * relation takes no policy of its own: it is read through its body's. No relation of a learner:
+   * it reaches none.
+   */
+  const policies: ReadonlyArray<g.Policy> = [
+    ...publishPoliciesOf(delivery.relations),
+    g.policy(CompileVerdict, g.allTuples),
+    g.policy(RecordedItemRef, g.allTuples),
+    g.policy(RubricAllAny, g.allTuples),
+    g.policy(RubricApplied, g.allTuples),
+    g.policy(RubricCap, g.allTuples),
+    g.policy(RubricCriterion, g.allTuples),
+    g.policy(RubricKOfN, g.allTuples),
+    g.policy(RubricRole, g.allTuples),
+    g.policy(RubricUse, g.allTuples),
+    g.policy(RubricVersion, g.allTuples),
+    g.policy(RubricWeight, g.allTuples),
+  ];
+
   const Publisher = g.principal(
     "publisher",
     delivery.layer,
     [],
     [itemTraits, recordedItemsOf, rubricFamilyOf],
     [publish],
+    [],
+    [],
+    policies,
     [],
     [],
   );
@@ -221,41 +234,14 @@ export const publisherOf = (delivery: DeliveryLevel, limit: LoginLimit) => {
     publisherSla.millis,
   );
 
-  const written = [
-    CompileVerdict,
-    RecordedItemRef,
-    RubricAllAny,
-    RubricApplied,
-    RubricCap,
-    RubricCriterion,
-    RubricKOfN,
-    RubricRole,
-    RubricUse,
-    RubricVersion,
-    RubricWeight,
-  ] as const;
-  const read: ReadonlyArray<g.Relation<string, g.Heading, "insertOnly" | "mutable" | "derived">> = [
-    ...qtiWrittenRelations(delivery.relations),
-    ItemTrait,
-    RecordedApplication,
-    RubricVersion,
-  ];
-
-  /**
-   * The principal's policies, one per relation and operation, each of every tuple: an insert of
-   * each relation `publish` writes (`Qti`'s stored relations, which its package write inserts,
-   * pantry's `insertPoliciesOf`, and the ledger's and the rubrics' it writes beside them), and a
-   * read of `Qti`'s stored relations, which its rules and the laws over a package read, and of each
-   * relation its reads read (`ItemTrait`, `RecordedApplication`, `RubricVersion`). No update or
-   * delete: every relation it writes is closed.
-   */
-  const policies: ReadonlyArray<g.Policy> = [
-    ...insertPoliciesOf(Publisher, delivery.relations),
-    ...written.map((r: (typeof written)[number]) => g.insertPolicy(Publisher, r, g.allTuples)),
-    ...read.map((r) => g.readPolicy(Publisher, r, everyAttributeOf, g.allTuples)),
-  ];
-
-  return { Publisher, PublisherApp, policies, publish, recordedItemsOf, rubricFamilyOf };
+  return {
+    Publisher,
+    PublisherApp,
+    itemTraitsOf: itemTraits,
+    publish,
+    recordedItemsOf,
+    rubricFamilyOf,
+  };
 };
 
 /**

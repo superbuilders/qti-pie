@@ -52,8 +52,8 @@ export interface LearnerBinding<
   readonly claims: g.Claims<C>;
   /** The claim the mapping is read at. */
   readonly claimKey: K;
-  /** The relation mapping a claim to the learner it acts as. */
-  readonly mapping: g.Relation<string, H, g.Mode>;
+  /** The relation mapping a claim to the learner it acts as: a stored one, which grizzle's scope reads by its key. */
+  readonly mapping: g.Relation<string, H, "insertOnly" | "mutable">;
   /**
    * The mapping's claim column and learner column, read off its row. A method, so a binding at its own heading meets
    * {@link AnyLearnerBinding}.

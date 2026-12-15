@@ -1,8 +1,8 @@
 /**
  * The Checks installation as grizzle's commands that compile it load it (`grizzle generate`,
- * `grizzle check`): its top layer, its programs, and its two logins with their principals and
- * policies, each exported by name or inside an exported array, since grizzle's descOf reaches a
- * declaration only through a module's exports.
+ * `grizzle check`): its top layer, its programs, and its two logins with their principals, each
+ * holding its policies, each exported by name or inside an exported array, since grizzle's descOf
+ * reaches a declaration only through a module's exports.
  *
  * @module
  */
@@ -39,8 +39,3 @@ export const logins = [loader.checkLoader, reader.checkReader] as const;
  * The principals the logins serve.
  */
 export const principals = [loader.loader, reader.reader] as const;
-
-/**
- * Each principal's policies: every stored relation read whole, and the loader's inserts.
- */
-export const policies = [...loader.loaderPolicies, ...reader.readerPolicies] as const;
