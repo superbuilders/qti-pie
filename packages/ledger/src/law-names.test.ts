@@ -22,7 +22,7 @@
  * A description names each declaration once per kind (`desc.ts` Schema), so two constraints of one installation never
  * share a name. Two installations are checked: qti's own (its stored and traits layers) and the ledger chain's (every
  * layer the sessions and delivery levels reach). No database and no engine. The naming rule these bounds hold is
- * stated at `@qti-pie/qti/qti/law-entries.schema.ts` (`LawStatement`).
+ * stated at `@qti-pie/qti/qti/law-entries.schema.ts` (`declared`).
  *
  * @module
  */
