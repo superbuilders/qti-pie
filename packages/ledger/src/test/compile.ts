@@ -12,8 +12,58 @@ import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { descOf, type ModuleExport } from "@bjornpagen/grizzle-schema/desc-of";
-import { encodeInput } from "@bjornpagen/grizzle-schema/wire";
+
+/** One export of a schema module, as grizzle's descOf takes it (`@bjornpagen/grizzle-schema/desc-of` ModuleExport). */
+interface ModuleExport {
+  readonly module: string;
+  readonly export: string;
+  readonly value: unknown;
+}
+
+/** A described update program, as far as the cases read it: its name, its read-backs and its strata's changes. */
+export interface DescribedProgram {
+  readonly name: string;
+  readonly reads: ReadonlyArray<{ readonly name: string }>;
+  readonly strata: ReadonlyArray<{
+    readonly changes: ReadonlyArray<{
+      readonly op: string;
+      readonly relation: string;
+      readonly branches: ReadonlyArray<unknown>;
+    }>;
+  }>;
+}
+
+/**
+ * A described installation's compile input, as far as the harness reads it: its description's schemas, each with its
+ * update programs (`@bjornpagen/grizzle-schema/desc` Desc).
+ */
+export interface DescribedInput {
+  readonly description: {
+    readonly schemas: ReadonlyArray<{ readonly name: string; readonly updatePrograms: ReadonlyArray<DescribedProgram> }>;
+  };
+}
+
+/** What descOf answers (`@bjornpagen/grizzle-schema/desc-of` Described): the compile inputs, or its refusals. */
+export type Described =
+  | { readonly kind: "described"; readonly inputs: ReadonlyArray<DescribedInput> }
+  | {
+      readonly kind: "refused";
+      readonly refusals: ReadonlyArray<{
+        readonly code: string;
+        readonly file: string;
+        readonly line: number;
+        readonly column: number;
+        readonly message: string;
+      }>;
+    };
+
+/** grizzle's descOf. */
+type DescOf = (root: string, exports: ReadonlyArray<ModuleExport>) => Described;
+
+/** grizzle's wire writer of a compile input (`@bjornpagen/grizzle-schema/wire` encodeInput): its canonical text, or a refusal. */
+type EncodeInput = (
+  input: DescribedInput,
+) => { readonly kind: "refused"; readonly refusal: unknown } | { readonly kind: "text"; readonly text: string };
 
 /** The built grizzle-compile the cases run. */
 export const engine: string =
@@ -39,14 +89,39 @@ export interface Refused {
 /** What a compile answered: generated, or its refusals. */
 export type Compiled = { readonly kind: "generated" } | { readonly kind: "refused"; readonly refusals: ReadonlyArray<Refused> };
 
-/** grizzle's engine request writer, read through grizzle's own dependency on its engine package. */
-const requestLineOf = async (): Promise<(request: unknown) => string> => {
+/**
+ * A module of grizzle's own dependencies (its schema and engine packages), read through grizzle's dependency on it: the
+ * ledger depends on grizzle alone, so neither resolves from here by its own name.
+ *
+ * @param specifier - The module, by the name grizzle resolves it by.
+ * @returns The module.
+ */
+const grizzleModule = async <M>(specifier: string): Promise<M> => {
   const grizzle = createRequire(import.meta.resolve("@bjornpagen/grizzle/package.json"));
-  const protocol: { readonly requestLine: (request: unknown) => string } = await import(
-    pathToFileURL(grizzle.resolve("@bjornpagen/grizzle-engine/protocol")).href
-  );
 
-  return protocol.requestLine;
+  const loaded: M = await import(pathToFileURL(grizzle.resolve(specifier)).href);
+
+  return loaded;
+};
+
+/**
+ * Describes every value of `values` (a module's exports, by name) as grizzle's descOf does for `grizzle generate`, from
+ * one probe module: the compile inputs of the installations they declare, or descOf's refusals.
+ *
+ * @param values - The exports.
+ * @returns descOf's answer.
+ */
+export const describeValues = async (values: Readonly<Record<string, unknown>>): Promise<Described> => {
+  const { descOf } = await grizzleModule<{ readonly descOf: DescOf }>("@bjornpagen/grizzle-schema/desc-of");
+  /** The repository's root, which every span's file is a path from. */
+  const root = resolve(import.meta.dirname, "../../../..");
+  const exports: Array<ModuleExport> = Object.entries(values).map(([name, value]) => ({
+    export: name,
+    module: "probe.schema.ts",
+    value,
+  }));
+
+  return descOf(root, exports);
 };
 
 /**
@@ -60,14 +135,8 @@ export const compile = async (values: Readonly<Record<string, unknown>>): Promis
   if (!existsSync(engine)) {
     throw new Error(`No grizzle-compile at ${engine}: build one at the harness's grizzle, or set QTI_PIE_GRIZZLE_ENGINE`);
   }
-  /** The repository's root, which every span's file is a path from. */
-  const root = resolve(import.meta.dirname, "../../../..");
-  const exports: Array<ModuleExport> = Object.entries(values).map(([name, value]) => ({
-    export: name,
-    module: "probe.schema.ts",
-    value,
-  }));
-  const described = descOf(root, exports);
+  const described = await describeValues(values);
+  const { encodeInput } = await grizzleModule<{ readonly encodeInput: EncodeInput }>("@bjornpagen/grizzle-schema/wire");
   if (described.kind === "refused") {
     return {
       kind: "refused",
@@ -86,7 +155,10 @@ export const compile = async (values: Readonly<Record<string, unknown>>): Promis
 
     return { history: { kind: "fresh" }, input: wire.text, installer: "bootstrapSuperuser", planAdvice: "off" };
   });
-  const line = (await requestLineOf())({ installations, kind: "generate" });
+  const { requestLine } = await grizzleModule<{ readonly requestLine: (request: unknown) => string }>(
+    "@bjornpagen/grizzle-engine/protocol",
+  );
+  const line = requestLine({ installations, kind: "generate" });
   const out = spawnSync(engine, [], { env: {}, input: `${line}\n`, maxBuffer: 1 << 30 });
   const text = out.stdout.toString("utf8").trim();
   if (text === "") {
