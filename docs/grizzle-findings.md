@@ -5020,6 +5020,19 @@ harness's `cand` installation alike:
     {"kind":"ice","message":"internal compiler error: Compile.Pipeline: a refusal outside the node that refused in the node $.schemas[8].relations[1].definition.body.arms[0].atoms[0].source.body.arms[0].atoms[2].source.body.arms[0].atoms[2].source.body.arms[0].projection[0].value.arg, which no producer makes"}
 
 `schemas[8].relations[1]` is `probe_delivery.ClockReach`, its source the query `ClockReachRules`
-(`#ledger/delivery.schema.ts`), whose first rule binds `partStarts.bind({})`, itself over bound queries. Not yet
-reduced: the refusal the pipeline could not place is likely one of the computed range bounds the ledger-only compile
-refuses GZ0090 (PENDING(EMPTY-ENUMS g.boundedRange)), met inside a nested bound query. Workaround: none.
+(`#ledger/delivery.schema.ts`), whose first rule binds `partStarts.bind({})`, itself over bound queries. Unchanged on
+the engines built at next `68df001e` and `46dc6e78`.
+
+Reduced (lane V39, the same day): the node is `partStops`'s projected `at`, `g.greatest(at, g.cast(g.int8, …))` over
+`PartEnd.at`, a timestamp, and an int8 (`#ledger/delivery.schema.ts:536`), which tsc already refuses (TS2345, a
+timestamp where `greatest` takes an int8). The engine refuses it too but cannot place the refusal: a query of the
+installation's `sessions` schema reached from a derived relation of its `delivery` schema. The same term standing alone,
+or in a derived relation over nested bound queries of one schema (`~/.cache/qti-pie/V39/probe/ice-min.ts`,
+`ice-nest.ts`), is refused GZ0225 "no greatest takes (timestamp, int8)" at its node, as it should be. With that one
+term typed (`g.greatest(g.epochMicros(at), …)`, tried in scratch, not kept) the ICE moves to the next such term,
+`presentPieces`'s `g.greatest(g.lower(during), at)` (`:1601`) under `PresentTime`. tsc lists 15 terms of this class in
+delivery.schema.ts (timestamp where an int8 is taken: lines 536, 604, 617, 928, 949, 995, 1208, 1232, 1380, 1420,
+1601, 1625, 2060, 2094, 2110). So two things: grizzle's defect is the placement (the engine should answer GZ0225 at the
+node); qti-pie's is the terms, the port's "delivery's instants are int8" class (61d03d19), each to be typed through
+`g.epochMicros` or its stored instant made int8. Until both, any installation holding delivery answers the ICE, the
+grader's six child-keyed puts among them.
