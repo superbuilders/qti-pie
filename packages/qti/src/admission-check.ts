@@ -1,17 +1,17 @@
 /**
  * The offline admission check: a candidate package judged by exactly the admission of the qti-pie
  * tree this file stands in, writing nothing, so a correction is proven admissible before any
- * publish. It imports the tree's own admission (`readPackage`, `admitPackage`, `domainsHeldOf` of
- * `@qti-pie/qti`, through its `#qti/*` alias) and copies none of it: dropped at
- * `packages/qti/src/admission-check.ts` of a pinned tree (an export of the production tag with its
- * frozen install), it runs that tree's code unchanged, and in this tree it runs this tree's.
+ * publish. It imports the tree's own admission (`readPackage` and `admitPackage` of `@qti-pie/qti`,
+ * through its `#qti/*` alias) and copies none of it. Production's tag, whose admission also holds a
+ * package's rows to their columns' domains before the write, is checked by that tag's own form of
+ * this file, dropped at the same path of its export.
  *
  * Each package is read from its directory or `.zip`, its other entries' bytes held in the tree's
- * own memory store (`memoryMediaStore`, which writes no file), admitted, its facts judged by the
- * stored level's laws its own rows decide (`admitPackage`) and held to their columns' domains
- * (`domainsHeldOf`). What it does not judge is the database's alone: the traits of item refs that
- * name another package's item, and the laws of the levels above `Qti`, judged at COMMIT
- * (`#qti/import/fact-laws.ts`). A TimeBack version's publish (`publishFactsOf` of
+ * own memory store (`memoryMediaStore`, which writes no file), admitted, and its facts extracted
+ * (`admitPackage`). What it does not judge is the database's alone, the one judge of a write
+ * (Bjorn, B21): each value held to its column's domain, the stored laws, the traits of item refs
+ * that name another package's item, and the laws of the levels above `Qti`, all judged at COMMIT.
+ * The output's first line says so. A TimeBack version's publish (`publishFactsOf` of
  * `@qti-pie/qti-history/publish.ts`) is itself write-free, and is that publish's check.
  *
  * Usage: `node packages/qti/src/admission-check.ts <package directory or .zip>...`. Each package's
@@ -28,7 +28,6 @@ import { regex } from "arkregex";
 import { Effect, Layer } from "effect";
 import { readPackage } from "#qti/import/admit.ts";
 import { admitPackage } from "#qti/import/program.ts";
-import { domainsHeldOf } from "#qti/import/qti-domains.ts";
 import { packageNameOf } from "#qti/import/extract.ts";
 import { memoryMediaStore } from "#qti/package/media.ts";
 import { locatePackage } from "#qti/package/read.ts";
@@ -41,8 +40,8 @@ export type Verdict =
   | { readonly detail: string; readonly kind: "refused"; readonly rules: readonly string[] };
 
 /**
- * Judge one package by the tree's admission, writing nothing: read, admitted, its own facts judged
- * by the stored laws, its rows held to their domains.
+ * Judge one package by the tree's admission, writing nothing: read, admitted and its facts
+ * extracted.
  *
  * @param path - The package's directory or `.zip`.
  * @returns Its verdict. Fails with the platform's error, or `NoPackageAt`, where it cannot be read.
@@ -52,7 +51,7 @@ export const verdictOf = Effect.fn("admissionCheck.verdictOf")(function* verdict
   const judged = yield* Effect.result(
     Effect.gen(function* admitted() {
       const pkg = yield* readPackage(location);
-      yield* domainsHeldOf(yield* admitPackage(pkg, packageNameOf(pkg)));
+      yield* admitPackage(pkg, packageNameOf(pkg));
     }).pipe(Effect.provide(memoryMediaStore)),
   );
   if (judged._tag === "Success") {
@@ -85,6 +84,12 @@ export const verdictLine = (path: string, verdict: Verdict): string =>
     : `${path}\trefused\t${verdict.rules.join("|")}\t${verdict.detail.replaceAll(lineBreaking, " ")}`;
 
 /**
+ * The output's first line: what the check leaves to the database, which judges it at COMMIT.
+ */
+export const databaseJudged =
+  "# domains, stored laws, foreign item refs and the levels above Qti: judged at commit by the database";
+
+/**
  * Judge each package the command line names, printing each verdict, and exit as the module states.
  *
  * @param paths - The packages.
@@ -99,6 +104,7 @@ const check = Effect.fn("admissionCheck.check")(function* check(paths: readonly 
     return 2;
   }
 
+  yield* Effect.sync(() => process.stdout.write(`${databaseJudged}\n`));
   let refused = false;
   for (const path of paths) {
     const verdict = yield* verdictOf(path);
