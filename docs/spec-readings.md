@@ -5121,13 +5121,13 @@ against it. A reading that is not an information-model-over-XSD case says which 
   allows (reading `adaptive-simultaneous`), so its session is `final` once the part's submission processes it. Its
   results give an adaptive item's outcomes as its last attempt left them, and a non-adaptive item's first attempt's
   only where no attempt limit applies, `max-attempts` 0 in an individual part. The ledger counts the attempts once
-  for both (`CountedAttempt` and `CompletedSession`, `#ledger/session-attempts.ts`, which a served item's control
-  reads, `#ledger/session-control.ts`), and `@qti-pie/processing` starts an adaptive item's attempt from its last
+  for both (`CountedAttempt` and `CompletedSession`, `#ledger/session-attempts.schema.ts`, which a served item's control
+  reads, `#ledger/session-control.schema.ts`), and `@qti-pie/processing` starts an adaptive item's attempt from its last
   processed attempt's outcomes (`#processing/session.ts`), so its results and a test's processing agree. It moves no
   verdict. Of 1EdTech's examples, `BPIGtest.xml` and its packaged copy place six adaptive items in individual parts
   under no `max-attempts`, and no example test's processing reads `numAttempts`. A delivered test refers to no
   adaptive item (`#ledger/delivery.ts`), so today this binds an adaptive item delivered alone, in an item stage. This
-  binds the ledger, which counts the attempts and states their results (`#ledger/results.ts`), and
+  binds the ledger, which counts the attempts and states their results (`#ledger/results.schema.ts`), and
   `@qti-pie/processing`, which runs the processing; pantry runs none. This is not a case of documents in conflict.
   (Decided 2026-11-16 by lane R3-RESULTS, from a probe of `fixtures/m5/items/adaptive.xml` in a test; bound to the
   ledger and `@qti-pie/processing` 2026-12-08, plate's results reports being deleted.)
@@ -6753,9 +6753,9 @@ against it. A reading that is not an information-model-over-XSD case says which 
   The ledger stores each part's end, `PartEnd (child, stage, part)`, and its laws hold the sequence: "Parts in
   turn", a presentation of a member of a part has the end of the part before it; "Ends in turn", a part's end has
   the end of the part before it, a forced end writing every remaining part's end at one instant; and "Ended part
-  never presented" (`packages/ledger/src/part-ends.ts`). The sitting's end is its last part's (`SittingEnd`,
+  never presented" (`packages/ledger/src/part-ends.schema.ts`). The sitting's end is its last part's (`SittingEnd`,
   derived). Nothing stands between two parts: the move from a part's last member to the next part's first is a
-  move on like any other, and ends the part it leaves (`crossedParts`, `packages/ledger/src/sitting-programs.ts`).
+  move on like any other, and ends the part it leaves (`crossedParts`, `packages/ledger/src/sitting-programs.schema.ts`).
   The informative section 2.8.3's "The overarching test parts are effectively navigated in nonlinear mode" speaks
   of pre-conditions and branch rules only, which a delivered test does not hold, and is no ground here. This binds
   the ledger and every delivery over it. This is not a case of documents in conflict. (Stated 2026-11-28 by lane
@@ -6776,8 +6776,8 @@ against it. A reading that is not an information-model-over-XSD case says which 
   7.19.6), and a response variable "attempted it and chosen not to provide a response" is NULL (section 5.115).
   A skip is the item's one attempt (`numAttempts` 1), at a move on and at a part's end alike: the end of a linear
   part submits the member on screen, answered or not, from its latest save or at its declared defaults
-  (the close rule, `closingOf`, `packages/ledger/src/sitting-queries.ts`, closed and graded in the end's write,
-  `closeOf`, `packages/ledger/src/grading/writes.ts`), so the
+  (the close rule, `closingOf`, `packages/ledger/src/sitting-queries.schema.ts`, closed and graded in the end's write,
+  `closeOf`, `packages/ledger/src/grading/writes.schema.ts`), so the
   last item of a part and of the test count their attempt as every other item does. A pause within an item does not
   close it: an item session in the suspended state "may have values for the response variables that have yet to be
   submitted for response processing" (section 4.6). This binds the ledger and every delivery over it. This is not
@@ -6807,7 +6807,7 @@ against it. A reading that is not an information-model-over-XSD case says which 
   after the last attempt. `allow-review` "applies only after the end of the last attempt. ... If set to 'false' the
   candidate can not review the qti-item-body or their responses once they have submitted their last attempt. The
   default is 'true'" (section 7.19.3). So the ledger derives each member's `allow-review` in force by the nearest
-  scope that writes it, else true (`MemberControl`, `packages/ledger/src/member-controls.ts`), an item stage's from
+  scope that writes it, else true (`MemberControl`, `packages/ledger/src/member-controls.schema.ts`), an item stage's from
   the `StageControl` the application's decision states, and serves it in the session's control
   (`ItemSessionControl`, `sessionControlOf`); `reviewShowsOf` and `reviewOf` give no review of a session closed
   under false, while one still open is reviewed as under true. The solution state is show-solution's alone (section
@@ -8087,7 +8087,7 @@ holds the test back: pantry still stores it as written ([cat/resources.md](cat/r
   external-scored attribute on CAT engine-reported outcome variable should be set to externalMachine, and the
   variable-identifier-ref attribute should also be included, if defined" (IG §4.3.2); platforms "Must capture outcome
   variables returned by the CAT engine ... including any QTI Results Reporting" (IG §6.2). qti-pie writes no Results
-  Reporting document today: the ledger derives a sitting's results (`packages/ledger/src/results.ts`: each attempt's
+  Reporting document today: the ledger derives a sitting's results (`packages/ledger/src/results.schema.ts`: each attempt's
   status, which sittings are final, which outcome processing run is in force), and they capture the engine's outcomes
   as the ledger's facts (`CatOutcome`, its values in force). Any results report qti-pie writes from them reports a
   fed declared outcome at its value in force, as `externalMachine` with its `variable-identifier-ref` where it has
