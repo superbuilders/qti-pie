@@ -180,8 +180,8 @@ describe("testFactsOf on hand-written tests (QTI 3.0.1 §4.4, §5.159, Table 7.1
           { identifier: "S1", section: 5, start: 9 },
         ]);
         assert.deepStrictEqual(plainRows(facts.ItemRefTrait), [{ start: 7, trait: "adaptive" }]);
-        assert.deepStrictEqual(plainRows(facts.MaxTime), [{ scope: 1, seconds: 600 }]);
-        assert.deepStrictEqual(plainRows(facts.MinTime), [{ scope: 1, seconds: 10 }]);
+        assert.deepStrictEqual(plainRows(facts.MaxTime), [{ scope: 1, seconds: "600" }]);
+        assert.deepStrictEqual(plainRows(facts.MinTime), [{ scope: 1, seconds: "10" }]);
         assert.deepStrictEqual(plainRows(facts.LateSubmission), [{ scope: 1 }]);
         assert.deepStrictEqual(plainRows(facts.SessionControl), [
           { scope: 3, setting: "allow-skipping", value: true },

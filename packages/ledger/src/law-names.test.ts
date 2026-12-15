@@ -4,8 +4,8 @@
  * probe root and a probe learner, as `declarations.test.ts` builds it), every constraint each layer lists is lowered as
  * grizzle's descOf lowers it, and its name and the names grizzle derives from it are held to PostgreSQL's NAMEDATALEN.
  *
- * The oracle is grizzle's compiler at the harness's pin (5aedc70d), which refuses a name past 63 bytes (GZ0106) and a
- * name whose derived PostgreSQL name passes 63 bytes (GZ0112), never truncating or hashing one. What it derives from
+ * The oracle is grizzle's compiler at the harness's pin (5aedc70d), which refuses a name breaking its naming rule (GZ0111),
+ * a name past 63 bytes (GZ0106) and a name whose derived PostgreSQL name passes 63 bytes (GZ0112), never truncating or hashing one. What it derives from
  * a constraint's name, by its source:
  *
  * - every key, a declared key or one over selected rows, names its relation's UNIQUE index `<Relation>__<name>__key`
@@ -22,18 +22,19 @@
  * A description names each declaration once per kind (`desc.ts` Schema), so two constraints of one installation never
  * share a name. Two installations are checked: qti's own (its stored and traits layers) and the ledger chain's (every
  * layer the sessions and delivery levels reach). No database and no engine. The naming rule these bounds hold is
- * stated at `@qti-pie/qti/qti/law-entries.schema.ts` (`LawStatement`).
+ * stated at `@qti-pie/qti/qti/law-entries.schema.ts` (`declared`).
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema";
+import * as gSchema from "@bjornpagen/grizzle/schema";
 import { assert, describe, it } from "@effect/vitest";
+import { regex } from "arkregex";
 import { rootLevel } from "@qti-pie/qti/level.schema.ts";
 import { qtiOf } from "@qti-pie/qti/qti/schema.schema.ts";
 import { qtiStoredOf } from "@qti-pie/qti/qti/stored.schema.ts";
 import { deliveryOf } from "#ledger/delivery.schema.ts";
 import { itemSessionsOf } from "#ledger/item-sessions.schema.ts";
-import { learnerTypeOf, ledgerOf } from "#ledger/ledger.schema.ts";
+import { ledgerOf } from "#ledger/ledger.schema.ts";
 import { registryOf } from "#ledger/registry/levels.schema.ts";
 import { customOperators } from "#ledger/registry/operators.schema.ts";
 import { rubricsOf } from "#ledger/rubrics.schema.ts";
@@ -54,13 +55,13 @@ const grader = {
  * The probe application's learner type, declared as an application's is, metis's TimebackUser exactly: printable
  * ASCII of 1 to 255 characters (a OneRoster sourcedId), within the ledger's key bound.
  */
-const ProbeLearner = learnerTypeOf("ProbeLearner", g.regex("^[\\x20-\\x7E]{1,255}$"));
+const ProbeLearner = gSchema.refinement("ProbeLearner", gSchema.str.matchingWithin(gSchema.regex("^[\\x20-\\x7E]{1,255}$"), 255));
 /** A Clerk user's id, the stand-in's. */
-const ClerkUser = g.str.matchingWithin(g.regexDotAll("^.+$"), 255);
+const ClerkUser = gSchema.str.matchingWithin(gSchema.regexDotAll("^.+$"), 255);
 /** The stand-in session: the verified Clerk user. */
-const Session = g.claims("Session", { sub: ClerkUser }, g.fromToken);
+const Session = gSchema.claims("Session", { sub: ClerkUser }, gSchema.fromToken);
 /** The stand-in account: a Clerk user beside the learner they sign in as. */
-const ClerkAccount = g.relation("ClerkAccount", { clerk: ClerkUser, person: ProbeLearner }, (r) => [r.clerk]);
+const ClerkAccount = gSchema.relation("ClerkAccount", { clerk: ClerkUser, person: ProbeLearner }, (r) => [r.clerk]);
 /** The stand-in's access level, a root below the ledger as metis's Access and Auth layers are. */
 const access = rootLevel("probe_access", [ClerkAccount], [Session]);
 /** The stand-in's learner: its type, and the session's `sub` through the account to its `person`. */
@@ -89,9 +90,9 @@ const delivery = deliveryOf("probe", ledger);
 const nameBytes = 63;
 
 /** A layer's own description: its name, its bases, and the members it lists. */
-type SchemaInfo = g.Layer<string>["info"];
+type SchemaInfo = gSchema.Layer<string>["info"];
 /** How a member lowers into its description. */
-type Lowering = g.Member["decl"]["lowering"];
+type Lowering = gSchema.Member["decl"]["lowering"];
 /** What descOf hands a lowering: the references it resolves. */
 type Lower = Parameters<Extract<Lowering, { readonly kind: "lowers" }>["lower"]>[0];
 /** A constraint's rule, as its lowered description states it. */
@@ -134,7 +135,7 @@ interface Installation {
  * @param member - A layer's member.
  * @returns Its mode and key, or undefined.
  */
-const relationOf = (member: g.Member): RelationView | undefined =>
+const relationOf = (member: gSchema.Member): RelationView | undefined =>
   "mode" in member && typeof member.mode === "string" && "key" in member && Array.isArray(member.key)
     ? { key: member.key.map(String), mode: member.mode }
     : undefined;
@@ -219,21 +220,35 @@ const installations: ReadonlyArray<Installation> = [
   installationOf("ledger chain", [sessions.layer.info, delivery.layer.info]),
 ];
 
+/**
+ * grizzle's one naming rule's characters (`compiler/core/src/Grizzle/UserName.idr` nameRule, refused as GZ0111): an
+ * ASCII letter, then letters and digits, each underscore between two of them, never doubled or last.
+ */
+const nameRule = regex("^[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)*$");
+
 /** UTF-8 bytes of a name, as PostgreSQL counts them. */
 const bytes = (name: string): number => new TextEncoder().encode(name).length;
 
 describe("every law's name", () => {
   it("is read off a chain that holds laws", () => {
-    for (const installation of installations) {
-      assert.isAbove(installation.laws.length, 0, installation.name);
-    }
+    assert.deepStrictEqual(
+      installations.filter(({ laws }) => laws.length === 0).map(({ name }) => name),
+      [],
+    );
+  });
+
+  it("follows grizzle's naming rule", () => {
+    const broken = installations.flatMap(({ laws, name }) =>
+      laws.filter((l) => !nameRule.test(l.name)).map((l) => `${name}: ${l.name}`),
+    );
+    assert.deepStrictEqual(broken, []);
   });
 
   it("fits PostgreSQL's 63 bytes", () => {
     const long = installations.flatMap(({ laws, name }) =>
       laws.filter((l) => bytes(l.name) > nameBytes).map((l) => `${name}: ${l.name} is ${bytes(l.name)} bytes`),
     );
-    assert.deepStrictEqual([...new Set(long)], []);
+    assert.deepStrictEqual(long, []);
   });
 
   it("leaves every name grizzle derives from it within PostgreSQL's 63 bytes", () => {
@@ -244,7 +259,7 @@ describe("every law's name", () => {
           .map(([derived, what]) => `${installation.name}: ${law.name}'s ${what} ${derived} is ${bytes(derived)} bytes`),
       ),
     );
-    assert.deepStrictEqual([...new Set(long)], []);
+    assert.deepStrictEqual(long, []);
   });
 
   it("is its installation's alone", () => {

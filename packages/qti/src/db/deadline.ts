@@ -9,7 +9,7 @@
  *
  * @module
  */
-import { Deadline } from "@bjornpagen/grizzle/run";
+import * as gRun from "@bjornpagen/grizzle/run";
 import { Duration, type Effect } from "effect";
 import type { ImportCalls } from "#qti/import/package.ts";
 
@@ -18,7 +18,7 @@ import type { ImportCalls } from "#qti/import/package.ts";
  */
 export type CallBound = <A, E, R>(
   call: Effect.Effect<A, E, R>,
-) => Effect.Effect<A, E, Exclude<R, Deadline>>;
+) => Effect.Effect<A, E, Exclude<R, gRun.Deadline>>;
 
 /**
  * The bound a generated login states, the most one call of it may take (`slaMillis`, the login
@@ -40,7 +40,7 @@ export const loginSlaOf = (login: { readonly slaMillis: number }): Duration.Dura
 export const boundBy =
   (sla: Duration.Duration): CallBound =>
   (call) =>
-    Deadline.within(sla)(call);
+    gRun.Deadline.within(sla)(call);
 
 /**
  * An import's calls, each bound at the boundary that makes them ({@link boundBy}).

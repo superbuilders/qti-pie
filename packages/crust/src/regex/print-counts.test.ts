@@ -29,6 +29,7 @@ import { searched } from "@bjornpagen/testing/vitest";
 import { Array as Arr, Effect, Formatter, String as Str } from "effect";
 import { charSet } from "#crust/regex/charset.ts";
 import { end, RegexBuilder, seq, set, start } from "#crust/regex/ir.ts";
+import type { RegexNode } from "#crust/regex/ir.ts";
 import { Matcher } from "#crust/regex/match.ts";
 import { buildNfa } from "#crust/regex/nfa.ts";
 import { parsePattern } from "#crust/regex/parse.ts";
@@ -73,6 +74,31 @@ const countsOf = (text: string): readonly number[] =>
 const FLOOR = 50;
 
 /**
+ * The lengths a repetition's matcher is judged at: none, and each length beside its least count and
+ * beside the top it reaches (its greatest count, or its least where it is unbounded), the places a
+ * count printed one off would move; a negative one is dropped.
+ *
+ * @param k - The counts.
+ * @returns The lengths, each at least 0.
+ */
+const lengthsAround = (k: CountsCase): readonly number[] => {
+  const top = (k.max === "unbounded" ? k.min : k.max) + 2;
+  return Arr.filter([0, k.min - 1, k.min, k.min + 1, top - 2, top - 1, top], (length) => length >= 0);
+};
+
+/**
+ * The two sources a node's counts are read back from: the engine's own print and the ARE read back.
+ *
+ * @param node - The node.
+ * @param readBack - The ARE, read back into the engine's grammar.
+ * @returns The sources.
+ */
+const sourcesOf = (node: RegexNode, readBack: string): readonly string[] => [
+  printSource(node, (s) => s),
+  readBack,
+];
+
+/**
  * The bugs the property must catch.
  */
 const kills: readonly Kill[] = [
@@ -84,8 +110,8 @@ const kills: readonly Kill[] = [
   },
   {
     file: "packages/crust/src/regex/print.ts",
-    original: '  anchors: { start: "\\\\A", end: "\\\\Z" },\n  mostCount: areMaxRepeat,',
-    replacement: '  anchors: { start: "\\\\A", end: "\\\\Z" },\n  mostCount: "unbounded",',
+    original: "  intervals: printableIntervals,\n  mostCount: areMaxRepeat,",
+    replacement: '  intervals: printableIntervals,\n  mostCount: "unbounded",',
     why: "The ARE prints a count past 255 in braces, which PostgreSQL's regex compiler refuses.",
   },
   {
@@ -160,20 +186,17 @@ describe("a repetition past 255", () => {
               }
               const readBack = areSource(are);
               assert(readBack !== undefined, `${are} reads back into the engine's grammar`);
-              for (const source of [printSource(node, (s) => s), readBack]) {
+              for (const source of sourcesOf(node, readBack)) {
                 const parsed = parsePattern(source, "u");
                 assert(parsed.ok, `${source} parses`);
                 const matcher = Matcher.of(buildNfa(parsed.value));
-                const top = (k.max === "unbounded" ? k.min : k.max) + 2;
-                for (const length of [0, k.min - 1, k.min, k.min + 1, top - 2, top - 1, top]) {
-                  if (length >= 0) {
-                    const held = length >= k.min && (k.max === "unbounded" || length <= k.max);
-                    assert.strictEqual(
-                      matcher.matches(Str.repeat(length)("a")),
-                      held,
-                      `${source}: a text of ${length} code points`,
-                    );
-                  }
+                for (const length of lengthsAround(k)) {
+                  const held = length >= k.min && (k.max === "unbounded" || length <= k.max);
+                  assert.strictEqual(
+                    matcher.matches(Str.repeat(length)("a")),
+                    held,
+                    `${source}: a text of ${length} code points`,
+                  );
                 }
               }
             }),

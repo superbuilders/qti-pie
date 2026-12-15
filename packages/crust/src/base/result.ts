@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import type { NonEmptyReadonlyArray } from "#crust/base/nonempty.ts";
 
 /**
@@ -28,7 +29,7 @@ export interface Err<E> {
 
 export const ok = <A>(value: A): Ok<A> => ({ ok: true, value });
 
-export const err = <E>(error: E): Err<E> => ({ ok: false, error });
+export const err = <E>(error: E): Err<E> => ({ error, ok: false });
 
 /**
  * Whether `r` refused, narrowing it to its refusal or else to its success under a configuration
@@ -96,18 +97,18 @@ export const eachNonEmpty = <A, B, E>(
  * The engine's one door from a thrown signal to a Result: runs `f`, and an instance of `signal` it
  * throws is the failure; any other throw is a defect and propagates. A signal is internal control
  * flow, thrown deep inside a traversal and caught at its boundary: the kernel's Refusal, a catalog
- * recognizer's NoMatch, the regex parser's Failure.
+ * recognizer's NoMatch, the regex parser's Failure. `Effect.try` holds the throw and `Effect.runSync`
+ * rethrows a defect as the value thrown, unwrapped.
  */
 export const catchSignal = <A, S>(
   signal: abstract new (...args: never) => S,
   f: () => A,
-): Result<A, S> => {
-  try {
-    return ok(f());
-  } catch (caught) {
-    if (caught instanceof signal) {
-      return err(caught);
-    }
-    throw caught;
-  }
-};
+): Result<A, S> =>
+  Effect.runSync(
+    Effect.try({ catch: (caught) => caught, try: f }).pipe(
+      Effect.map((value): Result<A, S> => ok(value)),
+      Effect.catch((caught) =>
+        caught instanceof signal ? Effect.succeed(err(caught)) : Effect.die(caught),
+      ),
+    ),
+  );

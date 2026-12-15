@@ -9,13 +9,19 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema";
+import * as gSchema from "@bjornpagen/grizzle/schema";
+import * as gRun from "@bjornpagen/grizzle/run";
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Option } from "effect";
 import type { Munged } from "#qti-history/munged.ts";
 import { documentNameOf } from "#qti-history/name.ts";
 import type { PublishInput } from "#qti-history/publish.ts";
-import { noMediaVerdicts, publishFactsOf, storedJsonOf } from "#qti-history/publish.ts";
+import {
+  mediaVerdictRowsOf,
+  noMediaVerdicts,
+  publishFactsOf,
+  storedJsonOf,
+} from "#qti-history/publish.ts";
 import { sourceXmlPlaceholder } from "#qti-history/bounds.schema.ts";
 import { encodedValue, sourcePlaceholderOf } from "#qti-history/splice.ts";
 import { sentDocumentOf } from "#qti-history/sent.ts";
@@ -47,9 +53,9 @@ const randomOf = (start: number) => {
 const addressA = "https://media.example.test/media/a.png?Expires=1&Signature=x/y";
 const addressB = 'https://media.example.test/media/é "b".png';
 const rawXml = '<qti-assessment-item identifier="i" title="Café &amp; \\ / é"/>';
-const digests: ReadonlyMap<string, g.Sha256> = new Map([
-  [addressA, g.Sha256.ofBytes(new TextEncoder().encode("a"))],
-  [addressB, g.Sha256.ofBytes(new TextEncoder().encode("b"))],
+const digests: ReadonlyMap<string, gSchema.Sha256> = new Map([
+  [addressA, gSchema.Sha256.ofBytes(new TextEncoder().encode("a"))],
+  [addressB, gSchema.Sha256.ofBytes(new TextEncoder().encode("b"))],
 ]);
 
 type Json = string | number | boolean | null | readonly Json[] | { readonly [name: string]: Json };
@@ -232,7 +238,7 @@ describe("a publish's content JSON", () => {
               "a media slot holds its placeholder",
             );
             const address = [...digests].find(
-              ([, one]) => g.Sha256.toHex(one) === g.Sha256.toHex(digest),
+              ([, one]) => gSchema.Sha256.toHex(one) === gSchema.Sha256.toHex(digest),
             );
 
             return encodedValue(address?.[0] ?? "", "jsonString");
@@ -629,4 +635,67 @@ describe("a publish's test structure", () => {
         );
       }),
   );
+});
+
+describe("a publish's PCI configuration verdicts", () => {
+  /**
+   * The QTI 3.0.1 implementation guide's module resolution example (§3.7.12.4,
+   * `modules/maths_config.js`): its `paths`, module id to location, each a fact of the
+   * configuration's file that only a PCI's module loader resolves.
+   */
+  const mathsPaths = [
+    { module: "exampleGraphing", path: "modules/graphing" },
+    { module: "exampleLikertScale", path: "modules/likert" },
+    { module: "handlebars", path: "modules/lib/handlebarsv101.min" },
+  ] as const;
+  const configDigest = gRun.Sha256.ofBytes(
+    new TextEncoder().encode(
+      '{"waitSeconds":10,"paths":{"exampleLikertScale":"modules/likert","exampleGraphing":"modules/graphing","handlebars":"modules/lib/handlebarsv101.min"}}',
+    ),
+  );
+  const image = new TextEncoder().encode("https://media.example.test/a.png");
+  const imageDigest = gRun.Sha256.ofBytes(Uint8Array.of(0x89, 0x50, 0x4e, 0x47));
+
+  it("states a configuration's paths as its file's module paths alone, never as a media address", () => {
+    const rows = mediaVerdictRowsOf({
+      absent: [],
+      configurations: [{ extension: "js", mediaDigest: configDigest, paths: mathsPaths }],
+      files: [{ extension: "png", mediaDigest: imageDigest, url: image }],
+    });
+    const hex = (digest: gRun.Sha256) => gRun.Sha256.toHex(digest);
+
+    assert.sameDeepMembers(
+      rows.ModulePath.map(({ configDigest: file, module, path }) => [hex(file), module, path]),
+      mathsPaths.map(({ module, path }) => [hex(configDigest), module, path]),
+      "each module the configuration's paths name, by the configuration's digest",
+    );
+    assert.deepStrictEqual(
+      rows.MediaFile.map(({ extension, mediaDigest }) => [extension, hex(mediaDigest)]),
+      [["js", hex(configDigest)]],
+      "the configuration's file is held by its digest, as sent",
+    );
+    const addresses = rows.MediaAddress.map(({ url }) => new TextDecoder().decode(url));
+    assert.deepStrictEqual(
+      addresses,
+      [new TextDecoder().decode(image)],
+      "the image's address alone",
+    );
+    const pathDigests = new Set(
+      mathsPaths.flatMap(({ path }) =>
+        [path, `${path}.js`].map((text) => hex(gRun.Sha256.ofBytes(new TextEncoder().encode(text)))),
+      ),
+    );
+    assert.deepStrictEqual(
+      [...rows.MediaUrl, ...rows.MediaAbsent, ...rows.MediaContentName]
+        .map(({ urlDigest }) => hex(urlDigest))
+        .filter((digest) => pathDigests.has(digest)),
+      [],
+      "no configuration path is an address's key",
+    );
+    assert.deepStrictEqual(
+      rows.MediaUrl.map(({ mediaDigest }) => hex(mediaDigest)),
+      [hex(imageDigest)],
+      "only the image is a fetched file of an address",
+    );
+  });
 });

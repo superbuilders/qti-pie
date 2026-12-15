@@ -3,8 +3,8 @@
  * facts"): each custom operator and its operands, the registry's reads of a `qti-custom-operator`
  * (`CustomOperatorCall`, `CustomOperatorDefinition`, `CustomOperatorOperand`, `OperandVariable`,
  * `OperandLiteral`,
- * `#qti/qti/operators.ts`), and each rubric block's views and each scorer rubric's id and use
- * (`RubricBlockView`, `ScorerRubric`, `#qti/qti/rubrics.ts`), read from the document's
+ * `#qti/qti/operators.schema.ts`), and each rubric block's views and each scorer rubric's id and use
+ * (`RubricBlockView`, `ScorerRubric`, `#qti/qti/rubrics.schema.ts`), read from the document's
  * canonical tree, each at the `start` `walk` (`#qti/grammar/judge.ts`) numbers its element by.
  *
  * Each fact ports what the shredded store derived and the ledger's registry read, at commits
@@ -17,7 +17,7 @@
  * - An operand is an element child of the operator, ranked by its element rank (pantry
  *   `qti/overlay-queries/expression.ts` `operandRows`, `Node.elements`), here from 1 with no gap,
  *   as the registry numbers its slots (`registry/levels.ts` `OperatorOperand`, 1 to n) and the
- *   operator laws hold it (`#qti/qti/operators.ts`: an operand above rank 1 follows its
+ *   operator laws hold it (`#qti/qti/operators.schema.ts`: an operand above rank 1 follows its
  *   predecessor), so the registry's slot `n` is the operand of rank `n`. An element child that is
  *   no expression (the operator's foreign content, Table 5.37.5) is an operand of kind `other` and
  *   type `unknown`, as no `OperandOf` row typed it.
@@ -42,10 +42,10 @@
  *
  * @module
  */
-import type * as g from "@bjornpagen/grizzle/schema";
+import type * as gSchema from "@bjornpagen/grizzle/schema";
 import { Option } from "effect";
 import { handleOf } from "#qti/import/handles.ts";
-import { rubricViewValues } from "#qti/qti/rosters.ts";
+import { rubricViewValues } from "#qti/qti/rosters.schema.ts";
 import { collapsed } from "@qti-pie/crust/text.ts";
 import {
   expressionTypings,
@@ -73,20 +73,20 @@ import type {
   CustomOperatorOperand,
   OperandLiteral,
   OperandVariable,
-} from "#qti/qti/operators.ts";
-import type { RubricBlockView, ScorerRubric } from "#qti/qti/rubrics.ts";
+} from "#qti/qti/operators.schema.ts";
+import type { RubricBlockView, ScorerRubric } from "#qti/qti/rubrics.schema.ts";
 
 /**
  * A document's processing facts, one array of rows per relation, each row stating its package.
  */
 export interface ProcessingFacts {
-  readonly CustomOperatorCall: readonly g.CallerRow<typeof CustomOperatorCall>[];
-  readonly CustomOperatorDefinition: readonly g.CallerRow<typeof CustomOperatorDefinition>[];
-  readonly CustomOperatorOperand: readonly g.CallerRow<typeof CustomOperatorOperand>[];
-  readonly OperandLiteral: readonly g.CallerRow<typeof OperandLiteral>[];
-  readonly OperandVariable: readonly g.CallerRow<typeof OperandVariable>[];
-  readonly RubricBlockView: readonly g.CallerRow<typeof RubricBlockView>[];
-  readonly ScorerRubric: readonly g.CallerRow<typeof ScorerRubric>[];
+  readonly CustomOperatorCall: readonly gSchema.CallerRow<typeof CustomOperatorCall>[];
+  readonly CustomOperatorDefinition: readonly gSchema.CallerRow<typeof CustomOperatorDefinition>[];
+  readonly CustomOperatorOperand: readonly gSchema.CallerRow<typeof CustomOperatorOperand>[];
+  readonly OperandLiteral: readonly gSchema.CallerRow<typeof OperandLiteral>[];
+  readonly OperandVariable: readonly gSchema.CallerRow<typeof OperandVariable>[];
+  readonly RubricBlockView: readonly gSchema.CallerRow<typeof RubricBlockView>[];
+  readonly ScorerRubric: readonly gSchema.CallerRow<typeof ScorerRubric>[];
 }
 
 /**
@@ -362,7 +362,7 @@ const rubricKinds: ReadonlySet<string> = new Set(["qti-rubric-block", "qti-rubri
  * @param pkg - Its package's name, which every row states.
  * @returns Its facts.
  */
-export const processingFactsOf = (document: AdmittedDocument, pkg: g.Sha256): ProcessingFacts => {
+export const processingFactsOf = (document: AdmittedDocument, pkg: gSchema.Sha256): ProcessingFacts => {
   const visited: Visited[] = [];
   const byElement = new Map<XdmElement<Composed>, Visited>();
   walk(document.tree, (at) => {
@@ -442,13 +442,13 @@ export const processingFactsOf = (document: AdmittedDocument, pkg: g.Sha256): Pr
         : "none";
     languages.set(held.path, rootLanguage.get(held.kind) ?? carried);
   }
-  const calls: g.CallerRow<typeof CustomOperatorCall>[] = [];
-  const definitions: g.CallerRow<typeof CustomOperatorDefinition>[] = [];
-  const operands: g.CallerRow<typeof CustomOperatorOperand>[] = [];
-  const variables: g.CallerRow<typeof OperandVariable>[] = [];
-  const literals: g.CallerRow<typeof OperandLiteral>[] = [];
-  const views: g.CallerRow<typeof RubricBlockView>[] = [];
-  const scorers: g.CallerRow<typeof ScorerRubric>[] = [];
+  const calls: gSchema.CallerRow<typeof CustomOperatorCall>[] = [];
+  const definitions: gSchema.CallerRow<typeof CustomOperatorDefinition>[] = [];
+  const operands: gSchema.CallerRow<typeof CustomOperatorOperand>[] = [];
+  const variables: gSchema.CallerRow<typeof OperandVariable>[] = [];
+  const literals: gSchema.CallerRow<typeof OperandLiteral>[] = [];
+  const views: gSchema.CallerRow<typeof RubricBlockView>[] = [];
+  const scorers: gSchema.CallerRow<typeof ScorerRubric>[] = [];
 
   for (const held of visited) {
     const { element, kind, start } = held;

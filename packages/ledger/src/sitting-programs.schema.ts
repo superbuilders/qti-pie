@@ -13,8 +13,8 @@
  *   once. The take places and ranks the members before the test's first adaptive section alone: a
  *   place past one follows its engine's order, a pool item's written by the write that presents it
  *   and a later static member's by the write that ends the section's candidate session
- *   (`#ledger/test-laws.ts` "Members placed"). It reads no registration: an adaptive section's is
- *   the one usable when the candidate reaches it (`#ledger/cat-sessions.ts` CatSessionRequest). Its
+ *   (`#ledger/test-laws.schema.ts` "Members placed"). It reads no registration: an adaptive section's is
+ *   the one usable when the candidate reaches it (`#ledger/cat-sessions.schema.ts` CatSessionRequest). Its
  *   template processing is the TypeScript grade's and render's (`@qti-pie/processing` takeItem),
  *   under the seed it draws from the sitting's decision seed, and nothing of it is stored. The
  *   application binds `taken` to its query of what its decision wrote, in the stratum after it, its
@@ -25,25 +25,36 @@
  *   part's time is "the durations of all the item sessions plus any other time spent navigating
  *   that part of the test"; the ruling of 2026-12-01), so a client that saves and sends no beacon
  *   is on screen as one that beacons, and its part runs out at its `max-time`.
- * - `startTest`, `resumeTest` { sittings, entries }: a sitting's candidate session (§1.5,
- *   §2.2.1), presenting the member its entry names by its item document, the application binding
- *   `entries` to the entries its call makes (`firstEntries`, the member its sitting places first;
- *   `lastEntries`, where its candidate left it; `namedEntries`, the member a call names by its item
- *   ref's identifier): in a nonlinear part "the candidate is free to navigate to any item in the
- *   test at any time" (the overview, from TestPart's `navigation-mode`, Table 5.159.4), and in a
- *   linear part the delivery level's laws hold it to the member order ("Linear in order", "Linear
- *   never back") and, in an individual part, to the member the candidate is on ("In turn"). A start
- *   opens a sitting never entered, its first session (`k` 0), which starts its first part's clock;
- *   a resumption opens a suspended sitting's next, its `k` the count of the sessions before it. A
- *   timed part's applied limit is the application's, stated at the take (`PartBudget`), and its
- *   clock reads its presence alone (`presenceAt`). A resumption into a part whose time ran out
- *   presents nothing of it, so the application ends it. They are two writes, each its own
- *   statement, so a start never plans a resumption and a resumption never plans a start. Each
- *   answers the member it presented (`entered`), so the application's first show of it presents it
- *   no second time.
+ * - `enterTest` { sittings }: a sitting's candidate session (§1.5, §2.2.1), a start or a
+ *   resumption, one transition whose two arms are disjoint by construction: a start opens a sitting
+ *   never entered, its first session (`k` 0), which starts its first part's clock, presenting the
+ *   member its sitting places first (`firstEntries`); a resumption opens a suspended sitting's
+ *   next, its `k` the count of the sessions before it, presenting where its candidate left it
+ *   (`lastEntries`). The arms' guards are one fact, the sitting's first candidate session, negated
+ *   and held, so a call plans both in one statement per relation and no sitting is both's. In a
+ *   nonlinear part "the candidate is free to navigate to any item in the test at any time" (the
+ *   overview, from TestPart's `navigation-mode`, Table 5.159.4), and in a linear part the delivery
+ *   level's laws hold it to the member order ("Linear in order", "Linear never back") and, in an
+ *   individual part, to the member the candidate is on ("In turn"). A timed part's applied limit is
+ *   the application's, stated at the take (`PartBudget`), and its clock reads its presence alone
+ *   (`presenceAt`). A resumption into a part whose time ran out presents nothing of it, so the
+ *   application ends it. It answers the member it presented (`entered`), so the application's
+ *   first show of it presents it no second time, and each sitting's `standing`, each once.
+ * - `startTest` { sittings, entries }: a start alone, presenting the member its entry names by its
+ *   item document, the application binding `entries` to the entries its call makes
+ *   (`namedEntries`, the member a call names by its item ref's identifier; a CAT step's, the start
+ *   of its graded write, `#ledger/grading/writes.ts`).
+ * - `showTest` { sittings, item }: a page's show of the member `item` names, one transition whose two
+ *   arms are disjoint by construction: a suspended sitting's resumption presenting it
+ *   (`namedEntries`), or, in an open candidate session, the candidate's move to it, ending every
+ *   part the move leaves. The arms' guards are one fact, the sitting's open candidate session,
+ *   negated and held. The first strata of the graded show (`#ledger/grading/writes.ts`
+ *   showGradedOf), never served alone, since a part it ends is closed and graded in that write
+ *   ("Ended on a read"). It answers each member presented (`presented`) and each sitting's
+ *   `standing`, each once.
  * - `presentItem` { sittings, item }: the candidate moves to the member whose item ref is
  *   `item`, ending every part the move leaves: the first stratum of the graded presentation
- *   (`#ledger/grading/writes.ts` presentGradedOf), every presentation's one path, never served
+ *   (`#ledger/grading/writes.schema.ts` presentGradedOf), every presentation's one path, never served
  *   alone, since a part it ends is closed and graded in that write ("Ended on a read").
  * - `saveTestItem` { sittings, item, given, …values }: a response given and not submitted, QTI's
  *   suspended values (§2.2.4). Its values are four lists, one a cardinality, each row a cell
@@ -54,7 +65,7 @@
  *   part's attempt (Table 7.19.1: one attempt for a non-adaptive item, any number for an item ref
  *   whose `max-attempts` is 0) with its values, and the member `next` names presented where it
  *   names one: the rows of an answer and of a skip, which the graded answer write
- *   (`#ledger/grading/writes.ts` answerGradedOf) writes once its TypeScript grade admitted it, with
+ *   (`#ledger/grading/writes.schema.ts` answerGradedOf) writes once its TypeScript grade admitted it, with
  *   its sign of presence at `now`.
  * - `beaconTest` { sittings }: the open candidate session's presence beacon at `now`, the
  *   database's clock as the program reads it, the application's sign that its
@@ -81,11 +92,11 @@
  *   `skipTestItem` with `next`) ends every part it leaves itself, at its instant: parts are one
  *   sequence (§5.98), with nothing between them. No part's end is ever stored ungraded ("Ended on a
  *   read"): each program that may end a part is written only inside a graded write
- *   (`#ledger/grading/writes.ts` endPartGradedOf, presentGradedOf, answerGradedOf), which closes
+ *   (`#ledger/grading/writes.schema.ts` endPartGradedOf, presentGradedOf, answerGradedOf), which closes
  *   what each end submits, grades it, and settles the sitting once its last part has ended.
  *
  * `sittings` is the relation parameter every builder but the take reads
- * (`#ledger/sitting-queries.ts` sittingHeading, `{ stage }`, no learner: each rule's learner is the
+ * (`#ledger/sitting-queries.schema.ts` sittingHeading, `{ stage }`, no learner: each rule's learner is the
  * session's, pinned through the application's binding, `learnerPinOf`), which the application binds once per program to
  * its own query of the sittings it may act on, edullm's the authenticated child's, so a sitting it
  * names nothing of is unreachable, and every rule matches each with its test session. An item is
@@ -96,7 +107,7 @@
  * start. A response is the delivery level's to judge: one outside a candidate session, or arriving
  * past its part's run-out and the in-flight grace, is refused, naming "Inside a candidate session"
  * or "Response in time" (`#delivery.ts`), whoever writes it. Each program reads back what it wrote,
- * and `standing`, each of its sittings' standing after it (`#ledger/sitting-queries.ts`
+ * and `standing`, each of its sittings' standing after it (`#ledger/sitting-queries.schema.ts`
  * sittingStandingOf), so a caller maps an `unchanged` outcome in the call's own transaction.
  *
  * Builders over the delivery level: each builds a transition over the delivery level's layer,
@@ -112,7 +123,7 @@
  * admitting one: what arrives by a timed part's run-out and the in-flight grace, by the database's
  * stamp, is admitted, the latest save winning.
  */
-import * as g from "@bjornpagen/grizzle/schema";
+import * as gSchema from "@bjornpagen/grizzle/schema";
 import { declaring, perLevel } from "#ledger/declaring.schema.ts";
 import { presenceGraceMicros } from "#ledger/delivery.schema.ts";
 import type { DeliveryLevel as DeliveryLevelOf } from "#ledger/delivery.schema.ts";
@@ -153,7 +164,7 @@ import { learnerPinOf, type AnyLearnerBinding } from "#ledger/ledger.schema.ts";
  * clocks a sign puts, `Presence`, `PresenceLatest`, `PresenceSessionLast` and `PartClock` its
  * write list names, and the stretch a roll banks. A save is its snapshot alone, of kind `save`; a
  * snapshot, a default submission and a grade's predecessor are the graded writes'
- * (`#ledger/grading/writes.ts` gradeWrites), which every role that writes a sitting's programs
+ * (`#ledger/grading/writes.schema.ts` gradeWrites), which every role that writes a sitting's programs
  * holds beside these, since every attempt is graded in the write that records it. A sign updates
  * those open relations in place, under the child's exclusive borrow (the learner's unit), so a
  * save, a presentation or an answer that overlaps a beacon of its sitting waits for it and reads
@@ -224,19 +235,19 @@ export type DeliveryNames = DeliveryLevel["layer"]["relationNames"][number];
  * `g.query`'s own type; a child that reads no parameter of its parent fits under any parent.
  */
 export type DeliveryRead = Parameters<
-  Parameters<ReturnType<ReturnType<typeof g.query<DeliveryNames>>["rule"]>["nest"]>[0][string]
+  Parameters<ReturnType<ReturnType<typeof gSchema.query<DeliveryNames>>["rule"]>["nest"]>[0][string]
 >[0];
 
 /**
  * A parent row's attribute of the type `F`, as a nested read is handed it: a term that reads no
  * variable of the child's rule.
  */
-export type OuterTerm<F extends g.FieldType<g.Scalar>> = g.Expr<F["ty"], never>;
+export type OuterTerm<F extends gSchema.FieldType<gSchema.Scalar>> = gSchema.Expr<F["ty"], never>;
 
 /**
  * The type of an instant the database's clock stamps (`g.transactionTime`).
  */
-export type Instant = typeof g.timestamp;
+export type Instant = typeof gSchema.timestamp;
 
 /**
  * The half-open range `[lower, upper)` of two moments of a presence window or a part's stretch (`Presence.during`,
@@ -247,7 +258,7 @@ export type Instant = typeof g.timestamp;
  * so the stored range is exactly `[lower, upper)`, and a text it cannot parse raises rather than storing another value.
  * Each moment's text is its int8's digits.
  *
- * PENDING(grizzle EMPTY-ENUMS rangeOf, Tue 15 Dec 21:00Z): grizzle's range constructor `g.rangeOf(lower, upper)`
+ * PENDING(EMPTY-ENUMS g.rangeOf/g.boundedRange, cut 2): grizzle's range constructor `g.rangeOf(lower, upper)`
  * (int8range `[lower, upper)` over a refinement endpoint, `lower < upper` proved) replaces the cast, a hard cutover.
  *
  * @param lower - The range's first moment, included.
@@ -255,12 +266,12 @@ export type Instant = typeof g.timestamp;
  * @returns The range.
  */
 const momentRange = <V extends string, W extends string>(
-  lower: g.Expr<MomentTy, V>,
-  upper: g.Expr<MomentTy, W>,
-): g.Expr<readonly ["range", MomentTy], V | W> =>
-  g.cast(
-    g.range(Moment),
-    g.concat(g.concat(g.concat(g.concat("[", g.cast(g.str.any, lower)), ","), g.cast(g.str.any, upper)), ")"),
+  lower: gSchema.Expr<MomentTy, V>,
+  upper: gSchema.Expr<MomentTy, W>,
+): gSchema.Expr<readonly ["range", MomentTy], V | W> =>
+  gSchema.cast(
+    gSchema.range(Moment),
+    gSchema.concat(gSchema.concat(gSchema.concat(gSchema.concat("[", gSchema.cast(gSchema.str.any, lower)), ","), gSchema.cast(gSchema.str.any, upper)), ")"),
   );
 
 /**
@@ -283,11 +294,11 @@ type ItemRefTy = (typeof QtiIdentifier)["ty"];
  * @param itemOf - The item ref's identifier, the read's `item` parameter.
  * @returns The read.
  */
-const sittingMemberRules = <P extends g.ParamSpecs>(
+const sittingMemberRules = <P extends gSchema.ParamSpecs>(
   start: ReadStart<P>,
   delivery: DeliveryLevel,
   sittingsOf: SittingsOf<P>,
-  itemOf: (p: ReadParams<P>) => g.Expr<ItemRefTy, never>,
+  itemOf: (p: ReadParams<P>) => gSchema.Expr<ItemRefTy, never>,
 ) => {
   const f = delivery.relations;
   const pin = learnerPinOf(delivery.learner);
@@ -319,7 +330,7 @@ const sittingMemberRules = <P extends g.ParamSpecs>(
 const sittingMemberParamsOf = (delivery: DeliveryLevel) =>
   onceFor([sittingMemberParamsOf, delivery], "sittingMember", () => {
     const query = sittingMemberRules(
-      g.query("sittingMember", delivery.layer).params({ item: QtiIdentifier, sittings: g.relationParam(sittingHeading) }),
+      gSchema.query("sittingMember", delivery.layer).params({ item: QtiIdentifier, sittings: gSchema.relationParam(sittingHeading) }),
       delivery,
       (p) => p.sittings,
       (p) => p.item,
@@ -349,11 +360,11 @@ type MemberRows = RowsOf<ReturnType<typeof sittingMemberParamsOf>>;
  * @param itemOf - The item ref's identifier, the read's `item` parameter.
  * @returns The read.
  */
-const responseTargetRules = <P extends g.ParamSpecs>(
+const responseTargetRules = <P extends gSchema.ParamSpecs>(
   start: ReadStart<P>,
   delivery: DeliveryLevel,
   memberOf: (p: ReadParams<P>) => MemberRows,
-  itemOf: (p: ReadParams<P>) => g.Expr<ItemRefTy, never>,
+  itemOf: (p: ReadParams<P>) => gSchema.Expr<ItemRefTy, never>,
 ) => {
   const f = delivery.relations;
   const pin = learnerPinOf(delivery.learner);
@@ -399,7 +410,7 @@ export const responseTargetParamsOf = (delivery: DeliveryLevel) =>
   onceFor([responseTargetParamsOf, delivery], "responseTarget", () => {
     const member = sittingMemberParamsOf(delivery);
     const query = responseTargetRules(
-      g.query("responseTarget", delivery.layer).params({ item: QtiIdentifier, sittings: g.relationParam(sittingHeading) }),
+      gSchema.query("responseTarget", delivery.layer).params({ item: QtiIdentifier, sittings: gSchema.relationParam(sittingHeading) }),
       delivery,
       (p) => member.bind({ item: p.item, sittings: p.sittings }),
       (p) => p.item,
@@ -419,7 +430,7 @@ export const responseTargetParamsOf = (delivery: DeliveryLevel) =>
  * @param source - The sittings it reads and the layer it is declared at.
  * @returns The read, `servedResponseTarget`, over `servedSittingMember`.
  */
-export const responseTargetOf = <N extends string, S extends g.AnyQueryProgram>(
+export const responseTargetOf = <N extends string, S extends gSchema.AnyQueryProgram>(
   delivery: DeliveryLevel,
   source: SittingsSource<N, S> &
     ("item" extends keyof S["params"] ? { readonly "a sittings query of a response's read declares no item": never } : unknown),
@@ -427,13 +438,13 @@ export const responseTargetOf = <N extends string, S extends g.AnyQueryProgram>(
   onceFor([responseTargetOf, delivery, source.layer, source.sittings], "servedResponseTarget", () => {
     const params = { ...source.sittings.params, item: QtiIdentifier };
     const member = sittingMemberRules(
-      g.query("servedSittingMember", servedLayer(source)).params(params),
+      gSchema.query("servedSittingMember", servedLayer(source)).params(params),
       delivery,
       (p) => sittingRowsAt(source.sittings, p),
       (p) => p.item,
     );
     const query = responseTargetRules(
-      g.query("servedResponseTarget", servedLayer(source)).params(params),
+      gSchema.query("servedResponseTarget", servedLayer(source)).params(params),
       delivery,
       (p) => rowsAt(member, p) as MemberRows,
       (p) => p.item,
@@ -470,9 +481,9 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
   /**
    * Each sitting's open candidate session: its visit with no suspension, the sitting not ended.
    */
-  const openVisit = g
+  const openVisit = gSchema
     .query("openVisit", delivery.layer)
-    .params({ sittings: g.relationParam(sittingHeading) })
+    .params({ sittings: gSchema.relationParam(sittingHeading) })
     .rule((r, p) => {
       const sittings = p.sittings;
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
@@ -484,7 +495,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
         .atom(sittings, { stage })
         .atom(f.TestVisit, { child, k, stage })
         .select(
-          g.and(
+          gSchema.and(
             r.antijoin(f.TestSuspension, { child, k, stage }),
             r.antijoin(f.SittingEnd, { child, stage }),
           ),
@@ -498,9 +509,9 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * The member a call names ({@link sittingMember}) in its sitting's open candidate session: what
    * a presentation shows, in that session's `k`.
    */
-  const memberTarget = g
+  const memberTarget = gSchema
     .query("memberTarget", delivery.layer)
-    .params({ sittings: g.relationParam(sittingHeading), item: ItemRef })
+    .params({ item: ItemRef, sittings: gSchema.relationParam(sittingHeading) })
     .rule((r, p) => {
       const sittings = p.sittings;
       const open = openVisit.bind({ sittings });
@@ -522,12 +533,12 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * of the last section of the last test part"), so the move into a later part is the end of every
    * part it leaves, written at the move's own instant, with nothing between them: no screen, no
    * call of its own. The graded write the move is part of closes what each end submits
-   * (`#ledger/grading/writes.ts` closeOf): in an individual linear part nothing, its member on
+   * (`#ledger/grading/writes.schema.ts` closeOf): in an individual linear part nothing, its member on
    * screen having its attempt already ("In turn": moving on submits, a skip with no response).
    */
-  const crossedParts = g
+  const crossedParts = gSchema
     .query("crossedParts", delivery.layer)
-    .params({ item: ItemRef, sittings: g.relationParam(sittingHeading) })
+    .params({ item: ItemRef, sittings: gSchema.relationParam(sittingHeading) })
     .rule((r, p) => {
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
       const member = memberTarget.bind({
@@ -553,7 +564,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
           path: test,
         })
         .atom(f.TestPart, { package: testPackage, path: test, start: before })
-        .select(g.and(g.lt(before, part), r.antijoin(f.PartEnd, { child, part: before, stage })))
+        .select(gSchema.and(gSchema.lt(before, part), r.antijoin(f.PartEnd, { child, part: before, stage })))
         .project({ k, part: before, stage });
     });
 
@@ -563,9 +574,9 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * it, `PartStop`, `PriorPart`) that has not ended, with its start, in microseconds on the
    * database's clock: the test's parts, a few a test, each probed by its key.
    */
-  const openPart = g
+  const openPart = gSchema
     .query("openPart", delivery.layer)
-    .params({ sittings: g.relationParam(sittingHeading) })
+    .params({ sittings: gSchema.relationParam(sittingHeading) })
     .rule((r, p) => {
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
       const open = openVisit.bind({ sittings: p.sittings });
@@ -581,12 +592,12 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
         .atom(f.TestPart, { package: pkg, path, start: part })
         .atom(f.TestVisit, { at: start, child, k: 0n, stage })
         .select(
-          g.and(
+          gSchema.and(
             r.antijoin(f.PriorPart, { package: pkg, part, path }),
             r.antijoin(f.PartEnd, { child, part, stage }),
           ),
         )
-        .project({ part, stage, start: g.epochMicros(start) });
+        .project({ part, stage, start: gSchema.epochMicros(start) });
     })
     .rule((r, p) => {
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
@@ -611,9 +622,9 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * what it holds of the window before it: the one window a sign of presence grows or is stale
    * against, and the one an end reads its reach from. Two key probes.
    */
-  const latestWindows = g
+  const latestWindows = gSchema
     .query("latestWindows", delivery.layer)
-    .params({ sittings: g.relationParam(sittingHeading) })
+    .params({ sittings: gSchema.relationParam(sittingHeading) })
     .rule((r, p) => {
       const sittings = p.sittings;
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
@@ -638,16 +649,16 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * the ended part counted. A sitting is entered by a sign, so every sitting an end ends has a
    * window.
    */
-  const endReaches = g
+  const endReaches = gSchema
     .query("endReaches", delivery.layer)
-    .params({ sittings: g.relationParam(sittingHeading) })
+    .params({ sittings: gSchema.relationParam(sittingHeading) })
     .rule((r, p) => {
       const latest = latestWindows.bind({ sittings: p.sittings });
       const { stage, during, n } = r.vars({ reach: latest }).reach;
 
       return r
         .atom(latest, { during, n, stage })
-        .project({ reach: g.upper(during), stage, window: n });
+        .project({ reach: gSchema.upper(during), stage, window: n });
     });
 
   const responseTarget = responseTargetParamsOf(delivery);
@@ -663,9 +674,9 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * is typed over, since grizzle exports no name for a read-back's read (`Read`); a transition of
    * more parameters, `sittings` among them, hands its own read to it.
    */
-  const overSittings = g
+  const overSittings = gSchema
     .transition(delivery.layer)
-    .params({ sittings: g.relationParam(sittingHeading) });
+    .params({ sittings: gSchema.relationParam(sittingHeading) });
 
   /**
    * The read-back `standing` every program carries ({@link standing}), over the state after the
@@ -691,9 +702,9 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
   /**
    * A sitting of `sittings` that has no open candidate session and has not ended, with its test.
    */
-  const closedSitting = g
+  const closedSitting = gSchema
     .query("closedSitting", delivery.layer)
-    .params({ sittings: g.relationParam(sittingHeading) })
+    .params({ sittings: gSchema.relationParam(sittingHeading) })
     .rule((r, p) => {
       const sittings = p.sittings;
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
@@ -706,7 +717,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
         .atom(sittings, { stage })
         .atom(f.TestSession, { child, package: pkg, path, stage })
         .select(
-          g.and(r.antijoin(open, { stage }), r.antijoin(f.SittingEnd, { child, stage })),
+          gSchema.and(r.antijoin(open, { stage }), r.antijoin(f.SittingEnd, { child, stage })),
         )
         .project({ package: pkg, path, stage });
     });
@@ -715,10 +726,10 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * Each member of a test with an adaptive section before it (`AdaptiveSection`), by its item
    * ref's place, `start`: what the take never places, since its place follows an engine's order
    * (a pool item's, its presentation's; a static member's, the end of the section's candidate
-   * session; `#ledger/test-laws.ts` "Members placed"). A pool item is after its own section, so
+   * session; `#ledger/test-laws.schema.ts` "Members placed"). A pool item is after its own section, so
    * every pool item is one.
    */
-  const pastAdaptive = g.query("pastAdaptive", delivery.layer).rule((r) => {
+  const pastAdaptive = gSchema.query("pastAdaptive", delivery.layer).rule((r) => {
     const {
       package: pkg,
       path,
@@ -729,7 +740,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
     return r
       .atom(f.TestMember, { package: pkg, path, start })
       .atom(f.AdaptiveSection, { package: pkg, path, section })
-      .select(g.lt(section, start))
+      .select(gSchema.lt(section, start))
       .project({ package: pkg, path, start });
   });
 
@@ -737,15 +748,15 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * The ranks of the take's members in shuffling sections, by each member's item, its package and
    * its document, each with its section's place: each member's from its decision's seed over the
    * test's package and its item ref's identifier (the
-   * `#ledger/ordering.ts` orderingRank, keyed as plate's digests are), so its sitting presents the
+   * `#ledger/ordering.schema.ts` orderingRank, keyed as plate's digests are), so its sitting presents the
    * section in a draw of its own, the same at every read of the sitting.
    */
-  const takenRanked = g
+  const takenRanked = gSchema
     .query("takenRanked", delivery.layer)
-    .params({ taken: g.relationParam(takenHeading) })
+    .params({ taken: gSchema.relationParam(takenHeading) })
     .rule((r, p) => {
       const taken = p.taken;
-      const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
+      const { bindings } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
       const {
         stage,
         package: pkg,
@@ -791,9 +802,9 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
   /**
    * {@link takenRanked} as `ShuffleRank` holds it, each rank with its item ref and section.
    */
-  const takenRanks = g
+  const takenRanks = gSchema
     .query("takenRanks", delivery.layer)
-    .params({ taken: g.relationParam(takenHeading) })
+    .params({ taken: gSchema.relationParam(takenHeading) })
     .rule((r, p) => {
       const ranked = takenRanked.bind({ taken: p.taken });
       const {
@@ -817,12 +828,12 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * alone, so its members are one run of places and no member outside it is placed between two of
    * them.
    */
-  const takenPredecessors = g
+  const takenPredecessors = gSchema
     .query("takenPredecessors", delivery.layer)
-    .params({ taken: g.relationParam(takenHeading) })
+    .params({ taken: gSchema.relationParam(takenHeading) })
     .rule((r, p) => {
       const taken = p.taken;
-      const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
+      const { bindings } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
       const {
         stage,
         package: pkg,
@@ -856,8 +867,8 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
           start: before.start,
         })
         .select(
-          g.and(
-            g.lt(before.start, section),
+          gSchema.and(
+            gSchema.lt(before.start, section),
             r.antijoin(pastAdaptive.bind({}), { package: pkg, path: test, start: ref }),
           ),
         )
@@ -892,7 +903,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
           section,
           stage,
         })
-        .select(g.le(lower.rank, rank))
+        .select(gSchema.le(lower.rank, rank))
         .project({
           package: pkg,
           path,
@@ -915,12 +926,12 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * time, so a place is the count it is, once, at the take. The query's key is not proven at the
    * type level, so each rule's count binds its sources' whole headings.
    */
-  const takenCounts = g
+  const takenCounts = gSchema
     .query("takenCounts", delivery.layer)
-    .params({ taken: g.relationParam(takenHeading) })
+    .params({ taken: gSchema.relationParam(takenHeading) })
     .rule((r, p) => {
       const taken = p.taken;
-      const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
+      const { bindings } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
       const {
         stage,
         package: pkg,
@@ -954,10 +965,10 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
           start: earlier.start,
         })
         .select(
-          g.and(
+          gSchema.and(
             r.antijoin(f.SectionShuffle, { package: pkg, path: test, section: placed.section }),
             r.antijoin(pastAdaptive.bind({}), { package: pkg, path: test, start: placed.start }),
-            g.le(earlier.start, placed.start),
+            gSchema.le(earlier.start, placed.start),
           ),
         )
         .project({
@@ -1002,9 +1013,9 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * inside bigint; one past it would take prior -1, which "Placed from the first" refuses, so the
    * take fails rather than place a member wrongly.
    */
-  const takenPlaces = g
+  const takenPlaces = gSchema
     .query("takenPlaces", delivery.layer)
-    .params({ taken: g.relationParam(takenHeading) })
+    .params({ taken: gSchema.relationParam(takenHeading) })
     .rule((r, p) => {
       const counts = takenCounts.bind({ taken: p.taken });
       const {
@@ -1020,10 +1031,10 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
         package: pkg,
         path,
         place,
-        prior: g.cond(
-          g.between(g.sub(place, 1n), 0n, 2n ** 62n),
-          g.cast(g.int8, g.sub(place, 1n)),
-          g.int8.of(-1n),
+        prior: gSchema.cond(
+          gSchema.between(gSchema.sub(place, 1n), 0n, 2n ** 62n),
+          gSchema.cast(gSchema.int8, gSchema.sub(place, 1n)),
+          gSchema.int8.of(-1n),
         ),
         ref,
         section,
@@ -1031,9 +1042,9 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
       });
     });
 
-  const take = g
+  const take = gSchema
     .transition(delivery.layer)
-    .params({ taken: g.relationParam(takenHeading) })
+    .params({ taken: gSchema.relationParam(takenHeading) })
     .changes((u) => [
       u.insert(f.TestSession, (r, p) => {
         const taken = p.taken;
@@ -1083,13 +1094,13 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
     ]);
 
   /**
-   * The entries a call makes, the `entries` relation parameter a start or a resumption reads
-   * ({@link startTest}, {@link resumeTest}): each a sitting by its key ({@link sittingHeading}) with
+   * The entries a call makes, the entries a start or a resumption reads ({@link startTest}'s
+   * `entries`, {@link entering}'s and {@link showing}'s own): each a sitting by its key ({@link sittingHeading}) with
    * the item, its package and its document, of the member its next candidate session presents, the
    * member as the ledger names it (`TestPresented`, `MemberPlace`, `ItemSession`): the test's
    * package, or the one a `qti-package:` item ref names (spec reading `package-item-ref`). An
-   * application binds it to the entries its call makes: {@link firstEntries} or {@link namedEntries}
-   * at a start, {@link lastEntries} or {@link namedEntries} at a resumption.
+   * entry reads {@link firstEntries} at a start and {@link lastEntries} at a resumption, a show
+   * {@link namedEntries}, and an application binds {@link startTest}'s to the entries its call makes.
    */
   const entryHeading = {
     ...sittingHeading,
@@ -1112,9 +1123,9 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * other entry. It is a member of the sitting by the row it is read from, so it reads none of the
    * test's members.
    */
-  const firstEntries = g
+  const firstEntries = gSchema
     .query("firstEntries", delivery.layer)
-    .params({ sittings: g.relationParam(sittingHeading) })
+    .params({ sittings: gSchema.relationParam(sittingHeading) })
     .rule((r, p) => {
       const sittings = p.sittings;
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
@@ -1135,9 +1146,9 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * ended it, `endPart`, and left), the first member of the part after it, the member its sitting
    * places just after the ended part's last (§5.98, one sequence; "Ended part never presented").
    */
-  const lastEntries = g
+  const lastEntries = gSchema
     .query("lastEntries", delivery.layer)
-    .params({ sittings: g.relationParam(sittingHeading) })
+    .params({ sittings: gSchema.relationParam(sittingHeading) })
     .rule((r, p) => {
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
       const shown = lastPresented.bind({ sittings: p.sittings });
@@ -1205,7 +1216,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
           place: before.place,
           stage,
         })
-        .select(g.eq(before.place, first.prior))
+        .select(gSchema.eq(before.place, first.prior))
         .atom(f.TestMember, {
           document: before.path,
           itemPackage: before.package,
@@ -1222,9 +1233,9 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * its candidate sessions. An identifier that names no member of the sitting's test names no
    * entry.
    */
-  const namedEntries = g
+  const namedEntries = gSchema
     .query("namedEntries", delivery.layer)
-    .params({ sittings: g.relationParam(sittingHeading), item: ItemRef })
+    .params({ item: ItemRef, sittings: gSchema.relationParam(sittingHeading) })
     .rule((r, p) => {
       const sittings = p.sittings;
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
@@ -1247,12 +1258,24 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
     });
 
   /**
-   * A sitting of `sittings` the call starts: one never entered (no candidate session) and not
-   * ended, with the member its entry names (`entries`, {@link entryHeading}), by its item document.
+   * A transition's start over the call's `sittings` and the entries it resumes at (`resumes`, of
+   * {@link entryHeading}): what the resumption's arm ({@link resumption}) is typed over, since
+   * grizzle exports no name for a transition's update; a transition of more parameters, these
+   * among them, hands its own update to it.
    */
-  const startingSitting = g
+  const overResumptions = gSchema
+    .transition(delivery.layer)
+    .params({ resumes: gSchema.relationParam(entryHeading), sittings: gSchema.relationParam(sittingHeading) });
+
+  /**
+   * A sitting of `sittings` the call starts: one never entered (no first candidate session, `k` 0,
+   * the fact {@link resumingSitting} holds of a sitting it resumes; the sessions run gapless from
+   * 0, so a sitting with none at 0 has none) and not ended, with the member its entry names
+   * (`entries`, {@link entryHeading}), by its item document.
+   */
+  const startingSitting = gSchema
     .query("startingSitting", delivery.layer)
-    .params({ sittings: g.relationParam(sittingHeading), entries: g.relationParam(entryHeading) })
+    .params({ entries: gSchema.relationParam(entryHeading), sittings: gSchema.relationParam(sittingHeading) })
     .rule((r, p) => {
       const sittings = p.sittings;
       const entries = p.entries;
@@ -1266,8 +1289,8 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
         .atom(f.TestSession, { child, stage })
         .atom(entries, { package: pkg, path, stage })
         .select(
-          g.and(
-            r.antijoin(f.TestVisit, { child, stage }),
+          gSchema.and(
+            r.antijoin(f.TestVisit, { child, k: f.TestVisit.heading.k.of(0n), stage }),
             r.antijoin(f.SittingEnd, { child, stage }),
           ),
         )
@@ -1279,9 +1302,9 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * ended), entered before (its first candidate session, `k` 0), with the member its entry names
    * (`entries`, {@link entryHeading}), by its item document.
    */
-  const resumingSitting = g
+  const resumingSitting = gSchema
     .query("resumingSitting", delivery.layer)
-    .params({ sittings: g.relationParam(sittingHeading), entries: g.relationParam(entryHeading) })
+    .params({ entries: gSchema.relationParam(entryHeading), sittings: gSchema.relationParam(sittingHeading) })
     .rule((r, p) => {
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
       const closed = closedSitting.bind({ sittings: p.sittings });
@@ -1311,9 +1334,9 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    */
   const enteredBack = (q: DeliveryRead) =>
     q.rule((r) => {
-      const { child, stage, k, at } = r.vars({ enteredVisit: g.added(f.TestVisit) }).enteredVisit;
+      const { child, stage, k, at } = r.vars({ enteredVisit: gSchema.added(f.TestVisit) }).enteredVisit;
       const { package: pkg, path } = r.vars({
-        enteredMember: g.added(f.TestPresented),
+        enteredMember: gSchema.added(f.TestPresented),
       }).enteredMember;
       const { package: testPackage, path: test } = r.vars({
         enteredTest: f.TestSession,
@@ -1321,8 +1344,8 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
       const { item } = r.vars({ enteredRef: f.TestMember }).enteredRef;
 
       return r
-        .atom(g.added(f.TestVisit), { at, child, k, stage })
-        .atom(g.added(f.TestPresented), { at, child, k, package: pkg, path, stage })
+        .atom(gSchema.added(f.TestVisit), { at, child, k, stage })
+        .atom(gSchema.added(f.TestPresented), { at, child, k, package: pkg, path, stage })
         .atom(f.TestSession, { child, package: testPackage, path: test, stage })
         .atom(f.TestMember, {
           document: path,
@@ -1341,9 +1364,9 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * limit is the application's, stated at the take (`PartBudget`). A sitting entered before, or
    * ended, is no start's: its call writes nothing and answers `unchanged`.
    */
-  const startTest = g
+  const startTest = gSchema
     .transition(delivery.layer)
-    .params({ entries: g.relationParam(entryHeading), sittings: g.relationParam(sittingHeading) })
+    .params({ entries: gSchema.relationParam(entryHeading), sittings: gSchema.relationParam(sittingHeading) })
     .changes((u) => [
       u.insert(f.TestMoment, (r, p) => {
         const starting = startingSitting.bind({ entries: p.entries, sittings: p.sittings });
@@ -1385,7 +1408,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * submission (`LatePart`): a part none of whose members is presented again past the in-flight
    * grace ("Presented in time"), so a resumption presents none of them.
    */
-  const timedOutParts = g.query("timedOutParts", delivery.layer).rule((r) => {
+  const timedOutParts = gSchema.query("timedOutParts", delivery.layer).rule((r) => {
     const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
     const { stage, part } = r.vars({ timedOutPart: f.PartRunOut }).timedOutPart;
     const { package: pkg, path } = r.vars({ timedOutTest: f.TestSession }).timedOutTest;
@@ -1403,9 +1426,9 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * member is of a part whose time has not run out ({@link timedOutParts}): what a resumption
    * presents.
    */
-  const presentableResumptions = g
+  const presentableResumptions = gSchema
     .query("presentableResumptions", delivery.layer)
-    .params({ entries: g.relationParam(entryHeading), sittings: g.relationParam(sittingHeading) })
+    .params({ entries: gSchema.relationParam(entryHeading), sittings: gSchema.relationParam(sittingHeading) })
     .rule((r, p) => {
       const resuming = resumingSitting.bind({ entries: p.entries, sittings: p.sittings });
       const {
@@ -1431,76 +1454,150 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
     });
 
   /**
-   * A sitting's resumption: its moment, its next candidate session, its `k` the count of the
-   * sessions before it (they run gapless from 0, each after the one before it was suspended), the
-   * member its entry names ({@link resumingSitting}) presented in it, read back (`entered`) with
-   * the presented member's item ref as a start's is, and its sign of presence. A resumption into a
-   * part whose time ran out ({@link timedOutParts}) opens the candidate session and presents
-   * nothing (`entered` empty): the part ended by time, and the application ends it (`endPart`,
-   * whose end is the end by time) or moves the candidate out of it, so a sitting suspended past its
-   * run-out is never wedged. A sitting never entered, open or ended is no resumption's: its call
-   * writes nothing and answers `unchanged`. Each fold binds its source's whole key.
+   * The resumption's arm of an entry ({@link entering}, {@link showing}), over the call's `sittings`
+   * and the entries it resumes them at (`resumes`, {@link lastEntries} or {@link namedEntries}): a
+   * suspended sitting's moment, its next candidate session, its `k` the count of the sessions
+   * before it, and the member its entry names presented in it where that member's part has not run
+   * out ({@link presentableResumptions}). Its guard is {@link resumingSitting}'s: the sitting's
+   * first candidate session held, no candidate session open, not ended. It carries no read-back:
+   * the transition it is an arm of reads back once.
+   *
+   * @param u - The entry's update.
+   * @returns The arm's inserts.
    */
-  const resumeTest = g
+  const resumption = (u: Parameters<Parameters<typeof overResumptions.changes>[0]>[0]) => [
+    u.insert(f.TestMoment, (r, p) => {
+      const resuming = resumingSitting.bind({ entries: p.resumes, sittings: p.sittings });
+      const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
+      const { stage } = r.vars({ resumed: resuming }).resumed;
+
+      return r.atom(pin.mapping, bindings).atom(resuming, { stage }).project({ child, stage });
+    }),
+    u.insert(f.TestVisit, (r, p) => {
+      const resuming = resumingSitting.bind({ entries: p.resumes, sittings: p.sittings });
+      const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
+      const {
+        stage,
+        package: pkg,
+        path,
+        test,
+        testPackage,
+      } = r.vars({ resumedVisit: resuming }).resumedVisit;
+      const { k: visited, at } = r.vars({ visited: f.TestVisit }).visited;
+
+      return r
+        .atom(pin.mapping, bindings)
+        .atom(resuming, { package: pkg, path, stage, test, testPackage })
+        .atom(f.TestVisit, { at, child, k: visited, stage })
+        .project({ child, k: r.count(), stage });
+    }),
+    u.insert(f.TestPresented, (r, p) => {
+      const presentable = presentableResumptions.bind({ entries: p.resumes, sittings: p.sittings });
+      const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
+      const { stage, package: pkg, path } = r.vars({ resumedMember: presentable }).resumedMember;
+      const { k: visited, at } = r.vars({ resumedVisit: f.TestVisit }).resumedVisit;
+
+      return r
+        .atom(pin.mapping, bindings)
+        .atom(presentable, { package: pkg, path, stage })
+        .atom(f.TestVisit, { at, child, k: visited, stage })
+        .project({ child, k: r.count(), package: pkg, path, stage });
+    }),
+  ];
+
+  /**
+   * A sitting's entry, a start or a resumption, in one stratum and one statement per relation, its
+   * arms disjoint by construction: their guards are one fact, the sitting's first candidate session
+   * (`TestVisit` at `k` 0), negated in the start's arm ({@link startingSitting}) and held in the
+   * resumption's ({@link resumingSitting}), so no sitting satisfies both, and each relation's insert
+   * is one change of two branches (grizzle's `mergedChanges`) read back once.
+   *
+   * - The start: a sitting never entered, its moment, its first candidate session (`k` 0) and the
+   *   member its sitting places first ({@link firstEntries}) presented in it. A timed part's
+   *   applied limit is the application's, stated at the take (`PartBudget`).
+   * - The resumption: a suspended sitting, its moment, its next candidate session, its `k` the count
+   *   of the sessions before it (they run gapless from 0, each after the one before it was
+   *   suspended), and the member where its candidate left it ({@link lastEntries}) presented in it.
+   *   A resumption into a part whose time ran out ({@link timedOutParts}) opens the candidate
+   *   session and presents nothing: the part ended by time, and the application ends it (`endPart`,
+   *   whose end is the end by time) or moves the candidate out of it, so a sitting suspended past
+   *   its run-out is never wedged. Each fold binds its source's whole key.
+   *
+   * It reads back the member presented (`entered`, with its item ref, so the application's first
+   * show of it presents it no second time) and each sitting's standing (`standing`), each once; a
+   * sitting open or ended is neither arm's, and its call writes nothing and answers `unchanged`.
+   * `enterTest` is it with its sign of presence ({@link presenceAt}), one stratum after it.
+   *
+   * PENDING(EMPTY-ENUMS gSchema.rangeOf/gSchema.boundedRange, cut 2): its sign of presence puts a window by
+   * {@link momentRange}'s cast, so it stays unserved until grizzle's range constructor replaces it.
+   */
+  const entering = gSchema
     .transition(delivery.layer)
-    .params({ entries: g.relationParam(entryHeading), sittings: g.relationParam(sittingHeading) })
+    .params({
+      resumes: gSchema.relationParam(entryHeading),
+      sittings: gSchema.relationParam(sittingHeading),
+      starts: gSchema.relationParam(entryHeading),
+    })
     .changes((u) => [
       u.insert(f.TestMoment, (r, p) => {
-        const resuming = resumingSitting.bind({ entries: p.entries, sittings: p.sittings });
+        const starting = startingSitting.bind({ entries: p.starts, sittings: p.sittings });
         const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
-        const { stage } = r.vars({ resumed: resuming }).resumed;
+        const { stage } = r.vars({ started: starting }).started;
 
-        return r.atom(pin.mapping, bindings).atom(resuming, { stage }).project({ child, stage });
+        return r.atom(pin.mapping, bindings).atom(starting, { stage }).project({ child, stage });
       }),
       u.insert(f.TestVisit, (r, p) => {
-        const resuming = resumingSitting.bind({ entries: p.entries, sittings: p.sittings });
+        const starting = startingSitting.bind({ entries: p.starts, sittings: p.sittings });
         const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
-        const {
-          stage,
-          package: pkg,
-          path,
-          test,
-          testPackage,
-        } = r.vars({ resumedVisit: resuming }).resumedVisit;
-        const { k: visited, at } = r.vars({ visited: f.TestVisit }).visited;
+        const { stage } = r.vars({ startedVisit: starting }).startedVisit;
 
         return r
           .atom(pin.mapping, bindings)
-          .atom(resuming, { package: pkg, path, stage, test, testPackage })
-          .atom(f.TestVisit, { at, child, k: visited, stage })
-          .project({ child, k: r.count(), stage });
+          .atom(starting, { stage })
+          .project({ child, k: f.TestVisit.heading.k.of(0n), stage });
       }),
       u.insert(f.TestPresented, (r, p) => {
-        const presentable = presentableResumptions.bind({
-          entries: p.entries,
-          sittings: p.sittings,
-        });
+        const starting = startingSitting.bind({ entries: p.starts, sittings: p.sittings });
         const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
-        const {
-          stage,
-          package: pkg,
-          path,
-        } = r.vars({ resumedMember: presentable }).resumedMember;
-        const { k: visited, at } = r.vars({ resumedVisit: f.TestVisit }).resumedVisit;
+        const { stage, package: pkg, path } = r.vars({ startedMember: starting }).startedMember;
 
         return r
           .atom(pin.mapping, bindings)
-          .atom(presentable, { package: pkg, path, stage })
-          .atom(f.TestVisit, { at, child, k: visited, stage })
-          .project({ child, k: r.count(), package: pkg, path, stage });
+          .atom(starting, { package: pkg, path, stage })
+          .project({ child, k: f.TestPresented.heading.k.of(0n), package: pkg, path, stage });
       }),
+      ...resumption(u),
       u.readBack("entered", enteredBack),
       u.readBack("standing", standingBack),
-    ]);
+    ])
+    .bind({ resumes: lastEntries, starts: firstEntries });
+
+  /**
+   * The read-back `presented` of a presentation and a show, over the state after the call: each
+   * member the call presented, by its sitting, its candidate session's `k` and its item document.
+   *
+   * @param q - The read-back's read.
+   * @returns The read.
+   */
+  const presentedBack = (q: DeliveryRead) =>
+    q.rule((r) => {
+      const { child, stage, k, package: pkg, path } = r.vars({
+        presentedMember: gSchema.added(f.TestPresented),
+      }).presentedMember;
+
+      return r
+        .atom(gSchema.added(f.TestPresented), { child, k, package: pkg, path, stage })
+        .project({ k, package: pkg, path, stage });
+    });
 
   /**
    * The candidate's move to the member `item` names, in its sitting's open candidate session, and
    * the end of every part the move leaves ({@link crossedParts}), at its instant: the graded
-   * presentation's first stratum (`#ledger/grading/writes.ts` presentGradedOf), never served alone.
+   * presentation's first stratum (`#ledger/grading/writes.schema.ts` presentGradedOf), never served alone.
    */
-  const presentItem = g
+  const presentItem = gSchema
     .transition(delivery.layer)
-    .params({ item: ItemRef, sittings: g.relationParam(sittingHeading) })
+    .params({ item: ItemRef, sittings: gSchema.relationParam(sittingHeading) })
     .changes((u) => [
       u.insert(f.TestMoment, (r, p) => {
         const member = memberTarget.bind({ item: p.item, sittings: p.sittings });
@@ -1532,34 +1629,85 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
           .atom(reaches, { reach, stage, window })
           .project({ by: PartEndBy.value.candidate, child, k, part, reach, stage, window });
       }),
-      u.readBack("presented", (q) =>
-        q.rule((r) => {
-          const {
-            child,
-            stage,
-            k,
-            package: pkg,
-            path,
-          } = r.vars({
-            presentedMember: g.added(f.TestPresented),
-          }).presentedMember;
-
-          return r
-            .atom(g.added(f.TestPresented), { child, k, package: pkg, path, stage })
-            .project({ k, package: pkg, path, stage });
-        }),
-      ),
+      u.readBack("presented", presentedBack),
       u.readBack("standing", standingBack),
     ]);
+
+  /**
+   * A page's show of the member `item` names, in one stratum and one statement per relation, its
+   * arms disjoint by construction: their guards are one fact, the sitting's open candidate session
+   * ({@link openVisit} over the call's `sittings`), negated in the resumption's arm ({@link
+   * resumingSitting}, through {@link closedSitting}) and held in the presentation's ({@link
+   * memberTarget}), so no sitting satisfies both, and each relation's insert is one change of two
+   * branches (grizzle's `mergedChanges`) read back once.
+   *
+   * - The resumption: a suspended sitting's next candidate session presenting the member `item`
+   *   names ({@link namedEntries}), as {@link entering}'s resumption arm writes it ({@link
+   *   resumption}).
+   * - The presentation: the candidate's move to that member in the sitting's open candidate
+   *   session, and the end of every part the move leaves ({@link crossedParts}), at its instant.
+   *
+   * It reads back each member presented (`presented`) and each sitting's standing (`standing`),
+   * each once; a sitting never entered or ended is neither arm's, and its call writes nothing and
+   * answers `unchanged`. `showTest` is it with its sign of presence ({@link presenceAt}), one
+   * stratum after it: the graded show's first strata (`#ledger/grading/writes.ts` showGradedOf),
+   * never served alone, since a part it ends is closed and graded in that write ("Ended on a read").
+   *
+   * PENDING(EMPTY-ENUMS gSchema.rangeOf/gSchema.boundedRange, cut 2): its sign of presence puts a window by
+   * {@link momentRange}'s cast, so it stays unserved until grizzle's range constructor replaces it.
+   */
+  const showing = gSchema
+    .transition(delivery.layer)
+    .params({
+      item: ItemRef,
+      resumes: gSchema.relationParam(entryHeading),
+      sittings: gSchema.relationParam(sittingHeading),
+    })
+    .changes((u) => [
+      ...resumption(u),
+      u.insert(f.TestMoment, (r, p) => {
+        const member = memberTarget.bind({ item: p.item, sittings: p.sittings });
+        const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
+        const { stage } = r.vars({ moving: member }).moving;
+
+        return r.atom(pin.mapping, bindings).atom(member, { stage }).project({ child, stage });
+      }),
+      u.insert(f.TestPresented, (r, p) => {
+        const member = memberTarget.bind({ item: p.item, sittings: p.sittings });
+        const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
+        const { stage, k, package: pkg, path } = r.vars({ moved: member }).moved;
+
+        return r
+          .atom(pin.mapping, bindings)
+          .atom(member, { k, package: pkg, path, stage })
+          .project({ child, k, package: pkg, path, stage });
+      }),
+      u.insert(f.PartEnd, (r, p) => {
+        const crossed = crossedParts.bind({ item: p.item, sittings: p.sittings });
+        const reaches = endReaches.bind({ sittings: p.sittings });
+        const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
+        const { stage, k, part } = r.vars({ crossed }).crossed;
+        const { reach, window } = r.vars({ crossedReach: reaches }).crossedReach;
+
+        return r
+          .atom(pin.mapping, bindings)
+          .atom(crossed, { k, part, stage })
+          .atom(reaches, { reach, stage, window })
+          .project({ by: PartEndBy.value.candidate, child, k, part, reach, stage, window });
+      }),
+      u.readBack("presented", presentedBack),
+      u.readBack("standing", standingBack),
+    ])
+    .bind({ resumes: namedEntries });
 
   /**
    * The open candidate session's suspension, AlphaTest's pause, or an application's close of a
    * session it found abandoned: charged up to the session's last sign of presence. A pause the
    * candidate makes sequences `beaconTest` before it, so its part's clock runs to the pause.
    */
-  const suspendTest = g
+  const suspendTest = gSchema
     .transition(delivery.layer)
-    .params({ sittings: g.relationParam(sittingHeading) })
+    .params({ sittings: gSchema.relationParam(sittingHeading) })
     .changes((u) => [
       u.insert(f.TestMoment, (r, p) => {
         const open = openVisit.bind({ sittings: p.sittings });
@@ -1578,11 +1726,11 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
       u.readBack("suspended", (q) =>
         q.rule((r) => {
           const { child, stage, k } = r.vars({
-            suspendedVisit: g.added(f.TestSuspension),
+            suspendedVisit: gSchema.added(f.TestSuspension),
           }).suspendedVisit;
 
           return r
-            .atom(g.added(f.TestSuspension), { child, k, stage })
+            .atom(gSchema.added(f.TestSuspension), { child, k, stage })
             .project({ k, stage });
         }),
       ),
@@ -1598,9 +1746,9 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * sign of. A reading is in microseconds; the database's clock lies below {@link clockTop} until
    * the year 10000, so the top reading the head falls back to past it is never taken.
    */
-  const signReadings = g
+  const signReadings = gSchema
     .query("signReadings", delivery.layer)
-    .params({ sittings: g.relationParam(sittingHeading) })
+    .params({ sittings: gSchema.relationParam(sittingHeading) })
     .rule((r, p) => {
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
       const sittings = p.sittings;
@@ -1609,7 +1757,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
       const { stage, part, start } = r.vars({ signedPart: open }).signedPart;
       const { k } = r.vars({ signedVisit: visit }).signedVisit;
       const { at: began } = r.vars({ signedVisitStart: f.TestVisit }).signedVisitStart;
-      const reading = g.greatest(g.epochMicros(g.transactionTimestamp), start, g.epochMicros(began));
+      const reading = gSchema.greatest(gSchema.epochMicros(gSchema.transactionTimestamp), start, gSchema.epochMicros(began));
 
       return r
         .atom(pin.mapping, bindings)
@@ -1619,9 +1767,9 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
         .project({
           k,
           part,
-          reading: g.cond(
-            g.between(reading, 0n, clockTop - 1n),
-            g.cast(Reading, reading),
+          reading: gSchema.cond(
+            gSchema.between(reading, 0n, clockTop - 1n),
+            gSchema.cast(Reading, reading),
             Reading.of(clockTop - 1n),
           ),
           stage,
@@ -1635,9 +1783,9 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * nothing, so the windows are the signs' in the order they commit. One probe of the latest
    * window ({@link latestWindows}).
    */
-  const staleReadings = g
+  const staleReadings = gSchema
     .query("staleReadings", delivery.layer)
-    .params({ sittings: g.relationParam(sittingHeading) })
+    .params({ sittings: gSchema.relationParam(sittingHeading) })
     .rule((r, p) => {
       const sittings = p.sittings;
       const signed = signReadings.bind({ sittings });
@@ -1648,13 +1796,13 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
       return r
         .atom(signed, { reading, stage })
         .atom(latest, { during, stage })
-        .select(g.gt(g.cast(g.int8, g.upper(during)), g.cast(g.int8, reading)))
+        .select(gSchema.gt(gSchema.cast(gSchema.int8, gSchema.upper(during)), gSchema.cast(gSchema.int8, reading)))
         .project({ stage });
     });
 
-  const presenceReadings = g
+  const presenceReadings = gSchema
     .query("presenceReadings", delivery.layer)
-    .params({ sittings: g.relationParam(sittingHeading) })
+    .params({ sittings: gSchema.relationParam(sittingHeading) })
     .rule((r, p) => {
       const sittings = p.sittings;
       const signed = signReadings.bind({ sittings });
@@ -1677,9 +1825,9 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * excludes "any time the session was in the suspended state" (QTI 3.0.1 §2.2.2.2), so a
    * resumption opens a window of its own however soon it follows the pause.
    */
-  const signWindows = g
+  const signWindows = gSchema
     .query("signWindows", delivery.layer)
-    .params({ sittings: g.relationParam(sittingHeading) })
+    .params({ sittings: gSchema.relationParam(sittingHeading) })
     .rule((r, p) => {
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
       const sittings = p.sittings;
@@ -1694,16 +1842,16 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
         .atom(readings, { k, reading, stage })
         .atom(latest, { during, k, n, priorEnd, priorK, stage })
         .atom(f.TestVisit, { at: began, child, k, stage })
-        .select(g.gt(g.add(g.upper(during), presenceGraceMicros), g.cast(g.int8, reading)))
+        .select(gSchema.gt(gSchema.add(gSchema.upper(during), presenceGraceMicros), gSchema.cast(gSchema.int8, reading)))
         .project({
           began,
-          end: g.cast(Moment, g.add(reading, 1n)),
+          end: gSchema.cast(Moment, gSchema.add(reading, 1n)),
           k,
           n,
           priorEnd,
           priorK,
           stage,
-          start: g.lower(during),
+          start: gSchema.lower(during),
         });
     })
     .rule((r, p) => {
@@ -1721,21 +1869,21 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
         .atom(latest, { during, k: latestK, n, stage })
         .atom(f.TestVisit, { at: began, child, k, stage })
         .select(
-          g.or(g.ne(latestK, k), g.le(g.add(g.upper(during), presenceGraceMicros), g.cast(g.int8, reading))),
+          gSchema.or(gSchema.ne(latestK, k), gSchema.le(gSchema.add(gSchema.upper(during), presenceGraceMicros), gSchema.cast(gSchema.int8, reading))),
         )
         .project({
           began,
-          end: g.cast(Moment, g.add(reading, 1n)),
+          end: gSchema.cast(Moment, gSchema.add(reading, 1n)),
           k,
-          n: g.cond(
-            g.between(g.add(n, 1n), 0n, clockTop),
-            g.cast(f.Presence.heading.n, g.add(n, 1n)),
+          n: gSchema.cond(
+            gSchema.between(gSchema.add(n, 1n), 0n, clockTop),
+            gSchema.cast(f.Presence.heading.n, gSchema.add(n, 1n)),
             n,
           ),
-          priorEnd: g.upper(during),
+          priorEnd: gSchema.upper(during),
           priorK: latestK,
           stage,
-          start: g.cast(Moment, reading),
+          start: gSchema.cast(Moment, reading),
         });
     })
     .rule((r, p) => {
@@ -1752,13 +1900,13 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
         .select(r.antijoin(f.PresenceLatest, { child, stage }))
         .project({
           began,
-          end: g.cast(Moment, g.add(reading, 1n)),
+          end: gSchema.cast(Moment, gSchema.add(reading, 1n)),
           k,
           n: f.Presence.heading.n.of(0n),
-          priorEnd: g.cast(Moment, reading),
+          priorEnd: gSchema.cast(Moment, reading),
           priorK: k,
           stage,
-          start: g.cast(Moment, reading),
+          start: gSchema.cast(Moment, reading),
         });
     });
 
@@ -1783,9 +1931,9 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * - **Closed**: an ended part with no clock whose span the window credits, a part that started and
    *   ended between two signs, gets the window's cut as its one stretch.
    */
-  const presenceClocks = g
+  const presenceClocks = gSchema
     .query("presenceClocks", delivery.layer)
-    .params({ sittings: g.relationParam(sittingHeading) })
+    .params({ sittings: gSchema.relationParam(sittingHeading) })
     .rule((r, p) => {
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
       const sittings = p.sittings;
@@ -1794,16 +1942,16 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
       const { stage, n, start, end } = r.vars({ openedWindow: windows }).openedWindow;
       const { part, start: partStart } = r.vars({ openedPart: readings }).openedPart;
 
-      const from = g.greatest(g.cast(g.int8, start), partStart);
-      const lower = g.cond(g.between(from, 0n, clockTop), g.cast(Moment, from), start);
+      const from = gSchema.greatest(gSchema.cast(gSchema.int8, start), partStart);
+      const lower = gSchema.cond(gSchema.between(from, 0n, clockTop), gSchema.cast(Moment, from), start);
 
       return r
         .atom(pin.mapping, bindings)
         .atom(windows, { end, n, stage, start })
         .atom(readings, { part, stage, start: partStart })
-        .select(g.and(r.antijoin(f.PartClock, { child, part, stage }), g.lt(g.cast(g.int8, lower), g.cast(g.int8, end))))
+        .select(gSchema.and(r.antijoin(f.PartClock, { child, part, stage }), gSchema.lt(gSchema.cast(gSchema.int8, lower), gSchema.cast(gSchema.int8, end))))
         .project({
-          banked: f.PartClock.heading.banked.of(g.Decimal.ofInteger(0n)),
+          banked: f.PartClock.heading.banked.of(gSchema.Decimal.ofInteger(0n)),
           during: momentRange(lower, end),
           n: f.PartClock.heading.n.of(0n),
           part,
@@ -1826,11 +1974,11 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
         .atom(readings, { part, stage })
         .atom(f.PartClock, { banked, child, during, n, part, stage, window })
         .select(
-          g.and(g.gt(g.cast(g.int8, end), g.cast(g.int8, g.upper(during))), g.lt(g.cast(g.int8, g.lower(during)), g.cast(g.int8, end))),
+          gSchema.and(gSchema.gt(gSchema.cast(gSchema.int8, end), gSchema.cast(gSchema.int8, gSchema.upper(during))), gSchema.lt(gSchema.cast(gSchema.int8, gSchema.lower(during)), gSchema.cast(gSchema.int8, end))),
         )
         .project({
           banked,
-          during: momentRange(g.lower(during), end),
+          during: momentRange(gSchema.lower(during), end),
           n,
           part,
           stage,
@@ -1857,20 +2005,20 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
         .atom(readings, { part, stage })
         .atom(f.PartClock, { banked, child, during, n, part, stage, window: was })
         .select(
-          g.and(
-            g.ne(was, window),
+          gSchema.and(
+            gSchema.ne(was, window),
             r.antijoin(f.PartRunOut, { child, part, stage }),
-            g.lt(g.cast(g.int8, start), g.cast(g.int8, end)),
+            gSchema.lt(gSchema.cast(gSchema.int8, start), gSchema.cast(gSchema.int8, end)),
           ),
         )
         .project({
           banked: asMicros(
-            g.add(banked, g.cast(g.numeric, g.sub(g.sub(g.upper(during), g.lower(during)), 1n))),
+            gSchema.add(banked, gSchema.cast(gSchema.numeric, gSchema.sub(gSchema.sub(gSchema.upper(during), gSchema.lower(during)), 1n))),
           ),
           during: momentRange(start, end),
-          n: g.cond(
-            g.between(g.add(n, 1n), 0n, clockTop),
-            g.cast(f.PartClock.heading.n, g.add(n, 1n)),
+          n: gSchema.cond(
+            gSchema.between(gSchema.add(n, 1n), 0n, clockTop),
+            gSchema.cast(f.PartClock.heading.n, gSchema.add(n, 1n)),
             n,
           ),
           part,
@@ -1885,11 +2033,11 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
       const { stage, n: window, end } = r.vars({ closingWindow: windows }).closingWindow;
       const { part, banked, during, n } = r.vars({ closedClock: f.PartClock }).closedClock;
       const { at: stop } = r.vars({ closedPartStop: f.PartStop }).closedPartStop;
-      const to = g.least(
-        g.cast(g.int8, end),
-        g.cond(g.between(g.add(stop, 1n), 0n, clockTop), g.cast(g.int8, g.add(stop, 1n)), stop),
+      const to = gSchema.least(
+        gSchema.cast(gSchema.int8, end),
+        gSchema.cond(gSchema.between(gSchema.add(stop, 1n), 0n, clockTop), gSchema.cast(gSchema.int8, gSchema.add(stop, 1n)), stop),
       );
-      const upper = g.cond(g.between(to, 0n, clockTop), g.cast(Moment, to), end);
+      const upper = gSchema.cond(gSchema.between(to, 0n, clockTop), gSchema.cast(Moment, to), end);
 
       return r
         .atom(pin.mapping, bindings)
@@ -1897,11 +2045,11 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
         .atom(f.PartClock, { banked, child, during, n, part, stage, window })
         .atom(f.PartStop, { at: stop, child, part, stage })
         .select(
-          g.and(g.lt(g.cast(g.int8, g.upper(during)), to), g.lt(g.cast(g.int8, g.lower(during)), g.cast(g.int8, upper))),
+          gSchema.and(gSchema.lt(gSchema.cast(gSchema.int8, gSchema.upper(during)), to), gSchema.lt(gSchema.cast(gSchema.int8, gSchema.lower(during)), gSchema.cast(gSchema.int8, upper))),
         )
         .project({
           banked,
-          during: momentRange(g.lower(during), upper),
+          during: momentRange(gSchema.lower(during), upper),
           n,
           part,
           stage,
@@ -1920,13 +2068,13 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
       } = r.vars({ closedNewWindow: windows }).closedNewWindow;
       const { part, at: partStart } = r.vars({ closedNewStart: f.PartStart }).closedNewStart;
       const { at: stop } = r.vars({ closedNewStop: f.PartStop }).closedNewStop;
-      const from = g.greatest(g.cast(g.int8, start), g.epochMicros(partStart));
-      const to = g.least(
-        g.cast(g.int8, end),
-        g.cond(g.between(g.add(stop, 1n), 0n, clockTop), g.cast(g.int8, g.add(stop, 1n)), stop),
+      const from = gSchema.greatest(gSchema.cast(gSchema.int8, start), partStart);
+      const to = gSchema.least(
+        gSchema.cast(gSchema.int8, end),
+        gSchema.cond(gSchema.between(gSchema.add(stop, 1n), 0n, clockTop), gSchema.cast(gSchema.int8, gSchema.add(stop, 1n)), stop),
       );
-      const lower = g.cond(g.between(from, 0n, clockTop), g.cast(Moment, from), start);
-      const upper = g.cond(g.between(to, 0n, clockTop), g.cast(Moment, to), end);
+      const lower = gSchema.cond(gSchema.between(from, 0n, clockTop), gSchema.cast(Moment, from), start);
+      const upper = gSchema.cond(gSchema.between(to, 0n, clockTop), gSchema.cast(Moment, to), end);
 
       return r
         .atom(pin.mapping, bindings)
@@ -1934,14 +2082,14 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
         .atom(f.PartStart, { at: partStart, child, part, stage })
         .atom(f.PartStop, { at: stop, child, part, stage })
         .select(
-          g.and(
+          gSchema.and(
             r.antijoin(f.PartClock, { child, part, stage }),
-            g.lt(g.add(from, 1n), to),
-            g.lt(g.cast(g.int8, lower), g.cast(g.int8, upper)),
+            gSchema.lt(gSchema.add(from, 1n), to),
+            gSchema.lt(gSchema.cast(gSchema.int8, lower), gSchema.cast(gSchema.int8, upper)),
           ),
         )
         .project({
-          banked: f.PartClock.heading.banked.of(g.Decimal.ofInteger(0n)),
+          banked: f.PartClock.heading.banked.of(gSchema.Decimal.ofInteger(0n)),
           during: momentRange(lower, upper),
           n: f.PartClock.heading.n.of(0n),
           part,
@@ -1954,9 +2102,9 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * The stretch a sign's roll banks ({@link presenceClocks}, Roll): the open part's current
    * stretch, with the time banked before it, at its place `n`, in its window.
    */
-  const presenceStretches = g
+  const presenceStretches = gSchema
     .query("presenceStretches", delivery.layer)
-    .params({ sittings: g.relationParam(sittingHeading) })
+    .params({ sittings: gSchema.relationParam(sittingHeading) })
     .rule((r, p) => {
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
       const sittings = p.sittings;
@@ -1971,7 +2119,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
         .atom(windows, { n: window, stage })
         .atom(readings, { part, stage })
         .atom(f.PartClock, { banked, child, during, n, part, stage, window: was })
-        .select(g.and(g.ne(was, window), r.antijoin(f.PartRunOut, { child, part, stage })))
+        .select(gSchema.and(gSchema.ne(was, window), r.antijoin(f.PartRunOut, { child, part, stage })))
         .project({ before: banked, during, n, part, stage, window: was });
     });
 
@@ -1987,19 +2135,21 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * latest window already reaches, or of a sitting with no open candidate session, writes nothing.
    * A window is no moment of the sitting's clock, so it ends no presentation's span.
    */
-  const overPresence = g
+  const overPresence = gSchema
     .transition(delivery.layer)
-    .params({ sittings: g.relationParam(sittingHeading) });
+    .params({ sittings: gSchema.relationParam(sittingHeading) });
 
   /**
    * The changes of a sign of presence ({@link presenceAt}), shared by the beacon ({@link
    * beaconTest}), which reads back what they put.
    *
+   * PENDING(N-GRANTS-WRITES mapped pins, cut 1): each put (Presence, PresenceLatest, PresenceSessionLast, PartClock) is a
+   * learner's put, its key pinned through the learner mapping (learnerPinOf).
+   *
    * @param u - The transition's update.
    * @returns The changes.
    */
   const presenceChanges: Parameters<typeof overPresence.changes>[0] = (u) => [
-    // PENDING(N-GRANTS scopeThrough writes, Wed 16 Dec 18:00Z): a learner's put, a write the grader's policies admit only through the learner mapping.
     u.put(f.Presence, (r, p) => {
       const windows = signWindows.bind({ sittings: p.sittings });
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
@@ -2008,7 +2158,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
       return r
         .atom(pin.mapping, bindings)
         .atom(windows, { began, end, k, n, priorEnd, priorK, stage, start })
-        .select(g.lt(g.cast(g.int8, start), g.cast(g.int8, end)))
+        .select(gSchema.lt(gSchema.cast(gSchema.int8, start), gSchema.cast(gSchema.int8, end)))
         .project({
           began,
           child,
@@ -2020,7 +2170,6 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
           stage,
         });
     }),
-    // PENDING(N-GRANTS scopeThrough writes, Wed 16 Dec 18:00Z): a learner's put, a write the grader's policies admit only through the learner mapping.
     u.put(f.PresenceLatest, (r, p) => {
       const windows = signWindows.bind({ sittings: p.sittings });
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
@@ -2028,7 +2177,6 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
 
       return r.atom(pin.mapping, bindings).atom(windows, { k, n, stage }).project({ child, k, n, stage });
     }),
-    // PENDING(N-GRANTS scopeThrough writes, Wed 16 Dec 18:00Z): a learner's put, a write the grader's policies admit only through the learner mapping.
     u.put(f.PresenceSessionLast, (r, p) => {
       const windows = signWindows.bind({ sittings: p.sittings });
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
@@ -2036,7 +2184,6 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
 
       return r.atom(pin.mapping, bindings).atom(windows, { k, n, stage }).project({ child, k, n, stage });
     }),
-    // PENDING(N-GRANTS scopeThrough writes, Wed 16 Dec 18:00Z): a learner's put, a write the grader's policies admit only through the learner mapping.
     u.put(f.PartClock, (r, p) => {
       const clocks = presenceClocks.bind({ sittings: p.sittings });
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
@@ -2072,12 +2219,12 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
     ...presenceChanges(u, p),
     u.readBack("presence", (q) =>
       q.rule((r) => {
-        const { child, stage, during } = r.vars({ beaconed: g.added(f.Presence) }).beaconed;
+        const { child, stage, during } = r.vars({ beaconed: gSchema.added(f.Presence) }).beaconed;
 
-        return r.atom(g.added(f.Presence), { child, during, stage }).project({
-          end: g.upper(during),
+        return r.atom(gSchema.added(f.Presence), { child, during, stage }).project({
+          end: gSchema.upper(during),
           stage,
-          start: g.lower(during),
+          start: gSchema.lower(during),
         });
       }),
     ),
@@ -2090,9 +2237,9 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * and including that one that has not ended, so a forced end of a sitting, through its last
    * part, ends every remaining part in order at one instant ("Ends in turn").
    */
-  const endingParts = g
+  const endingParts = gSchema
     .query("endingParts", delivery.layer)
-    .params({ sittings: g.relationParam(sittingHeading), part: PartRef })
+    .params({ part: PartRef, sittings: gSchema.relationParam(sittingHeading) })
     .rule((r, p) => {
       const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
       const open = openVisit.bind({ sittings: p.sittings });
@@ -2112,7 +2259,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
           start: through,
         })
         .atom(f.TestPart, { package: pkg, path: test, start: part })
-        .select(g.and(g.le(part, through), r.antijoin(f.PartEnd, { child, part, stage })))
+        .select(gSchema.and(gSchema.le(part, through), r.antijoin(f.PartEnd, { child, part, stage })))
         .project({ k, part, stage });
     });
 
@@ -2122,12 +2269,12 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * sitting through its last part, a forced end (§4.6: an attempt ends "in direct response to a
    * user action or in response to some expected event, such as the end of a test"). The end of the
    * test's last part is the sitting's (`SittingEnd`). What each end submits, its grade and the
-   * sitting's settling are the graded end's (`#ledger/grading/writes.ts` endPartGradedOf); a
+   * sitting's settling are the graded end's (`#ledger/grading/writes.schema.ts` endPartGradedOf); a
    * sitting with no part left to end writes nothing and answers `unchanged`.
    */
-  const endPart = g
+  const endPart = gSchema
     .transition(delivery.layer)
-    .params({ by: f.PartEnd.heading.by, part: PartRef, sittings: g.relationParam(sittingHeading) })
+    .params({ by: f.PartEnd.heading.by, part: PartRef, sittings: gSchema.relationParam(sittingHeading) })
     .changes((u) => [
       u.insert(f.TestMoment, (r, p) => {
         const ending = endingParts.bind({ part: p.part, sittings: p.sittings });
@@ -2151,10 +2298,10 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
       }),
       u.readBack("ended", (q) =>
         q.rule((r) => {
-          const { child, stage, k, part } = r.vars({ endedPart: g.added(f.PartEnd) }).endedPart;
+          const { child, stage, k, part } = r.vars({ endedPart: gSchema.added(f.PartEnd) }).endedPart;
 
           return r
-            .atom(g.added(f.PartEnd), { child, k, part, stage })
+            .atom(gSchema.added(f.PartEnd), { child, k, part, stage })
             .project({ k, part, stage });
         }),
       ),
@@ -2167,32 +2314,32 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * response's item session (`responseTarget`), at its stamped instant: a save's; an answer's are
    * the same rows.
    */
-  const snapshotValues = g
+  const snapshotValues = gSchema
     .transition(delivery.layer)
     .params({
-      item: ItemRef,
-      sittings: g.relationParam(sittingHeading),
-      singles: g.relationParam({
-        value: f.SnapshotSingle.heading.value,
-        variable: f.SnapshotSingle.heading.variable,
-      }),
-      multiples: g.relationParam({
-        count: f.SnapshotMultiple.heading.count,
-        value: f.SnapshotMultiple.heading.value,
-        variable: f.SnapshotMultiple.heading.variable,
-      }),
-      ordereds: g.relationParam({
-        place: f.SnapshotOrdered.heading.place,
-        value: f.SnapshotOrdered.heading.value,
-        variable: f.SnapshotOrdered.heading.variable,
-      }),
-      fields: g.relationParam({
+      fields: gSchema.relationParam({
         field: f.SnapshotRecord.heading.field,
         value: f.SnapshotRecord.heading.value,
         variable: f.SnapshotRecord.heading.variable,
       }),
+      item: ItemRef,
+      multiples: gSchema.relationParam({
+        count: f.SnapshotMultiple.heading.count,
+        value: f.SnapshotMultiple.heading.value,
+        variable: f.SnapshotMultiple.heading.variable,
+      }),
+      ordereds: gSchema.relationParam({
+        place: f.SnapshotOrdered.heading.place,
+        value: f.SnapshotOrdered.heading.value,
+        variable: f.SnapshotOrdered.heading.variable,
+      }),
+      singles: gSchema.relationParam({
+        value: f.SnapshotSingle.heading.value,
+        variable: f.SnapshotSingle.heading.variable,
+      }),
+      sittings: gSchema.relationParam(sittingHeading),
     })
-    .changes((u, p) => [
+    .changes((u) => [
       u.insert(f.SnapshotSingle, (r, p) => {
         const response = responseTarget.bind({
           item: p.item,
@@ -2263,10 +2410,10 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * A transition's start over a response's parameters: the call's `sittings`, its `item` and the
    * browser's reading `given`.
    */
-  const overResponse = g.transition(delivery.layer).params({
+  const overResponse = gSchema.transition(delivery.layer).params({
     given: BrowserReading,
     item: ItemRef,
-    sittings: g.relationParam(sittingHeading),
+    sittings: gSchema.relationParam(sittingHeading),
   });
 
   /**
@@ -2284,10 +2431,10 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
         path,
         stage,
         at,
-      } = r.vars({ written: g.added(f.ResponseSnapshot) }).written;
+      } = r.vars({ written: gSchema.added(f.ResponseSnapshot) }).written;
 
       return r
-        .atom(g.added(f.ResponseSnapshot), { at, child, package: pkg, path, stage })
+        .atom(gSchema.added(f.ResponseSnapshot), { at, child, package: pkg, path, stage })
         .project({ at, package: pkg, path, stage });
     });
 
@@ -2312,14 +2459,14 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * A save's response rows, every one reading the response's item session (`responseTarget`): its
    * snapshot, of kind `save`, and the browser's reading `given` beside it.
    */
-  const saveSnapshot = g
+  const saveSnapshot = gSchema
     .transition(delivery.layer)
     .params({
       given: BrowserReading,
       item: ItemRef,
-      savedFirst: g.relationParam({ first: g.bool }),
-      savedOn: g.relationParam({ prior: g.int8 }),
-      sittings: g.relationParam(sittingHeading),
+      savedFirst: gSchema.relationParam({ first: gSchema.bool }),
+      savedOn: gSchema.relationParam({ prior: gSchema.int8 }),
+      sittings: gSchema.relationParam(sittingHeading),
     })
     .changes((u, p) => [
       u.insert(f.ResponseSnapshot, (r, q) => {
@@ -2356,7 +2503,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
             path,
             stage,
           })
-          .select(g.eq(g.epochMicros(prior), read))
+          .select(gSchema.eq(gSchema.epochMicros(prior), read))
           .project({ child, package: pkg, path, prior, stage });
       }),
       u.insert(f.SavedFirst, (r, q) => {
@@ -2381,14 +2528,14 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
   /**
    * A response given and not submitted: a `save` snapshot with its values, which the delivery
    * level's laws hold inside a candidate session, in time, and to a member the candidate was shown
-   * ("Shown before saved", `#ledger/test-laws.ts`), so a save of a member never presented is
+   * ("Shown before saved", `#ledger/test-laws.schema.ts`), so a save of a member never presented is
    * refused, naming it, never stored for the end to drop. QTI's suspended values: "An item
    * session that enters the suspended state may have values for the response variables that have
    * yet to be submitted for response processing" (§2.2.4). The latest save of an item session is
    * its responses now: what a reopened item restores and what the end of a simultaneous part
    * submits. A save with no value is an answer the candidate cleared.
    */
-  const saveTestItem = g.parallel(saveSnapshot, snapshotValues);
+  const saveTestItem = gSchema.parallel(saveSnapshot, snapshotValues);
 
   /**
    * The attempt an answer and a skip in an individual part record, which the delivery level's laws
@@ -2402,13 +2549,13 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
    * part, is refused ("Submitted together"), and the candidate leaves a simultaneous part by a
    * presentation, or by its end.
    */
-  const attemptAndMove = g
+  const attemptAndMove = gSchema
     .transition(delivery.layer)
     .params({
       given: BrowserReading,
       item: ItemRef,
-      next: g.relationParam({ item: ItemRef }),
-      sittings: g.relationParam(sittingHeading),
+      next: gSchema.relationParam({ item: ItemRef }),
+      sittings: gSchema.relationParam(sittingHeading),
     })
     .changes((u, p) => [
       u.insert(f.ResponseSnapshot, (r, q) => {
@@ -2422,17 +2569,17 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
           .project({ child, kind: SnapshotKind.value.attempt, package: pkg, path, stage });
       }),
       ...givenOf(u, p),
-      u.insert(f.TestMoment, (r, p) => {
+      u.insert(f.TestMoment, (r, q) => {
         const response = responseTarget.bind({
-          item: p.item,
-          sittings: p.sittings,
+          item: q.item,
+          sittings: q.sittings,
         });
         const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
-        const next = p.next;
+        const next = q.next;
         const { item: nextItem } = r.vars({ nextItem: next }).nextItem;
         const member = memberTarget.bind({
           item: nextItem,
-          sittings: p.sittings,
+          sittings: q.sittings,
         });
         const { stage } = r.vars({ nextMember: member }).nextMember;
 
@@ -2443,17 +2590,17 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
           .atom(member, { stage })
           .project({ child, stage });
       }),
-      u.insert(f.TestPresented, (r, p) => {
+      u.insert(f.TestPresented, (r, q) => {
         const response = responseTarget.bind({
-          item: p.item,
-          sittings: p.sittings,
+          item: q.item,
+          sittings: q.sittings,
         });
         const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
-        const next = p.next;
+        const next = q.next;
         const { item: nextItem } = r.vars({ nextPresented: next }).nextPresented;
         const member = memberTarget.bind({
           item: nextItem,
-          sittings: p.sittings,
+          sittings: q.sittings,
         });
         const { stage, k, package: pkg, path } = r.vars({ presentedNext: member }).presentedNext;
 
@@ -2464,25 +2611,25 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
           .atom(member, { k, package: pkg, path, stage })
           .project({ child, k, package: pkg, path, stage });
       }),
-      u.insert(f.PartEnd, (r, p) => {
+      u.insert(f.PartEnd, (r, q) => {
         const response = responseTarget.bind({
-          item: p.item,
-          sittings: p.sittings,
+          item: q.item,
+          sittings: q.sittings,
         });
         const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
         const { package: pkg, path } = r.vars({ movedAcross: response }).movedAcross;
-        const next = p.next;
+        const next = q.next;
         const { item: nextItem } = r.vars({ nextAcross: next }).nextAcross;
         const crossed = crossedParts.bind({
           item: nextItem,
-          sittings: p.sittings,
+          sittings: q.sittings,
         });
         const { stage, k, part } = r.vars({ crossedOn: crossed }).crossedOn;
         const { package: testPackage, path: test } = r.vars({
           answeredTest: f.TestSession,
         }).answeredTest;
         const { part: answeredPart } = r.vars({ answeredMember: f.TestMember }).answeredMember;
-        const reaches = endReaches.bind({ sittings: p.sittings });
+        const reaches = endReaches.bind({ sittings: q.sittings });
         const { reach, window } = r.vars({ answeredReach: reaches }).answeredReach;
 
         return r
@@ -2517,6 +2664,7 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
     crossedParts,
     endPart,
     endReaches,
+    enterTest: gSchema.sequential(entering, presenceAt),
     firstEntries,
     lastEntries,
     memberTarget,
@@ -2524,12 +2672,12 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
     openVisit,
     presenceAt,
     presenceClocks,
-    presentItem: g.sequential(presentItem, presenceAt),
-    resumeTest: g.sequential(resumeTest, presenceAt),
-    saveTestItem: g.sequential(saveTestItem, presenceAt),
+    presentItem: gSchema.sequential(presentItem, presenceAt),
+    saveTestItem: gSchema.sequential(saveTestItem, presenceAt),
+    showTest: gSchema.sequential(showing, presenceAt),
     signWindows,
     snapshotValues,
-    startTest: g.sequential(startTest, presenceAt),
+    startTest: gSchema.sequential(startTest, presenceAt),
     suspendTest,
     take,
   };

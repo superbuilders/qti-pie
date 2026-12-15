@@ -64,7 +64,8 @@
     "./test/modules": "./src/test/modules.js",
     "./test/records": "./src/test/records.ts",
     "./test/refusals": "./src/test/refusals.ts",
-    "./words": "./src/words.ts"
+    "./words": "./src/words.ts",
+    "./interactions/area": "./src/interactions/area.ts"
   },
   "scripts": {
     "generate:alpha-pci-modules": "node src/alpha/generate-pci-modules.ts && oxfmt src/alpha/pci-module-pins.generated.ts",

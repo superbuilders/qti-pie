@@ -73,8 +73,8 @@ const bracedChar = (c: number): string =>
  * @formatConstant the hexadecimal digits of ARE's \u and \U character-entry escapes
  */
 const entryEscapes = {
-  basic: { prefix: "\\u", digits: 4 },
-  supplementary: { prefix: "\\U", digits: 8 },
+  basic: { digits: 4, prefix: "\\u" },
+  supplementary: { digits: 8, prefix: "\\U" },
 } as const;
 
 type EntryEscape = (typeof entryEscapes)[keyof typeof entryEscapes];
@@ -144,11 +144,11 @@ export const areMaxRepeat = 255;
  * absolute `\A` and `\Z`, so the ARE newline mode never matters.
  */
 const areDialect: Dialect = {
+  anchors: { end: "\\Z", start: "\\A" },
   char: areChar,
-  run: pairOrRangeOf(areChar),
   intervals: printableIntervals,
-  anchors: { start: "\\A", end: "\\Z" },
   mostCount: areMaxRepeat,
+  run: pairOrRangeOf(areChar),
 };
 
 /**
@@ -160,11 +160,11 @@ const areDialect: Dialect = {
  * the whole of whose language is a pattern (the wire's text, live/pattern.ts) would admit it.
  */
 const ecmaDialect: Dialect = {
+  anchors: { end: "$", start: "^" },
   char: bracedChar,
-  run: rangeOf(bracedChar),
   intervals: (set) => set,
-  anchors: { start: "^", end: "$" },
   mostCount: "unbounded",
+  run: rangeOf(bracedChar),
 };
 
 /**
@@ -174,8 +174,8 @@ const ecmaDialect: Dialect = {
  */
 const sourceDialect = (setOf: (s: CharSet) => CharSet): Dialect => ({
   ...ecmaDialect,
-  run: pairOrRangeOf(bracedChar),
   intervals: setOf,
+  run: pairOrRangeOf(bracedChar),
 });
 
 /**

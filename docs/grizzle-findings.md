@@ -3201,7 +3201,7 @@ bytes), where QTI bounds none. Two documented limits of grizzle stand in the way
 ## A replace that adds an unchanged tree again costs time quadratic in the tree's size (grizzle defect, performance; at the pin `b0383a6d`, tag `qti-rebuild-20261114c2`, on trunk `53b3447b`, and unchanged at the pin `96d796b0`; lane S7, 2026-11-15)
 
 **Met.** Importing a package that is already stored, unchanged, costs several times its first import. pantry's import is
-one `replaceWrite` ChangeSet (`#qti/qti/logins.ts`): a delete of each top relation by the package's name and an
+one `replaceWrite` ChangeSet (`#qti/qti/logins.schema.ts`): a delete of each top relation by the package's name and an
 `insertAll` of its rows, in one stratum, the replace the README describes ("A replace is a delete and an insert in one
 stratum … an identical replace answers `no-change`"). englishBasicLevelV2 is 54 documents and 6,875 `Node` rows. Its
 first import cost the database backend 10.8 s of CPU, mostly disk waits. Re-importing it unchanged cost 54.7 s of CPU,
@@ -4080,14 +4080,14 @@ vendored at `64da76fa`. qti-pie met it at `69e4d879`, the pin's first target, an
 Neon round 3, ledger-core a7, asked why three of the ledger's attachments of at most one row are delivered as
 `"array"`. Triaged against grizzle's evidence at the pin:
 
-- **Our misuse, fixed here.** `sessionControlOf`'s `counted` (`packages/ledger/src/session-control.ts`) is an
+- **Our misuse, fixed here.** `sessionControlOf`'s `counted` (`packages/ledger/src/session-control.schema.ts`) is an
   aggregate grouped by the session's key, which grizzle keys by its group terms
   (`vendor/grizzle/packages/engine/src/types/evidence/evidence.ts:54`), matched by the parent's key. It was refused
   as `"option"` only because the ledger typed the parent's fields as `Term<…, unknown, unknown, …>`: an origin of
   `unknown` states nothing, and the reads-and-writes guide asks for `Term<T, unknown, InputOrigin, Sql, V>` ("grizzle
   knows each result's keys", `vendor/grizzle/docs/reads-and-writes.md:87`). Typed so, `counted` is an `"option"`.
 - **A limit, recorded here.** `sessionControlOf`'s `left` (two rules: one under `not(CountedAttempt)`, one matching
-  the session's count) and `partClockOf`'s `endedBy` (`packages/ledger/src/part-clock.ts`, three rules: an end by
+  the session's count) and `partClockOf`'s `endedBy` (`packages/ledger/src/part-clock.schema.ts`, three rules: an end by
   time, and the writer's two labels each under `not(endedByTime)`) are disjoint only through a negation. grizzle
   proves a union at most one row only "when every arm fixes every field to one value", and otherwise keys it "by each
   arm's keys joined with the field the engine keeps of those the arms fix to different literals" (`evidence.ts:52`):
@@ -4361,7 +4361,7 @@ the reach to the item's package (`MemberPlace (package, path) ⊆ Document`); ne
 Closed at the pin `86ace909` (lane ADAPTIVE-2, 2026-12-09): grizzle's U-REACH fixes count a containment stated on a
 derived relation as reach, so the ledger's `EngineScoredSession` reads `ItemSession` again, one rule, and "Scored by
 its engine" holds every session of an engine-scored item from its item session, not from the row that serves it
-(`packages/ledger/src/servable.ts`). `MemberPlace (package, path) ⊆ Document` ("Placed item of its package") stays, a
+(`packages/ledger/src/servable.schema.ts`). `MemberPlace (package, path) ⊆ Document` ("Placed item of its package") stays, a
 model fact of its own.
 
 ## An explain reaches neither a write's COMMIT nor an index's condition (grizzle limit; at the pin `64da76fa`, its first half lifted on trunk by `214cc5be`, lane LEDGER-BUDGET, 2026-12-09)
@@ -4981,3 +4981,58 @@ probe at loops 1,000, rows 1, correlated to the walked key through its `VersionD
 sources read where 50 suffice. Fix sought: an existence test over a union of rules reads its arms in rule
 order as `UNION ALL` and stops at the first row. Workaround: none. At `a0047237` the count reads at most the range's 51 sources, a live assertion of
 `raw-xml.db.test.ts`.
+
+## `g.withComputed` over a heading holding a refinement type parameter is refused, and its relation's rows lose their attributes, so a level generic over its learner cannot type a computed relation's learner column (grizzle defect; at next `c34f4be5`, Desc v39, lane V39 under LEDGER-NEXT, 2026-12-15)
+
+c34f4be5 made a rule over a column of a refinement type parameter type (MustBind and MayRead match a slot by its
+variable; grizzle's `test/unit/schema/generic-refinement.types.ts`), so a level factory generic over its learner can
+type its plain relations' learner columns by the learner itself. A relation whose heading is built by `g.withComputed`
+cannot: `withComputed`'s stored heading is typed `Stored & StoredOnly<Stored>` (`packages/schema/src/index.ts:738`,
+`:763`–`:769`), and `StoredOnly` maps each attribute through `H[K] extends { readonly writeKind: "computed" } ? never :
+H[K]`, which a type parameter defers, so `{ child: Learner }` is not assignable to it (TS2322); the computed record `C`
+then infers as its constraint, the result is `Stored & ComputedHeading<Readonly<Record<string, …>>>`, an index
+signature, and every rule over the relation reads `child`, `n`, … from it (TS4111, `Var | undefined`). Keying
+`StoredOnly` by an `as` clause instead of mapping values does not lift it (tried at the pin, reverted).
+
+Reproduction, nothing of this repository (`~/.cache/qti-pie/V39/repro/`, grizzle-schema linked at `c34f4be5`, tsc with
+qti-pie's root compiler options): `generic-computed.types.ts`, a factory `<const Learner extends g.Refinement<string,
+g.Scalar, never>>(learner: Learner)` declaring `g.relation("Window", g.withComputed({ child: learner, n: g.natural },
+(r) => ({ next: g.computed(g.natural, g.add(r.n, g.natural.of(1n))) })), (r) => [r.child, r.n])` and one query reading
+it, gives 8 errors; the controls `generic-plain.types.ts` (a plain relation, one under a lock group, a mutable one),
+`generic-derived.types.ts` and `generic-derived-term.types.ts` (a derived relation over the plain one, with an inferred
+head term, and a query bound as a rule's source) give none.
+
+What it blocks here: typing every learner column of the ledger by `learner.type` (`#ledger/ledger.schema.ts`
+ledgerOf's `learnerField` is still the widened `LearnerType`). With it typed so, ledger's typecheck goes from 144 to
+over 1,000 distinct errors (2,100 lines), led by sittings.schema.ts's Presence and PartStretch and every rule of
+delivery.schema.ts, sitting-programs.schema.ts and part-clock.schema.ts reading them. Workaround: none taken; the
+columns stay at `LearnerType`, so a rule binding a ledger learner column to a variable of another learner refinement is
+no tsc error yet (a planted `@ts-expect-error` of it is reported unused, TS2578), and the grader's name check
+(`#ledger/grader-access.schema.ts` refuseMistyped, LearnerColumnsTyped) stays.
+
+## The compile engine answers an internal compiler error for the full chain's `ClockReach`, a refusal raised outside the node that refused it (grizzle defect; at next `c34f4be5`'s engine, built by pkgbuild-lead.sh, lane V39 under LEDGER-NEXT, 2026-12-15)
+
+With the full chain describing (no GZ0108 at c34f4be5) and its two GZ0111 law names renamed in a scratch copy
+(`OperatorLevel__evaluated_in_LevelBound__evaluated` and `LevelDue__evaluated_in_OperatorLevel__evaluated`, qti-pie's
+own, `#ledger/operands.schema.ts:317`, `:321`), `generate` answers, for the probe's full chain and for the candidate
+harness's `cand` installation alike:
+
+    {"kind":"ice","message":"internal compiler error: Compile.Pipeline: a refusal outside the node that refused in the node $.schemas[8].relations[1].definition.body.arms[0].atoms[0].source.body.arms[0].atoms[2].source.body.arms[0].atoms[2].source.body.arms[0].projection[0].value.arg, which no producer makes"}
+
+`schemas[8].relations[1]` is `probe_delivery.ClockReach`, its source the query `ClockReachRules`
+(`#ledger/delivery.schema.ts`), whose first rule binds `partStarts.bind({})`, itself over bound queries. Unchanged on
+the engines built at next `68df001e` and `46dc6e78`.
+
+Reduced (lane V39, the same day): the node is `partStops`'s projected `at`, `g.greatest(at, g.cast(g.int8, …))` over
+`PartEnd.at`, a timestamp, and an int8 (`#ledger/delivery.schema.ts:536`), which tsc already refuses (TS2345, a
+timestamp where `greatest` takes an int8). The engine refuses it too but cannot place the refusal: a query of the
+installation's `sessions` schema reached from a derived relation of its `delivery` schema. The same term standing alone,
+or in a derived relation over nested bound queries of one schema (`~/.cache/qti-pie/V39/probe/ice-min.ts`,
+`ice-nest.ts`), is refused GZ0225 "no greatest takes (timestamp, int8)" at its node, as it should be. With that one
+term typed (`g.greatest(g.epochMicros(at), …)`, tried in scratch, not kept) the ICE moves to the next such term,
+`presentPieces`'s `g.greatest(g.lower(during), at)` (`:1601`) under `PresentTime`. tsc lists 15 terms of this class in
+delivery.schema.ts (timestamp where an int8 is taken: lines 536, 604, 617, 928, 949, 995, 1208, 1232, 1380, 1420,
+1601, 1625, 2060, 2094, 2110). So two things: grizzle's defect is the placement (the engine should answer GZ0225 at the
+node); qti-pie's is the terms, the port's "delivery's instants are int8" class (61d03d19), each to be typed through
+`g.epochMicros` or its stored instant made int8. Until both, any installation holding delivery answers the ICE, the
+grader's six child-keyed puts among them.

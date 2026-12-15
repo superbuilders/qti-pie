@@ -5,11 +5,9 @@
  *
  * @module
  */
-import type { Sha256 } from "@bjornpagen/grizzle/run";
+import type * as gRun from "@bjornpagen/grizzle/run";
 import type { RecordedReply } from "@qti-pie/processing";
 import type { GraderReplyValue } from "#ledger/evaluations.ts";
-export * from "#ledger/evaluation-programs.schema.ts";
-
 /**
  * A grader's reply to a `rubric-score` demand, processing's `RecordedReply` of the two kinds it
  * takes: a level for each criterion, or a zero-check.
@@ -54,7 +52,7 @@ export const evaluationRowsOf = <const A extends object>(
     readonly application: A;
     readonly grader: string;
     readonly reply: RubricReply;
-    readonly request: Sha256;
+    readonly request: gRun.Sha256;
   }[],
 ) => ({
   feedbacks: replies.flatMap(({ application, reply }) => {

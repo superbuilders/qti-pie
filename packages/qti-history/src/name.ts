@@ -1,6 +1,6 @@
 /**
  * A key's document name: the one NCName every version of a key carries as its root's
- * `identifier` (`DocumentKey.name` of `#qti-history/schema.ts`), a function of the key's identifier
+ * `identifier` (`DocumentKey.name` of `#qti-history/schema.schema.ts`), a function of the key's identifier
  * alone, so the load and a live write name a key alike however it arrived, and two keys of a kind
  * share a name only where they share an identifier: the "Document key" law `(kind, name)` refuses
  * exactly the writes upstream refuses (beyond-qti-2 9d08345 `routes/assessment-items/write.ts`

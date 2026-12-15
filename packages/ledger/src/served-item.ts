@@ -13,7 +13,7 @@
  * typed, and the application decodes the post once at its boundary with plate's `PostedResponses`
  * (`@qti-pie/plate/codec`), reading nothing first. Nothing here decides what an item session takes
  * either: the database derives the control it is delivered under and whether it takes another
- * attempt (`#ledger/session-control.ts`), and every page of it shows what that derives, QTI 3.0.1's
+ * attempt (`#ledger/session-control.schema.ts`), and every page of it shows what that derives, QTI 3.0.1's
  * rule ({@link showingOf}, {@link reviewShowsOf}), so a host passes it through and decides nothing:
  * the item's solution and its correct responses exist only where that rule shows them
  * ({@link solutionOf}, {@link correctOf}).
@@ -25,7 +25,7 @@
  * @module
  */
 import { nameHexOf } from "@qti-pie/qti/qti/limits.ts";
-import { Sha256 } from "@bjornpagen/grizzle/run";
+import * as gRun from "@bjornpagen/grizzle/run";
 import { MediaStore } from "@qti-pie/qti/package/media.ts";
 import {
   acceptedItem,
@@ -103,7 +103,7 @@ import type { ValueRows } from "#ledger/value-cells.ts";
  * server reads a file's bytes from the application's `MediaStore`, never at its address.
  */
 export interface Host {
-  readonly mediaUrlOf: (digest: Sha256) => string;
+  readonly mediaUrlOf: (digest: gRun.Sha256) => string;
   readonly pciFrame: Pick<PciHostFacts, "digest" | "loader">;
 }
 
@@ -129,7 +129,7 @@ export interface ReviewShows {
 
 /**
  * The item-session control an item session is delivered under, as the database derives it
- * (`#ledger/session-control.ts` ItemSessionControl): a test member's its test's, by the nearest
+ * (`#ledger/session-control.schema.ts` ItemSessionControl): a test member's its test's, by the nearest
  * scope, an item stage's the one the application's decision states. `maxAttempts` is QTI's
  * `max-attempts`, 0 no limit; `showFeedback` and `showSolution` are QTI's show-feedback and
  * show-solution, which govern the feedback and the solution once the session closes, and
@@ -176,7 +176,7 @@ export interface SessionFacts {
 }
 
 /**
- * An item session's control as a read carries it, `#ledger/session-control.ts`
+ * An item session's control as a read carries it, `#ledger/session-control.schema.ts`
  * `sessionControlOf`'s row: the control, `open`, whether the session takes another attempt,
  * `attempts`, its counted attempts, `during`, whether it is a member of a simultaneous part of a
  * test sitting whose last part has not ended, and `left`, one row where its max-attempts leaves it
@@ -426,18 +426,18 @@ class StimulusNotRenderable extends Schema.TaggedError<StimulusNotRenderable>()(
 
 /**
  * A document as a read carries it, an item's or a stimulus's an item's refs name, the row
- * `@qti-pie/ledger/served-reads.ts` delivers: its package and its path, the files it names
+ * `@qti-pie/ledger/served-reads.schema.ts` delivers: its package and its path, the files it names
  * (pantry's `MediaReference` and `Media`), each by its path, the SHA-256 of its bytes and the media
  * type it is served as, and its text, pantry's `documentTextOf`.
  */
 export interface DocumentRead {
   readonly document: DocumentText;
   readonly files: readonly {
-    readonly digest: Sha256;
+    readonly digest: gRun.Sha256;
     readonly path: string;
     readonly type: string;
   }[];
-  readonly package: Sha256;
+  readonly package: gRun.Sha256;
   readonly path: string;
 }
 
@@ -538,7 +538,7 @@ const configurationsOf = (modules: PciModules): readonly string[] => {
  */
 const configurationText = Effect.fn("qti.item.pci.configuration")(function* configurationText(
   path: string,
-  digest: Sha256,
+  digest: gRun.Sha256,
 ) {
   yield* Effect.annotateCurrentSpan({ digest: digest.toHex(), path });
 
@@ -565,7 +565,7 @@ const configurationText = Effect.fn("qti.item.pci.configuration")(function* conf
 const servedAt = (
   host: Host,
   item: PackagePath,
-  digests: ReadonlyMap<string, Sha256>,
+  digests: ReadonlyMap<string, gRun.Sha256>,
   location: string,
 ): Option.Option<string> =>
   packagePathOf(item, location).pipe(
@@ -840,7 +840,7 @@ export type ServedRubric = RubricProps & { readonly supports: Supports };
  * the test, which outcome processing run once at the sitting's end does not serve (reading
  * `outcome-once-at-sitting-end`), so no value a block would print is read.
  *
- * @param rows The test's read (`testRowsOf`, `#ledger/served-reads.ts`), one only for a test whose
+ * @param rows The test's read (`testRowsOf`, `#ledger/served-reads.schema.ts`), one only for a test whose
  *   root or a part shows the candidate a rubric block.
  * @param settings What the sitting's application states of its candidate.
  * @param settings.readAloud Whether it reads aloud, which enables its supports (`supportsOf`).

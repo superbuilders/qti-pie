@@ -1749,7 +1749,7 @@ const foldedHead =
   (form: (a: Form, b: Form, meter: Meter) => Form | undefined): HeadForm =>
   (forms, _budget, meter) => {
     const [first, ...rest] = forms;
-    let folded = first;
+    let folded: Form | undefined = first;
     for (const next of rest) {
       folded = folded === undefined ? undefined : form(folded, next, meter);
     }

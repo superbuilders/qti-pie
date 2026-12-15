@@ -76,8 +76,8 @@ const bmpHigh = [0xd7ff, 0xe000, 0xfffd, 0xffff] as const;
 
 export const families = [
   {
-    name: "non-ASCII digits",
     alphabet: [...cps("0129-._aZ"), ...nonAsciiDigits],
+    name: "non-ASCII digits",
     patterns: [
       ["^\\d+$", "u"],
       ["^\\d{2}-\\d{7}$", "u"],
@@ -94,8 +94,8 @@ export const families = [
     ],
   },
   {
-    name: "line terminators",
     alphabet: [...cps("ab"), ...lineTerminators, ...otherSpace],
+    name: "line terminators",
     patterns: [
       ["^.*$", "u"],
       ["^.*$", "su"],
@@ -113,8 +113,8 @@ export const families = [
     ],
   },
   {
-    name: "anchors",
     alphabet: cps("abc\n"),
+    name: "anchors",
     patterns: [
       ["^a", "u"],
       ["a$", "u"],
@@ -144,8 +144,8 @@ export const families = [
     ],
   },
   {
-    name: "negated classes",
     alphabet: [...cps("aAz-]^\\"), ...supplementary, ...bmpHigh],
+    name: "negated classes",
     patterns: [
       ["^[^a]$", "u"],
       ["^[^a-z]+$", "u"],
@@ -163,8 +163,8 @@ export const families = [
     ],
   },
   {
-    name: "empty string",
     alphabet: cps("ab"),
+    name: "empty string",
     patterns: [
       ["", "u"],
       ["^$", "u"],
@@ -184,8 +184,8 @@ export const families = [
     ],
   },
   {
-    name: "escapes and literals",
     alphabet: [...cps("a.*+?()[]{}|/\\$^-é"), 0x7f, 0x08, 0x01, 0x1f600],
+    name: "escapes and literals",
     patterns: [
       ["^\\.\\*\\+\\?$", "u"],
       ["\\(\\)\\[\\]\\{\\}", "u"],
@@ -223,7 +223,7 @@ export const stringsOver = (character: Gen<number>, maxLength: number): Gen<stri
         [1, int(1, 0xd7ff)],
         [1, int(0xe000, 0x10ffff)],
       ]),
-      { min: 0, max: maxLength },
+      { max: maxLength, min: 0 },
     ),
     (points) => codePointsText(points),
   );
@@ -247,7 +247,7 @@ const spelled =
     if (spelling === 1 && c <= 0xff) {
       return `\\x${hex(c, 2)}`;
     }
-    if (spelling === 2 && c <= 0xffff && !Num.between(c, { minimum: 0xd800, maximum: 0xdfff })) {
+    if (spelling === 2 && c <= 0xffff && !Num.between(c, { maximum: 0xdfff, minimum: 0xd800 })) {
       return `\\u${hex(c, 4)}`;
     }
     if (spelling === 3) {
@@ -333,9 +333,9 @@ const admittedClass = (alphabet: Arr.NonEmptyReadonlyArray<number>): Gen<string>
     element(["\\d", "\\D", "\\w", "\\W"]),
   ]);
   return oneOf<string>([
-    map(array(item, { min: 1, max: 3 }), (items) => `[${Arr.join(items, "")}]`),
+    map(array(item, { max: 3, min: 1 }), (items) => `[${Arr.join(items, "")}]`),
     map(
-      array(map(element(alphabet), classChar), { min: 0, max: 3 }),
+      array(map(element(alphabet), classChar), { max: 3, min: 0 }),
       (points) => `[^${Arr.join(points, "")}]`,
     ),
   ]);
@@ -373,8 +373,8 @@ export const admittedPatternOver = (alphabet: Arr.NonEmptyReadonlyArray<number>)
   const flatDisjunction = (depth: number): Gen<string> =>
     map(
       array(
-        map(array(flatTerm(depth), { min: 0, max: 3 }), (terms) => Arr.join(terms, "")),
-        { min: 1, max: 3 },
+        map(array(flatTerm(depth), { max: 3, min: 0 }), (terms) => Arr.join(terms, "")),
+        { max: 3, min: 1 },
       ),
       (arms) => Arr.join(arms, "|"),
     );
@@ -392,8 +392,8 @@ export const admittedPatternOver = (alphabet: Arr.NonEmptyReadonlyArray<number>)
   const disjunction = (depth: number): Gen<string> =>
     map(
       array(
-        map(array(termAt(depth), { min: 0, max: 4 }), (terms) => Arr.join(terms, "")),
-        { min: 1, max: 3 },
+        map(array(termAt(depth), { max: 4, min: 0 }), (terms) => Arr.join(terms, "")),
+        { max: 3, min: 1 },
       ),
       (arms) => Arr.join(arms, "|"),
     );
@@ -420,8 +420,8 @@ export const admittedPatternOver = (alphabet: Arr.NonEmptyReadonlyArray<number>)
     ]);
   };
   const arm: Gen<string> = (source) =>
-    `${source.draw(armAnchor("^"))}${Arr.join(source.draw(array(termAt(0), { min: 0, max: 4 })), "")}${source.draw(armAnchor("$"))}`;
-  return map(array(arm, { min: 1, max: 3 }), (arms) => Arr.join(arms, "|"));
+    `${source.draw(armAnchor("^"))}${Arr.join(source.draw(array(termAt(0), { max: 4, min: 0 })), "")}${source.draw(armAnchor("$"))}`;
+  return map(array(arm, { max: 3, min: 1 }), (arms) => Arr.join(arms, "|"));
 };
 
 /**
@@ -431,8 +431,8 @@ const wholeSetGen =
   (alphabet: Arr.NonEmptyReadonlyArray<number>): Gen<RegexNode> =>
   (source) => {
     const picked = Arr.filter(alphabet, () => source.draw(int(0, 2)) === 0);
-    const cps = picked.length > 0 ? picked : [source.draw(element(alphabet))];
-    return set(charSet(Arr.map(cps, (cp): readonly [number, number] => [cp, cp])));
+    const members = picked.length > 0 ? picked : [source.draw(element(alphabet))];
+    return set(charSet(Arr.map(members, (cp): readonly [number, number] => [cp, cp])));
   };
 
 /**
@@ -450,8 +450,8 @@ export const wholeLanguageGen = (
   const inner = wholeLanguageGen(alphabet, depth - 1);
   return weighted<RegexNode>([
     [3, wholeSetGen(alphabet)],
-    [2, (source) => seq(source.draw(array(inner, { min: 1, max: 3 })))],
-    [2, (source) => builder.alt(source.draw(array(inner, { min: 2, max: 3 })))],
+    [2, (source) => seq(source.draw(array(inner, { max: 3, min: 1 })))],
+    [2, (source) => builder.alt(source.draw(array(inner, { max: 3, min: 2 })))],
     [
       2,
       (source) => {

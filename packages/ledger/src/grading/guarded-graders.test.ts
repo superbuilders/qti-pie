@@ -20,7 +20,7 @@ import { int } from "@bjornpagen/testing/gen";
 import type { Source } from "@bjornpagen/testing/source";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assertThat, setOf } from "@bjornpagen/testing/matcher";
-import { Sha256 } from "@bjornpagen/grizzle/run";
+import * as gRun from "@bjornpagen/grizzle/run";
 import { assert, describe, it } from "@effect/vitest";
 import { readXml } from "@qti-pie/crust/read.ts";
 import { gradeAnswer, processingSeed, rubricsOf } from "@qti-pie/processing";
@@ -32,14 +32,14 @@ import { digestOf, programCache } from "#ledger/grading/programs.ts";
 import type { DocumentKey } from "#ledger/grading/programs.ts";
 import { answersInOf, pendingMemberOf, takeOf } from "#ledger/grading/sitting-input.ts";
 import type { PendingRows } from "#ledger/grading/sitting-input.ts";
-import { operatorTagPrefix } from "#ledger/registry/operators.ts";
+import { operatorTagPrefix } from "#ledger/registry/operators.schema.ts";
 import { rowsOf } from "#ledger/value-cells.ts";
 
 /**
  * The essay's package, named as every package is, by the SHA-256 of its content (here of a fixed
  * text: the grader reads the name as a key and never the bytes it digests).
  */
-const packageName = Sha256.ofBytes(new TextEncoder().encode("package"));
+const packageName = gRun.Sha256.ofBytes(new TextEncoder().encode("package"));
 
 /**
  * A document the suite's programs read that it does not hold: the suite's defect.

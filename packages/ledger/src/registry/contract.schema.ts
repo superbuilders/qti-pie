@@ -1,4 +1,3 @@
-import type { cardinalities } from "#ledger/registry/contract.ts"
 
 /**
  * The base types and cardinalities a contract names, as QTI 3.0.1 spells them (ASI §4.5.3,

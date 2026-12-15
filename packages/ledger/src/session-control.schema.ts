@@ -15,7 +15,7 @@
  *   by the value of the completion-status built-in outcome variable"; any other's under
  *   max-attempts 0, "A value of 0 indicates no limit", and else while the attempts `numAttempts`
  *   counts are fewer than its max-attempts (Table 7.19.1); and none of a member whose part has
- *   ended (`#ledger/part-ends.ts`), since the end of its part is the "expected event, such as the
+ *   ended (`#ledger/part-ends.schema.ts`), since the end of its part is the "expected event, such as the
  *   end of a test" after which no attempt is taken (§4.6), its interactions disabled (§5.79). A
  *   session with no row is closed.
  * - **ItemStageSession** `(child, stage)`: each stage that serves an item session and is no test
@@ -37,7 +37,7 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema";
+import * as gSchema from "@bjornpagen/grizzle/schema";
 import { declaring, perLevel } from "#ledger/declaring.schema.ts";
 import type { SessionsLevel } from "#ledger/item-sessions.schema.ts";
 import { named } from "#ledger/laws.schema.ts";
@@ -61,7 +61,7 @@ export const sessionControlsOf = (ledger: SessionsLevel<string, AnyLearnerBindin
   const { ItemMode, ItemSession, MemberControl, StageControl, TestSession } = ledger.relations;
 
   /**
-   * Each item session of a member whose part has ended (`#ledger/part-ends.ts`): closed from its
+   * Each item session of a member whose part has ended (`#ledger/part-ends.schema.ts`): closed from its
    * part's end on, whatever its attempts.
    */
   const endedMembersQuery = endedMembersOf("endedMembers", ledger);
@@ -70,7 +70,7 @@ export const sessionControlsOf = (ledger: SessionsLevel<string, AnyLearnerBindin
   /**
    * Each item session's control: a member's from its test, an item stage's from its stage.
    */
-  const controls = g
+  const controls = gSchema
     .query("controls", ledger.layer)
     .rule((r) => {
       const { child, package: pkg, path, stage } = r.vars({ memberSession: ItemSession }).memberSession;
@@ -111,7 +111,7 @@ export const sessionControlsOf = (ledger: SessionsLevel<string, AnyLearnerBindin
         .project({
           allowReview,
           child,
-          maxAttempts: g.cast(g.int8, maxAttempts),
+          maxAttempts: gSchema.cast(gSchema.int8, maxAttempts),
           package: pkg,
           path,
           showFeedback,
@@ -120,7 +120,7 @@ export const sessionControlsOf = (ledger: SessionsLevel<string, AnyLearnerBindin
         });
     });
 
-  const ItemSessionControl = g.derivedRelation("ItemSessionControl", (r) => { const source = controls.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { allowReview: row.allowReview, child: row.child, maxAttempts: row.maxAttempts, package: row.package, path: row.path, showFeedback: row.showFeedback, showSolution: row.showSolution, stage: row.stage }).project({ allowReview: row.allowReview, child: row.child, maxAttempts: row.maxAttempts, package: row.package, path: row.path, showFeedback: row.showFeedback, showSolution: row.showSolution, stage: row.stage }) });
+  const ItemSessionControl = gSchema.derivedRelation("ItemSessionControl", (r) => { const source = controls.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { allowReview: row.allowReview, child: row.child, maxAttempts: row.maxAttempts, package: row.package, path: row.path, showFeedback: row.showFeedback, showSolution: row.showSolution, stage: row.stage }).project({ allowReview: row.allowReview, child: row.child, maxAttempts: row.maxAttempts, package: row.package, path: row.path, showFeedback: row.showFeedback, showSolution: row.showSolution, stage: row.stage }) });
 
   const countedQueries = countedAttemptsOf("controlCountedAttempts", ledger);
   const completedQuery = completedSessionsOf("controlCompletedSessions", ledger);
@@ -130,7 +130,7 @@ export const sessionControlsOf = (ledger: SessionsLevel<string, AnyLearnerBindin
   /**
    * Each item session's counted attempts, `numAttempts` after its last, where it has one.
    */
-  const counts = g.query("counts", ledger.layer).rule((r) => {
+  const counts = gSchema.query("counts", ledger.layer).rule((r) => {
     const { child, package: pkg, path, stage, at } = r.vars({ countedAttempt: counted }).countedAttempt;
 
     return r
@@ -139,7 +139,7 @@ export const sessionControlsOf = (ledger: SessionsLevel<string, AnyLearnerBindin
   });
 
   /** The rules of ItemSessionOpen, one per arm of its union. */
-const ItemSessionOpenRules = g
+const ItemSessionOpenRules = gSchema
       .query("ItemSessionOpenRules", ledger.layer)
       .rule((r) => {
         const { child, package: pkg, path, stage } = r.vars({ adaptiveSession: ItemSession }).adaptiveSession;
@@ -148,7 +148,7 @@ const ItemSessionOpenRules = g
           .atom(ItemSession, { child, package: pkg, path, stage })
           .atom(ItemMode, { adaptive: true, package: pkg, path })
           .select(
-            g.and(r.antijoin(completed, { child, package: pkg, path, stage }),
+            gSchema.and(r.antijoin(completed, { child, package: pkg, path, stage }),
             r.antijoin(endedMembers, { child, package: pkg, path, stage })),
           )
           .project({ child, package: pkg, path, stage });
@@ -161,7 +161,7 @@ const ItemSessionOpenRules = g
           .atom(ItemSession, { child, package: pkg, path, stage })
           .atom(controls.bind({}), { child, maxAttempts, package: pkg, path, stage })
           .select(
-            g.and(g.eq(maxAttempts, 0n),
+            gSchema.and(gSchema.eq(maxAttempts, 0n),
             r.antijoin(ItemMode, { adaptive: true, package: pkg, path }),
             r.antijoin(endedMembers, { child, package: pkg, path, stage })),
           )
@@ -173,7 +173,7 @@ const ItemSessionOpenRules = g
         return r
           .atom(ItemSession, { child, package: pkg, path, stage })
           .select(
-            g.and(r.antijoin(ItemMode, { adaptive: true, package: pkg, path }),
+            gSchema.and(r.antijoin(ItemMode, { adaptive: true, package: pkg, path }),
             r.antijoin(counted, { child, package: pkg, path, stage }),
             r.antijoin(endedMembers, { child, package: pkg, path, stage })),
           )
@@ -189,16 +189,16 @@ const ItemSessionOpenRules = g
           .atom(counts.bind({}), { child, counted: made, package: pkg, path, stage })
           .atom(controls.bind({}), { child, maxAttempts, package: pkg, path, stage })
           .select(
-            g.and(r.antijoin(ItemMode, { adaptive: true, package: pkg, path }),
+            gSchema.and(r.antijoin(ItemMode, { adaptive: true, package: pkg, path }),
             r.antijoin(endedMembers, { child, package: pkg, path, stage }),
-            g.lt(made, maxAttempts)),
+            gSchema.lt(made, maxAttempts)),
           )
           .project({ child, package: pkg, path, stage });
       })
 
-const ItemSessionOpen = g.derivedRelation("ItemSessionOpen", (r) => { const source = ItemSessionOpenRules.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { child: row.child, package: row.package, path: row.path, stage: row.stage }).project({ child: row.child, package: row.package, path: row.path, stage: row.stage }) });
+const ItemSessionOpen = gSchema.derivedRelation("ItemSessionOpen", (r) => { const source = ItemSessionOpenRules.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { child: row.child, package: row.package, path: row.path, stage: row.stage }).project({ child: row.child, package: row.package, path: row.path, stage: row.stage }) });
 
-  const ItemStageSession = g.derivedRelation(
+  const ItemStageSession = gSchema.derivedRelation(
     "ItemStageSession",
     (r) => {
       const { child, stage } = r.vars({ stageSession: ItemSession }).stageSession;
@@ -210,7 +210,7 @@ const ItemSessionOpen = g.derivedRelation("ItemSessionOpen", (r) => { const sour
     },
   );
 
-  const SittingStageControl = g.derivedRelation(
+  const SittingStageControl = gSchema.derivedRelation(
     "SittingStageControl",
     (r) => {
       const { child, stage } = r.vars({ controlledSitting: TestSession }).controlledSitting;
@@ -218,7 +218,7 @@ const ItemSessionOpen = g.derivedRelation("ItemSessionOpen", (r) => { const sour
       return r
         .atom(TestSession, { child, stage })
         .atom(StageControl, { child, stage })
-        .project({ child, held: g.bool.of(false), stage });
+        .project({ child, held: gSchema.bool.of(false), stage });
     },
   );
 
@@ -232,11 +232,11 @@ const ItemSessionOpen = g.derivedRelation("ItemSessionOpen", (r) => { const sour
   const laws = [
     named(
       "Item stage control",
-      g.inclusion("ItemStageSession_child_stage_in_StageControl_child_stage", g.hidden, g.on(ItemStageSession, (x) => [x.child, x.stage]), g.on(StageControl, (x) => [x.child, x.stage])),
+      gSchema.inclusion("ItemStageSession_child_stage_in_StageControl_child_stage", gSchema.hidden, gSchema.on(ItemStageSession, (x) => [x.child, x.stage]), gSchema.on(StageControl, (x) => [x.child, x.stage])),
     ),
     named(
       "Sitting control from its test",
-      g.tupleConstraint("Sitting_control_from_its_test", g.hidden, SittingStageControl, (c) => c.held),
+      gSchema.tupleConstraint("Sitting_control_from_its_test", gSchema.hidden, SittingStageControl, (c) => c.held),
     ),
   ] as const;
 
@@ -256,17 +256,17 @@ const ItemSessionOpen = g.derivedRelation("ItemSessionOpen", (r) => { const sour
 /**
  * The relations of the Delivery level, which an item session's read reads.
  */
-type DeliveryName = keyof DeliveryLevel<string, AnyLearnerBinding>["relations"] & string;
+type DeliveryName = Extract<keyof DeliveryLevel<string, AnyLearnerBinding>["relations"], string>;
 
 /**
  * An item session's key as a parent row carries it: its child, its sitting and its item, each a
  * term of the parent's attribute.
  */
 export type SessionKey = Readonly<{
-  child: g.Expr<DeliveryLevel<string, AnyLearnerBinding>["learner"]["type"]["ty"], never>;
-  package: g.Expr<(typeof PackageName)["ty"], never>;
-  path: g.Expr<(typeof EntryPath)["ty"], never>;
-  stage: g.Expr<(typeof SittingKey)["ty"], never>;
+  child: gSchema.Expr<DeliveryLevel<string, AnyLearnerBinding>["learner"]["type"]["ty"], never>;
+  package: gSchema.Expr<(typeof PackageName)["ty"], never>;
+  path: gSchema.Expr<(typeof EntryPath)["ty"], never>;
+  stage: gSchema.Expr<(typeof SittingKey)["ty"], never>;
 }>;
 
 /**
@@ -321,7 +321,7 @@ export const sessionControlOf = perLevel((delivery: DeliveryLevel<string, AnyLea
    * item-session-control settings in force", and an item stage's session, which has no test
    * session, have none.
    */
-  const duringSessions = g.query("duringSessions", delivery.layer).rule((r) => {
+  const duringSessions = gSchema.query("duringSessions", delivery.layer).rule((r) => {
     const { child, package: pkg, path, stage } = r.vars({ duringSession: ItemSessionControl }).duringSession;
     const { package: testPackage, path: test } = r.vars({ duringSitting: TestSession }).duringSitting;
     const { part } = r.vars({ duringMember: TestMember }).duringMember;
@@ -349,7 +349,7 @@ export const sessionControlOf = perLevel((delivery: DeliveryLevel<string, AnyLea
   /**
    * Each item session's counted attempts, where it has one.
    */
-  const counts = g.query("controlCounts", delivery.layer).rule((r) => {
+  const counts = gSchema.query("controlCounts", delivery.layer).rule((r) => {
     const { child, package: pkg, path, stage, at } = r.vars({ countedAttempt: CountedAttempt }).countedAttempt;
 
     return r
@@ -361,7 +361,7 @@ export const sessionControlOf = perLevel((delivery: DeliveryLevel<string, AnyLea
    * Each item session's counted attempts, one row a session, its two rules apart by a negation:
    * the attempts `numAttempts` counts, 0 before its first.
    */
-  const attemptCounts = g
+  const attemptCounts = gSchema
     .query("attemptCounts", delivery.layer)
     .rule((r) => {
       const { attempts, child, package: pkg, path, stage } = r.vars({ triedSession: counts.bind({}) }).triedSession;
@@ -376,7 +376,7 @@ export const sessionControlOf = perLevel((delivery: DeliveryLevel<string, AnyLea
       return r
         .atom(ItemSessionControl, { child, package: pkg, path, stage })
         .select(r.antijoin(CountedAttempt, { child, package: pkg, path, stage }))
-        .project({ attempts: g.int8.of(0n), child, package: pkg, path, stage });
+        .project({ attempts: gSchema.int8.of(0n), child, package: pkg, path, stage });
     });
 
   /**
@@ -388,7 +388,7 @@ export const sessionControlOf = perLevel((delivery: DeliveryLevel<string, AnyLea
    * @param session The session's key, its parent's attributes.
    * @returns The rows: at most one, its two rules disjoint by a negation.
    */
-  const leftOf = <N extends string, P extends g.ParamSpecs>(
+  const leftOf = <N extends string, P extends gSchema.ParamSpecs>(
     child: ChildRead<N | DeliveryName, P>,
     session: SessionKey,
   ) =>
@@ -399,13 +399,13 @@ export const sessionControlOf = perLevel((delivery: DeliveryLevel<string, AnyLea
         return r
           .atom(ItemSessionControl, { ...keyOf(session), maxAttempts })
           .select(
-            g.and(
-              g.gt(maxAttempts, 0n),
+            gSchema.and(
+              gSchema.gt(maxAttempts, 0n),
               r.antijoin(ItemMode, { adaptive: true, package: session.package, path: session.path }),
               r.antijoin(CountedAttempt, keyOf(session)),
             ),
           )
-          .project({ left: g.sub(maxAttempts, 0n) });
+          .project({ left: gSchema.sub(maxAttempts, 0n) });
       })
       .rule((r) => {
         const { maxAttempts } = r.vars({ triedLimit: ItemSessionControl }).triedLimit;
@@ -415,15 +415,15 @@ export const sessionControlOf = perLevel((delivery: DeliveryLevel<string, AnyLea
           .atom(ItemSessionControl, { ...keyOf(session), maxAttempts })
           .atom(counts.bind({}), { ...keyOf(session), attempts })
           .select(
-            g.and(
-              g.gt(maxAttempts, 0n),
+            gSchema.and(
+              gSchema.gt(maxAttempts, 0n),
               r.antijoin(ItemMode, { adaptive: true, package: session.package, path: session.path }),
             ),
           )
-          .project({ left: g.sub(maxAttempts, attempts) });
+          .project({ left: gSchema.sub(maxAttempts, attempts) });
       });
 
-  const built = <N extends string, P extends g.ParamSpecs>(
+  const built = <N extends string, P extends gSchema.ParamSpecs>(
     child: ChildRead<N | DeliveryName, P>,
     session: SessionKey,
   ) =>
@@ -454,7 +454,7 @@ export const sessionControlOf = perLevel((delivery: DeliveryLevel<string, AnyLea
             showSolution,
           });
       })
-      .nest({ left: (left) => leftOf(left, session) }, g.many);
+      .nest({ left: (left) => leftOf(left, session) }, gSchema.many);
 
   return declaring(built, [duringSessions, counts, attemptCounts]);
 });

@@ -1,5 +1,5 @@
 /**
- * The reads an item is opened from, `@qti-pie/ledger/served-reads.ts`: an item document of the
+ * The reads an item is opened from, `@qti-pie/ledger/served-reads.schema.ts`: an item document of the
  * database with what opening it reads ({@link itemRowsOf}), a test document with what opening its
  * rubric reads ({@link testRowsOf}), the files a document names that the application serves, a
  * read-aloud recording among them, and the stimuli an item's refs name, each with its own. Each is
@@ -12,7 +12,7 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema";
+import * as gSchema from "@bjornpagen/grizzle/schema";
 import { documentTextOf } from "@qti-pie/qti/export/text.schema.ts";
 import type { EntryPath, PackageName } from "@qti-pie/qti/qti/limits.schema.ts";
 import { Document, Media, MediaReference } from "@qti-pie/qti/qti/package.schema.ts";
@@ -27,8 +27,8 @@ import { rubricRowsOf } from "#ledger/rubrics.schema.ts";
  * read a document's read is nested in.
  */
 export interface DocumentInput {
-  readonly package: g.Expr<(typeof PackageName)["ty"], never>;
-  readonly path: g.Expr<(typeof EntryPath)["ty"], never>;
+  readonly package: gSchema.Expr<(typeof PackageName)["ty"], never>;
+  readonly path: gSchema.Expr<(typeof EntryPath)["ty"], never>;
 }
 
 /**
@@ -67,7 +67,7 @@ type ServedName =
  */
 export const filesOf =
   <N extends string, P>(document: DocumentInput) =>
-  (r: Parameters<g.RuleBody<N | "Media" | "MediaReference", P, object>>[0]) => {
+  (r: Parameters<gSchema.RuleBody<N | "Media" | "MediaReference", P, object>>[0]) => {
     const { target } = r.vars({ named: MediaReference }).named;
     const { mediaDigest, mediaType } = r.vars({ served: Media }).served;
 
@@ -93,7 +93,7 @@ export const filesOf =
  *   content must be supplied in the same context for each of the Assessment Items that make use of
  *   it".
  */
-export const stimuliOf = <N extends string, P extends g.ParamSpecs>(
+export const stimuliOf = <N extends string, P extends gSchema.ParamSpecs>(
   child: ChildRead<N | ServedName, P>,
   item: DocumentInput,
 ) =>
@@ -109,7 +109,7 @@ export const stimuliOf = <N extends string, P extends g.ParamSpecs>(
           path: item.path,
           target,
         })
-        .select(g.eq(pkg, item.package))
+        .select(gSchema.eq(pkg, item.package))
         .project({ package: pkg, path: target });
     })
     .nest(
@@ -117,7 +117,7 @@ export const stimuliOf = <N extends string, P extends g.ParamSpecs>(
         document: (read, stimulus) => read.rule(documentTextOf(stimulus)),
         files: (read, stimulus) => read.rule(filesOf(stimulus)),
       },
-      g.many,
+      gSchema.many,
     );
 
 /**
@@ -132,7 +132,7 @@ export const stimuliOf = <N extends string, P extends g.ParamSpecs>(
  * @param item The item document's key.
  * @returns The item's read, a nested relation of at most one row its parent states `g.many`.
  */
-export const itemRowsOf = <N extends string, P extends g.ParamSpecs>(
+export const itemRowsOf = <N extends string, P extends gSchema.ParamSpecs>(
   child: ChildRead<N | ServedName, P>,
   item: DocumentInput,
 ) =>
@@ -142,7 +142,7 @@ export const itemRowsOf = <N extends string, P extends g.ParamSpecs>(
 
       return r
         .atom(Document, { identifier, package: pkg, path, root: "item" })
-        .select(g.and(g.eq(pkg, item.package), g.eq(path, item.path)))
+        .select(gSchema.and(gSchema.eq(pkg, item.package), gSchema.eq(path, item.path)))
         .project({ identifier, package: pkg, path });
     })
     .nest(
@@ -152,7 +152,7 @@ export const itemRowsOf = <N extends string, P extends g.ParamSpecs>(
         rubrics: (read, found) => rubricRowsOf(read, found),
         stimuli: (read, found) => stimuliOf(read, found),
       },
-      g.many,
+      gSchema.many,
     );
 
 /**
@@ -173,7 +173,7 @@ export const itemRowsOf = <N extends string, P extends g.ParamSpecs>(
  * @returns The test's read, a nested relation of at most one row, none for a test that shows the
  *   candidate no rubric block.
  */
-export const testRowsOf = <N extends string, P extends g.ParamSpecs>(
+export const testRowsOf = <N extends string, P extends gSchema.ParamSpecs>(
   child: ChildRead<N | ServedName, P>,
   test: DocumentInput,
 ) =>
@@ -184,7 +184,7 @@ export const testRowsOf = <N extends string, P extends g.ParamSpecs>(
       return r
         .atom(TestRoot, { package: pkg, path, start })
         .atom(RubricBlockView, { package: pkg, path, scope: start, view: "candidate" })
-        .select(g.and(g.eq(pkg, test.package), g.eq(path, test.path)))
+        .select(gSchema.and(gSchema.eq(pkg, test.package), gSchema.eq(path, test.path)))
         .project({ package: pkg, path });
     })
     .rule((r) => {
@@ -193,7 +193,7 @@ export const testRowsOf = <N extends string, P extends g.ParamSpecs>(
       return r
         .atom(TestPart, { package: pkg, path, start })
         .atom(RubricBlockView, { package: pkg, path, scope: start, view: "candidate" })
-        .select(g.and(g.eq(pkg, test.package), g.eq(path, test.path)))
+        .select(gSchema.and(gSchema.eq(pkg, test.package), gSchema.eq(path, test.path)))
         .project({ package: pkg, path });
     })
     .nest(
@@ -201,5 +201,5 @@ export const testRowsOf = <N extends string, P extends g.ParamSpecs>(
         document: (read, found) => read.rule(documentTextOf(found)),
         files: (read, found) => read.rule(filesOf(found)),
       },
-      g.many,
+      gSchema.many,
     );

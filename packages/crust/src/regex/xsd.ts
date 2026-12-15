@@ -290,7 +290,7 @@ class Reader {
   }
 
   #malformed(offset: number, construct: string, message: string): Failure {
-    return new Failure({ reason: "MalformedDescription", offset, construct, message });
+    return new Failure({ construct, message, offset, reason: "MalformedDescription" });
   }
 
   /**
@@ -309,7 +309,7 @@ class Reader {
         );
       }
     }
-    let open: Group = { kind: "pattern", arms: [], terms: [] };
+    let open: Group = { arms: [], kind: "pattern", terms: [] };
     for (let c = this.#peek(0); c !== undefined; c = this.#peek(0)) {
       if (c === cp("|")) {
         this.#pos += 1;
@@ -323,7 +323,7 @@ class Reader {
             "(? opens a group XML Schema does not have (non-capturing, look-around, named or with flags); write a plain (…) group",
           );
         }
-        open = { kind: "group", at: this.#pos, outer: open, arms: [], terms: [] };
+        open = { arms: [], at: this.#pos, kind: "group", outer: open, terms: [] };
         this.#pos += 1;
       } else if (c === cp(")")) {
         if (open.kind === "pattern") {
@@ -558,7 +558,7 @@ class Reader {
     if (negated) {
       this.#pos += 1;
     }
-    return { at, negated, members: [], escapes: [], stands };
+    return { at, escapes: [], members: [], negated, stands };
   }
 
   /**
@@ -581,7 +581,7 @@ class Reader {
     }
     const end = this.#peek(1);
     if (!this.#is("-", 0) || end === undefined || end === cp("]") || end === cp("[")) {
-      return { kind: "range", interval: [first.point, first.point] };
+      return { interval: [first.point, first.point], kind: "range" };
     }
     if (end === cp("-")) {
       throw this.#malformed(
@@ -606,7 +606,7 @@ class Reader {
         "this range runs from a higher code point to a lower one; write its lower end first",
       );
     }
-    return { kind: "range", interval: [first.point, last.point] };
+    return { interval: [first.point, last.point], kind: "range" };
   }
 
   /**
@@ -632,11 +632,11 @@ class Reader {
     const c = this.#peek(0);
     const bounds =
       c === cp("?")
-        ? { min: 0, max: 1 }
+        ? { max: 1, min: 0 }
         : c === cp("*")
-          ? { min: 0, max: "unbounded" as const }
+          ? { max: "unbounded" as const, min: 0 }
           : c === cp("+")
-            ? { min: 1, max: "unbounded" as const }
+            ? { max: "unbounded" as const, min: 1 }
             : c === cp("{")
               ? this.#counts()
               : undefined;
@@ -702,8 +702,8 @@ class Reader {
       );
     }
     return {
-      min: countOf(min),
       max: most.kind === "bounded" ? countOf(most.numeral) : "unbounded",
+      min: countOf(min),
     };
   }
 

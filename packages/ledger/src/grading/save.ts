@@ -6,7 +6,7 @@
  * at its submit, and a sitting whose saves the ledger holds can always end: its submit and its
  * answers are refused for tier (b) alone, where `validate-responses` asks.
  *
- * Its read is the answer's (`#ledger/grading/reads.ts` answerInputsOf: the member's item
+ * Its read is the answer's (`#ledger/grading/reads.schema.ts` answerInputsOf: the member's item
  * session, its attempts, take and context), and its write the save's (`saveTestItem`), fed only by
  * {@link saveParamsOf}. History's carry of a draft is a save the carry makes, through this shell
  * over its own handles.

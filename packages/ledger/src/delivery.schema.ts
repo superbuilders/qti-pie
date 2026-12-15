@@ -1,5 +1,5 @@
 import { NavigationMode } from "@qti-pie/qti/qti/rosters.schema.ts";
-import * as g from "@bjornpagen/grizzle/schema"
+import * as gSchema from "@bjornpagen/grizzle/schema";
 import { type Declaration, layerName, levelOver } from "@qti-pie/qti/level.schema.ts"
 import { catSessionLawsOf } from "#ledger/cat-session-laws.schema.ts"
 import { gradedLawsOf } from "#ledger/graded-laws.schema.ts"
@@ -19,7 +19,7 @@ import { testLawsOf } from "#ledger/test-laws.schema.ts"
  * InFlightGrace: how long after a timed part's run-out a response may still arrive, by the
  * database's stamp, in microseconds, ten seconds. The database is the clock: what arrives by the
  * run-out and this grace is admitted, the latest save winning, and what arrives after it is
- * refused, so the end submits the latest save admitted (`#ledger/sitting-queries.ts`, the close
+ * refused, so the end submits the latest save admitted (`#ledger/sitting-queries.schema.ts`, the close
  * rule); the browser's reading `given` (`BrowserReading`) is evidence and admits nothing.
  * allow-late-submission refuses "a candidate's response that is beyond the max-time" (Table
  * 7.40.3); a response the candidate made within it and still in flight is no such response, and the
@@ -47,21 +47,21 @@ export const dayMicros = 86_400_000_000n;
 
 export const LastBeacon = named(
   "Last beacon",
-  g.checkedRefinement("LastBeacon", g.int8, (t) => g.between(t, -1n, clockTop - 1n)),
+  gSchema.checkedRefinement("LastBeacon", gSchema.int8, (t) => gSchema.between(t, -1n, clockTop - 1n)),
 );
 
 export const PieceStart = named(
   "Piece start",
-  g.checkedRefinement("PieceStart", g.int8, (t) => g.between(t, 0n, 2n ** 63n - 1n)),
+  gSchema.checkedRefinement("PieceStart", gSchema.int8, (t) => gSchema.between(t, 0n, 2n ** 63n - 1n)),
 );
 
 export const PieceEnd = named(
   "Piece end",
-  g.checkedRefinement("PieceEnd", g.int8, (t) => g.between(t, -(2n ** 63n), clockTop - 1n)),
+  gSchema.checkedRefinement("PieceEnd", gSchema.int8, (t) => gSchema.between(t, -(2n ** 63n), clockTop - 1n)),
 );
 
 /**
- * The delivery level over the ledger, above its derived item sessions (`#ledger/item-sessions.ts`):
+ * The delivery level over the ledger, above its derived item sessions (`#ledger/item-sessions.schema.ts`):
  * `${root}_sessions`, then `${root}_delivery` over it, so one factory serves every installation
  * that composes it.
  *
@@ -114,20 +114,20 @@ export const deliveryOf = <const Root extends string, const Learner extends AnyL
 
   /**
    * A sitting's parts in turn and their ends, and the sitting's end, its last part's
-   * (`#ledger/part-ends.ts`).
+   * (`#ledger/part-ends.schema.ts`).
    */
   const parts = partEndsOf(ledger);
   const { sittingEnds } = parts;
 
   /**
-   * Each presentation made while its part was open (`#ledger/part-ends.ts`): what the linear laws
+   * Each presentation made while its part was open (`#ledger/part-ends.schema.ts`): what the linear laws
    * read, so a presentation after its part's end is refused by "Ended part never presented" alone.
    */
   const openPresented = openPresentationsOf("openPresented", ledger);
 
   /**
    * Each item session's control, a member's from its test and an item stage's from its stage, and
-   * whether it takes another attempt (`#ledger/session-control.ts`).
+   * whether it takes another attempt (`#ledger/session-control.schema.ts`).
    */
   const sessionControls = sessionControlsOf(ledger);
 
@@ -163,7 +163,7 @@ export const deliveryOf = <const Root extends string, const Learner extends AnyL
    *   the processing can await, never on an interaction's kind: a pool item that is machine-scored
    *   by its own processing is delivered whatever it holds.
    */
-  const undeliveredTests = g
+  const undeliveredTests = gSchema
     .query("undeliveredTests", ledger.layer)
     .rule((r) => {
       const { package: pkg, path } = r.vars({ undeliveredTest: UndeliverableTest }).undeliveredTest;
@@ -200,7 +200,7 @@ export const deliveryOf = <const Root extends string, const Learner extends AnyL
    * `TestMember`): what "Recorded at its item" holds to an item that holds an application of a
    * recorded class (`RecordedItem`).
    */
-  const RecordedRefItem = g.derivedRelation(
+  const RecordedRefItem = gSchema.derivedRelation(
     "RecordedRefItem",
     (r) => {
       const { package: pkg, path, start } = r.vars({ statedRecorded: RecordedItemRef }).statedRecorded;
@@ -213,7 +213,7 @@ export const deliveryOf = <const Root extends string, const Learner extends AnyL
     },
   );
 
-  const DeliveredTest = g.derivedRelation(
+  const DeliveredTest = gSchema.derivedRelation(
     "DeliveredTest",
     (r) => {
       const { package: pkg, path } = r.vars({ test: TestRoot }).test;
@@ -232,14 +232,14 @@ export const deliveryOf = <const Root extends string, const Learner extends AnyL
    * no end yet; it is read only from recorded instants, never the clock, so a read of a sitting is
    * a function of its facts.
    */
-  const presentedSpans = g.query("presentedSpans", ledger.layer).rule((r) => {
+  const presentedSpans = gSchema.query("presentedSpans", ledger.layer).rule((r) => {
     const { child, stage, at, k, package: pkg, path } = r.vars({ spanPresented: TestPresented }).spanPresented;
     const { at: next } = r.vars({ spanNext: TestMoment }).spanNext;
 
     return r
       .atom(TestPresented, { at, child, k, package: pkg, path, stage })
       .atom(TestMoment, { at: next, child, stage })
-      .select(g.gt(next, at))
+      .select(gSchema.gt(next, at))
       .project({ at, child, end: r.min(next), k, package: pkg, path, stage });
   });
 
@@ -247,7 +247,7 @@ export const deliveryOf = <const Root extends string, const Learner extends AnyL
    * Each response snapshot of a sitting's item session, with its stage: a save or an attempt, the
    * candidate's or the end's.
    */
-  const testSnapshots = g.query("testSnapshots", ledger.layer).rule((r) => {
+  const testSnapshots = gSchema.query("testSnapshots", ledger.layer).rule((r) => {
     const { child, package: pkg, path, stage, at } = r.vars({ testSnapshot: ResponseSnapshot }).testSnapshot;
 
     return r
@@ -256,7 +256,7 @@ export const deliveryOf = <const Root extends string, const Learner extends AnyL
       .project({ at, child, package: pkg, path, stage });
   });
 
-  const TestSnapshot = g.derivedRelation("TestSnapshot", (r) => { const source = testSnapshots.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { at: row.at, child: row.child, package: row.package, path: row.path, stage: row.stage }).project({ at: row.at, child: row.child, package: row.package, path: row.path, stage: row.stage }) });
+  const TestSnapshot = gSchema.derivedRelation("TestSnapshot", (r) => { const source = testSnapshots.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { at: row.at, child: row.child, package: row.package, path: row.path, stage: row.stage }).project({ at: row.at, child: row.child, package: row.package, path: row.path, stage: row.stage }) });
 
   /**
    * Each response snapshot of a sitting inside one of its candidate sessions, with that session's
@@ -265,7 +265,7 @@ export const deliveryOf = <const Root extends string, const Learner extends AnyL
    * candidate session's the sitting's, so they compare as readings of one database clock (<=),
    * never as one clock's order; the end's attempts share the end's instant.
    */
-  const sessionSnapshots = g
+  const sessionSnapshots = gSchema
     .query("sessionSnapshots", ledger.layer)
     .rule((r) => {
       const { child, stage, package: pkg, path, at } = r.vars({ openSnapshot: testSnapshots.bind({}) }).openSnapshot;
@@ -275,7 +275,7 @@ export const deliveryOf = <const Root extends string, const Learner extends AnyL
         .atom(testSnapshots.bind({}), { at, child, package: pkg, path, stage })
         .atom(TestVisit, { at: began, child, k, stage })
         .select(
-          g.and(g.le(began, at),
+          gSchema.and(gSchema.le(began, at),
           r.antijoin(TestSuspension, { child, k, stage }),
           r.antijoin(sittingEnds.bind({}), { child, stage })),
         )
@@ -290,7 +290,7 @@ export const deliveryOf = <const Root extends string, const Learner extends AnyL
         .atom(testSnapshots.bind({}), { at, child, package: pkg, path, stage })
         .atom(TestVisit, { at: began, child, k, stage })
         .atom(TestSuspension, { at: suspended, child, k, stage })
-        .select(g.and(g.le(began, at), g.le(at, suspended)))
+        .select(gSchema.and(gSchema.le(began, at), gSchema.le(at, suspended)))
         .project({ at, began, child, k, package: pkg, path, stage });
     })
     .rule((r) => {
@@ -302,24 +302,24 @@ export const deliveryOf = <const Root extends string, const Learner extends AnyL
         .atom(testSnapshots.bind({}), { at, child, package: pkg, path, stage })
         .atom(TestVisit, { at: began, child, k, stage })
         .atom(sittingEnds.bind({}), { at: end, child, k, stage })
-        .select(g.and(g.le(began, at), g.le(at, end)))
+        .select(gSchema.and(gSchema.le(began, at), gSchema.le(at, end)))
         .project({ at, began, child, k, package: pkg, path, stage });
     });
 
-  const SessionSnapshot = g.derivedRelation("SessionSnapshot", (r) => { const source = sessionSnapshots.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { at: row.at, began: row.began, child: row.child, k: row.k, package: row.package, path: row.path, stage: row.stage }).project({ at: row.at, began: row.began, child: row.child, k: row.k, package: row.package, path: row.path, stage: row.stage }) });
+  const SessionSnapshot = gSchema.derivedRelation("SessionSnapshot", (r) => { const source = sessionSnapshots.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { at: row.at, began: row.began, child: row.child, k: row.k, package: row.package, path: row.path, stage: row.stage }).project({ at: row.at, began: row.began, child: row.child, k: row.k, package: row.package, path: row.path, stage: row.stage }) });
 
   /**
    * Each candidate session's last sign of presence, by its instant in microseconds on the
    * database's clock: the last sign of its last presence window ({@link PresenceSessionLast}, one
    * microsecond before the window's end, a window being `[first, last + 1 µs)`), or its start where
    * it holds none, two key probes. Every sign of presence takes one rule (a beacon, an entry, a
-   * resumption, a presentation, a save and an answer, `#ledger/sitting-programs.ts` presenceAt),
+   * resumption, a presentation, a save and an answer, `#ledger/sitting-programs.schema.ts` presenceAt),
    * and a window lies in its session ("Window in its session"). A session is charged up to its last
    * sign: the time after it, a closed tab's or a lost connection's, is no time the candidate used
    * (H10), and an end is no sign, so an administration's end of an abandoned sitting charges
    * nothing past the candidate's last sign.
    */
-  const lastPresences = g
+  const lastPresences = gSchema
     .query("lastPresences", ledger.layer)
     .rule((r) => {
       const { child, stage, k } = r.vars({ signedVisit: TestVisit }).signedVisit;
@@ -331,7 +331,7 @@ export const deliveryOf = <const Root extends string, const Learner extends AnyL
         .atom(PresenceSessionLast, { child, k, n, stage })
         .atom(Presence, { child, during, n, stage })
         .project({
-          at: g.cast(g.int8, g.sub(g.upper(during), 1n)),
+          at: gSchema.cast(gSchema.int8, gSchema.sub(gSchema.upper(during), 1n)),
           child,
           k,
           stage,
@@ -343,14 +343,14 @@ export const deliveryOf = <const Root extends string, const Learner extends AnyL
       return r
         .atom(TestVisit, { at, child, k, stage })
         .select(r.antijoin(PresenceSessionLast, { child, k, stage }))
-        .project({ at: at, child, k, stage });
+        .project({ at: gSchema.epochMicros(at), child, k, stage });
     });
 
   /**
    * Each member's part, by its test and its item, its package and its document, as distinct values,
    * which a fold binds whole: a test names an item once (pantry's TestMember).
    */
-  const memberParts = g.query("memberParts", ledger.layer).rule((r) => {
+  const memberParts = gSchema.query("memberParts", ledger.layer).rule((r) => {
     const { document, itemPackage, package: pkg, part, path } = r.vars({ memberPart: SittingMember }).memberPart;
 
     return r
@@ -366,7 +366,7 @@ export const deliveryOf = <const Root extends string, const Learner extends AnyL
    * limits relate to the durations of all the item sessions plus any other time spent navigating
    * that part of the test" (§7.40).
    */
-  const timedParts = g
+  const timedParts = gSchema
     .query("timedParts", ledger.layer)
     .rule((r) => {
       const { package: pkg, path, start: part } = r.vars({ ownLimitPart: TestPart }).ownLimitPart;
@@ -379,13 +379,13 @@ export const deliveryOf = <const Root extends string, const Learner extends AnyL
     })
     .rule((r) => {
       const { package: pkg, path, start: part } = r.vars({ rootLimitPart: TestPart }).rootLimitPart;
-      const { start: root } = r.vars({ rootLimitTest: TestRoot }).rootLimitTest;
+      const { start: testRoot } = r.vars({ rootLimitTest: TestRoot }).rootLimitTest;
       const { seconds } = r.vars({ rootLimit: MaxTime }).rootLimit;
 
       return r
         .atom(TestPart, { package: pkg, path, start: part })
-        .atom(TestRoot, { package: pkg, path, start: root })
-        .atom(MaxTime, { package: pkg, path, scope: root, seconds })
+        .atom(TestRoot, { package: pkg, path, start: testRoot })
+        .atom(MaxTime, { package: pkg, path, scope: testRoot, seconds })
         .project({ package: pkg, part, path, seconds });
     });
 
@@ -393,7 +393,7 @@ export const deliveryOf = <const Root extends string, const Learner extends AnyL
    * Each timed part of a sitting's test ({@link timedParts}), by the sitting and the part's place,
    * with its `max-time` in seconds.
    */
-  const timedSittingParts = g.query("timedSittingParts", ledger.layer).rule((r) => {
+  const timedSittingParts = gSchema.query("timedSittingParts", ledger.layer).rule((r) => {
     const { child, stage, package: pkg, path } = r.vars({ timedSitting: TestSession }).timedSitting;
     const { part, seconds } = r.vars({ timedSittingPart: timedParts.bind({}) }).timedSittingPart;
 
@@ -403,7 +403,7 @@ export const deliveryOf = <const Root extends string, const Learner extends AnyL
       .project({ child, part, seconds, stage });
   });
 
-  const TimedSittingPart = g.derivedRelation("TimedSittingPart", (r) => { const source = timedSittingParts.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { child: row.child, part: row.part, seconds: row.seconds, stage: row.stage }).project({ child: row.child, part: row.part, seconds: row.seconds, stage: row.stage }) });
+  const TimedSittingPart = gSchema.derivedRelation("TimedSittingPart", (r) => { const source = timedSittingParts.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { child: row.child, part: row.part, seconds: row.seconds, stage: row.stage }).project({ child: row.child, part: row.part, seconds: row.seconds, stage: row.stage }) });
 
   /**
    * Each part of a test with a minimum time, by its place, with the `min-time` that bounds it, in
@@ -412,7 +412,7 @@ export const deliveryOf = <const Root extends string, const Learner extends AnyL
    * part's minimum is the standard time, never scaled: a candidate's additional testing time
    * extends the maximum alone (AfA PNP 3.0 Table 4.1.20; spec reading `min-time-floor`).
    */
-  const minimumParts = g
+  const minimumParts = gSchema
     .query("minimumParts", ledger.layer)
     .rule((r) => {
       const { package: pkg, path, start: part } = r.vars({ ownMinimumPart: TestPart }).ownMinimumPart;
@@ -425,13 +425,13 @@ export const deliveryOf = <const Root extends string, const Learner extends AnyL
     })
     .rule((r) => {
       const { package: pkg, path, start: part } = r.vars({ rootMinimumPart: TestPart }).rootMinimumPart;
-      const { start: root } = r.vars({ rootMinimumTest: TestRoot }).rootMinimumTest;
+      const { start: testRoot } = r.vars({ rootMinimumTest: TestRoot }).rootMinimumTest;
       const { seconds } = r.vars({ rootMinimum: MinTime }).rootMinimum;
 
       return r
         .atom(TestPart, { package: pkg, path, start: part })
-        .atom(TestRoot, { package: pkg, path, start: root })
-        .atom(MinTime, { package: pkg, path, scope: root, seconds })
+        .atom(TestRoot, { package: pkg, path, start: testRoot })
+        .atom(MinTime, { package: pkg, path, scope: testRoot, seconds })
         .project({ package: pkg, part, path, seconds });
     });
 
@@ -443,7 +443,7 @@ export const deliveryOf = <const Root extends string, const Learner extends AnyL
    * the part, which the fold proves (grizzle keys a derived relation by what its definition proves,
    * and a union of the two scopes proves none), each folding the one `min-time` its part has.
    */
-  const sittingMinimums = g.query("sittingMinimums", ledger.layer).rule((r) => {
+  const sittingMinimums = gSchema.query("sittingMinimums", ledger.layer).rule((r) => {
     const { child, stage, package: pkg, path } = r.vars({ minimumSitting: TestSession }).minimumSitting;
     const { part, seconds } = r.vars({ minimumPart: minimumParts.bind({}) }).minimumPart;
 
@@ -452,17 +452,16 @@ export const deliveryOf = <const Root extends string, const Learner extends AnyL
       .atom(minimumParts.bind({}), { package: pkg, part, path, seconds })
       .project({
         child,
-        micros: r.max(g.mul(g.cast(g.numeric, seconds), 1_000_000n)),
+        micros: r.max(gSchema.mul(gSchema.cast(gSchema.numeric, seconds), 1_000_000n)),
         part,
         stage,
       });
   });
 
-  // PENDING(N-SURFACE inferred heads, Tue 16:00Z): sittingMinimums.micros computed, refused GZ0108 until then.
-  const PartMinimum = g.derivedRelation("PartMinimum", (r) => { const source = sittingMinimums.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { child: row.child, micros: row.micros, part: row.part, stage: row.stage }).project({ child: row.child, micros: row.micros, part: row.part, stage: row.stage }) });
+  const PartMinimum = gSchema.derivedRelation("PartMinimum", (r) => { const source = sittingMinimums.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { child: row.child, micros: row.micros, part: row.part, stage: row.stage }).project({ child: row.child, micros: row.micros, part: row.part, stage: row.stage }) });
 
   /** The rules of PartAllowance, one per arm of its union. */
-const PartAllowanceRules = g
+const PartAllowanceRules = gSchema
       .query("PartAllowanceRules", ledger.layer)
       .rule((r) => {
         const { child, stage, part } = r.vars({ budgetAllowance: PartBudget }).budgetAllowance;
@@ -475,17 +474,17 @@ const PartAllowanceRules = g
         return r.atom(PartUnlimited, { child, part, stage }).project({ child, part, stage });
       })
 
-/**
+  /**
    * Each sitting's part the application stated an allowance of: its applied limit (`PartBudget`)
    * or the candidate's unlimited time (`PartUnlimited`), by the sitting and the part's place.
    */
-  const PartAllowance = g.derivedRelation("PartAllowance", (r) => { const source = PartAllowanceRules.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { child: row.child, part: row.part, stage: row.stage }).project({ child: row.child, part: row.part, stage: row.stage }) });
+  const PartAllowance = gSchema.derivedRelation("PartAllowance", (r) => { const source = PartAllowanceRules.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { child: row.child, part: row.part, stage: row.stage }).project({ child: row.child, part: row.part, stage: row.stage }) });
 
   /**
    * Each sitting's part with both an applied limit and the unlimited grant, which "One budget a
    * part" refuses: AfA PNP 3.0 Table 5.6, "Only one of the available options can be selected".
    */
-  const BudgetTwice = g.derivedRelation(
+  const BudgetTwice = gSchema.derivedRelation(
     "BudgetTwice",
     (r) => {
       const { child, stage, part, micros } = r.vars({ twiceBudget: PartBudget }).twiceBudget;
@@ -502,8 +501,7 @@ const PartAllowanceRules = g
    * is time "the user will be allowed" in addition (AfA PNP 3.0 Table 4.1.20), so the limit is
    * never below it.
    */
-  // PENDING(N-SURFACE inferred heads, Tue 16:00Z): BudgetFloor.floor computed, refused GZ0108 until then.
-  const BudgetFloor = g.derivedRelation(
+  const BudgetFloor = gSchema.derivedRelation(
     "BudgetFloor",
     (r) => {
       const { child, stage, part, micros } = r.vars({ flooredBudget: PartBudget }).flooredBudget;
@@ -514,7 +512,7 @@ const PartAllowanceRules = g
         .atom(timedSittingParts.bind({}), { child, part, seconds, stage })
         .project({
           child,
-          floor: g.mul(g.cast(g.numeric, seconds), 1_000_000n),
+          floor: gSchema.mul(gSchema.cast(gSchema.numeric, seconds), 1_000_000n),
           micros,
           part,
           stage,
@@ -524,18 +522,18 @@ const PartAllowanceRules = g
 
   /**
    * Each ended part's stop, the instant its clock stops, in microseconds on the database's clock:
-   * its end (`PartEnd.at`), or, where a sign of presence committed before the end read a later
-   * instant (a sign is stamped by no clock, so a call that began after the end's may commit before
-   * it), that sign's (`PartEnd.reach`, one past it). So every sign committed before an end lies by
+   * its end (`PartEnd.at`, a stamped instant read as its microseconds, `gSchema.epochMicros`), or,
+   * where a sign of presence committed before the end read a later instant (a sign is stamped by no
+   * clock, so a call that began after the end's may commit before it), that sign's (`PartEnd.reach`, one past it). So every sign committed before an end lies by
    * its part's stop, and none after it lies before it: a sign committed after the end sees it, and
-   * its reading is clamped to the next part's start (`#ledger/sitting-programs.ts` presenceAt).
+   * its reading is clamped to the next part's start (`#ledger/sitting-programs.schema.ts` presenceAt).
    * One probe of the end by its key.
    */
-  const partStops = g.query("partStops", ledger.layer).rule((r) => {
+  const partStops = gSchema.query("partStops", ledger.layer).rule((r) => {
     const { child, stage, part, at, reach } = r.vars({ stoppedEnd: PartEnd }).stoppedEnd;
 
     return r.atom(PartEnd, { at, child, part, reach, stage }).project({
-      at: g.cast(g.int8, g.greatest(at, g.cast(g.int8, g.sub(reach, 1n)))),
+      at: gSchema.greatest(gSchema.epochMicros(at), gSchema.cast(gSchema.int8, gSchema.sub(reach, 1n))),
       child,
       part,
       stage,
@@ -546,7 +544,7 @@ const PartAllowanceRules = g
    * {@link partStops} as a relation: where each ended part's clock stops, which its pieces, the
    * next part's start, the clock's laws and the beacon read by the part's key.
    */
-  const PartStop = g.derivedRelation("PartStop", (r) => { const source = partStops.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { at: row.at, child: row.child, part: row.part, stage: row.stage }).project({ at: row.at, child: row.child, part: row.part, stage: row.stage }) });
+  const PartStop = gSchema.derivedRelation("PartStop", (r) => { const source = partStops.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { at: row.at, child: row.child, part: row.part, stage: row.stage }).project({ at: row.at, child: row.child, part: row.part, stage: row.stage }) });
 
   /**
    * Each part's start, the instant its clock starts, in microseconds on the database's clock: the
@@ -555,7 +553,7 @@ const PartAllowanceRules = g
    * (§5.98). A part not yet entered has none. Its rules read the test's parts, a few per test, and
    * each part's stop by its key.
    */
-  const partStarts = g
+  const partStarts = gSchema
     .query("partStarts", ledger.layer)
     .rule((r) => {
       const { child, stage, package: pkg, path } = r.vars({ firstPartSitting: TestSession }).firstPartSitting;
@@ -567,7 +565,7 @@ const PartAllowanceRules = g
         .atom(TestPart, { package: pkg, path, start: part })
         .atom(TestVisit, { at, child, k: 0n, stage })
         .select(r.antijoin(parts.priorParts.bind({}), { package: pkg, part, path }))
-        .project({ at: at, child, part, stage });
+        .project({ at: gSchema.epochMicros(at), child, part, stage });
     })
     .rule((r) => {
       const { child, stage, package: pkg, path } = r.vars({ laterPartSitting: TestSession }).laterPartSitting;
@@ -583,9 +581,9 @@ const PartAllowanceRules = g
 
   /**
    * {@link partStarts} as a relation: what the beacon reads the open part's start from
-   * (`#ledger/sitting-programs.ts` beaconTest), and the part clock's laws and readers.
+   * (`#ledger/sitting-programs.schema.ts` beaconTest), and the part clock's laws and readers.
    */
-  const PartStart = g.derivedRelation("PartStart", (r) => { const source = partStarts.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { at: row.at, child: row.child, part: row.part, stage: row.stage }).project({ at: row.at, child: row.child, part: row.part, stage: row.stage }) });
+  const PartStart = gSchema.derivedRelation("PartStart", (r) => { const source = partStarts.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { at: row.at, child: row.child, part: row.part, stage: row.stage }).project({ at: row.at, child: row.child, part: row.part, stage: row.stage }) });
 
   /**
    * Each piece of a part's on-screen time, in microseconds on the database's clock: a presence
@@ -598,27 +596,27 @@ const PartAllowanceRules = g
    * reading `part-time-on-screen`). The definition the stored clock is held to ({@link
    * OnScreenTime}).
    */
-  const partPieces = g
+  const partPieces = gSchema
     .query("partPieces", ledger.layer)
     .rule((r) => {
       const { at: start, child, part, stage } = r.vars({ openPieceStart: partStarts.bind({}) }).openPieceStart;
       const { during } = r.vars({ openPieceWindow: Presence }).openPieceWindow;
-      const from = g.cast(g.int8, g.greatest(g.lower(during), start));
-      const to = g.cast(g.int8, g.sub(g.upper(during), 1n));
+      const from = gSchema.cast(gSchema.int8, gSchema.greatest(gSchema.lower(during), start));
+      const to = gSchema.cast(gSchema.int8, gSchema.sub(gSchema.upper(during), 1n));
 
       return r
         .atom(partStarts.bind({}), { at: start, child, part, stage })
         .atom(Presence, { child, during, stage })
-        .select(g.and(r.antijoin(PartEnd, { child, part, stage }), g.lt(from, to)))
+        .select(gSchema.and(r.antijoin(PartEnd, { child, part, stage }), gSchema.lt(from, to)))
         .project({ child, during, from, part, stage, to });
     })
     .rule((r) => {
       const { at: start, child, part, stage } = r.vars({ endedPieceStart: partStarts.bind({}) }).endedPieceStart;
       const { at: ended } = r.vars({ endedPieceStop: partStops.bind({}) }).endedPieceStop;
       const { during } = r.vars({ endedPieceWindow: Presence }).endedPieceWindow;
-      const from = g.cast(g.int8, g.greatest(g.lower(during), start));
-      const to = g.least(
-        g.cast(g.int8, g.sub(g.upper(during), 1n)),
+      const from = gSchema.cast(gSchema.int8, gSchema.greatest(gSchema.lower(during), start));
+      const to = gSchema.least(
+        gSchema.cast(gSchema.int8, gSchema.sub(gSchema.upper(during), 1n)),
         ended,
       );
 
@@ -626,7 +624,7 @@ const PartAllowanceRules = g
         .atom(partStarts.bind({}), { at: start, child, part, stage })
         .atom(partStops.bind({}), { at: ended, child, part, stage })
         .atom(Presence, { child, during, stage })
-        .select(g.lt(from, to))
+        .select(gSchema.lt(from, to))
         .project({ child, during, from, part, stage, to });
     });
 
@@ -635,8 +633,7 @@ const PartAllowanceRules = g
    * through it, `through`, the sum of the part's pieces whose start is at or before its own. Its own
    * derived relation, the grouped sum {@link OnScreenRunOut} reads (formerly a rule interior stage).
    */
-  // PENDING(N-SURFACE inferred heads, Tue 16:00Z): PieceThrough.through computed, refused GZ0108 until then.
-  const PieceThrough = g.derivedRelation("PieceThrough", (r) => {
+  const PieceThrough = gSchema.derivedRelation("PieceThrough", (r) => {
     const partPiecesRows = partPieces.bind({});
     const { child, stage, part, during, from, to } = r.vars({ throughPiece: partPiecesRows }).throughPiece;
     const earlier = r.vars({ earlierPiece: partPiecesRows }).earlierPiece;
@@ -644,14 +641,14 @@ const PartAllowanceRules = g
     return r
       .atom(partPiecesRows, { child, during, from, part, stage, to })
       .atom(partPiecesRows, { child, during: earlier.during, from: earlier.from, part, stage, to: earlier.to })
-      .select(g.le(earlier.from, from))
+      .select(gSchema.le(earlier.from, from))
       .project({
         child,
         during,
         from,
         part,
         stage,
-        through: r.sum(g.cast(g.numeric, g.sub(g.cast(g.int8, earlier.to), g.cast(g.int8, earlier.from)))),
+        through: r.sum(gSchema.cast(gSchema.numeric, gSchema.sub(gSchema.cast(gSchema.int8, earlier.to), gSchema.cast(gSchema.int8, earlier.from)))),
         to,
       });
   });
@@ -668,15 +665,14 @@ const PartAllowanceRules = g
    * always, and every reader reads the clock, one key probe. A part whose time ran out banks no
    * further stretch, so past the limit the clock stays at it while this definition grows.
    */
-  // PENDING(N-SURFACE inferred heads, Tue 16:00Z): OnScreenTime.micros computed, refused GZ0108 until then.
-  const OnScreenTime = g.derivedRelation(
+  const OnScreenTime = gSchema.derivedRelation(
     "OnScreenTime",
     (r) => {
       const { child, stage, part, during, from, to } = r.vars({ countedPiece: partPieces.bind({}) }).countedPiece;
 
       return r
         .atom(partPieces.bind({}), { child, during, from, part, stage, to })
-        .project({ child, micros: r.sum(g.sub(to, from)), part, stage });
+        .project({ child, micros: r.sum(gSchema.sub(to, from)), part, stage });
     },
   );
 
@@ -688,20 +684,19 @@ const PartAllowanceRules = g
    * definition of a part's run-out, which no program and no law reads ({@link PartRunOut} is the
    * clock's, one key probe).
    */
-  // PENDING(N-SURFACE inferred heads, Tue 16:00Z): OnScreenRunOut.at computed, refused GZ0108 until then.
-  const OnScreenRunOut = g.derivedRelation(
+  const OnScreenRunOut = gSchema.derivedRelation(
     "OnScreenRunOut",
     (r) => {
       const { child, stage, part, during, from, to, through } = r.vars({ runOutPiece: PieceThrough }).runOutPiece;
       const { micros } = r.vars({ runOutBudget: PartBudget }).runOutBudget;
-      const before = g.sub(through, g.cast(g.numeric, g.sub(to, from)));
+      const before = gSchema.sub(through, gSchema.cast(gSchema.numeric, gSchema.sub(to, from)));
 
       return r
         .atom(PieceThrough, { child, during, from, part, stage, through, to })
         .atom(PartBudget, { child, micros, part, stage })
-        .select(g.and(g.lt(before, micros), g.le(micros, through)))
+        .select(gSchema.and(gSchema.lt(before, micros), gSchema.le(micros, through)))
         .project({
-          at: g.add(g.cast(g.numeric, from), g.sub(micros, before)),
+          at: gSchema.add(gSchema.cast(gSchema.numeric, from), gSchema.sub(micros, before)),
           child,
           part,
           stage,
@@ -718,25 +713,25 @@ const PartAllowanceRules = g
    * the earlier stretches, `banked`. The beacon never changes a clock that ran out, so the instant
    * stands once known.
    */
-  const clockRunOuts = g.query("clockRunOuts", ledger.layer).rule((r) => {
+  const clockRunOuts = gSchema.query("clockRunOuts", ledger.layer).rule((r) => {
     const { child, stage, part, banked, during } = r.vars({ runOutClock: PartClock }).runOutClock;
     const { micros } = r.vars({ runOutClockBudget: PartBudget }).runOutClockBudget;
-    const lower = g.lower(during);
-    const last = g.sub(g.upper(during), 1n);
+    const lower = gSchema.lower(during);
+    const last = gSchema.sub(gSchema.upper(during), 1n);
 
     return r
       .atom(PartClock, { banked, child, during, part, stage })
       .atom(PartBudget, { child, micros, part, stage })
       .select(
-        g.le(
+        gSchema.le(
           micros,
-          g.add(banked, g.cast(g.numeric, g.sub(last, lower))),
+          gSchema.add(banked, gSchema.cast(gSchema.numeric, gSchema.sub(last, lower))),
         ),
       )
       .project({
-        at: g.add(
-          g.cast(g.numeric, lower),
-          g.sub(micros, banked),
+        at: gSchema.add(
+          gSchema.cast(gSchema.numeric, lower),
+          gSchema.sub(micros, banked),
         ),
         child,
         part,
@@ -744,8 +739,7 @@ const PartAllowanceRules = g
       });
   });
 
-  // PENDING(N-SURFACE inferred heads, Tue 16:00Z): clockRunOuts.at computed, refused GZ0108 until then.
-  const PartRunOut = g.derivedRelation("PartRunOut", (r) => { const source = clockRunOuts.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { at: row.at, child: row.child, part: row.part, stage: row.stage }).project({ at: row.at, child: row.child, part: row.part, stage: row.stage }) });
+  const PartRunOut = gSchema.derivedRelation("PartRunOut", (r) => { const source = clockRunOuts.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { at: row.at, child: row.child, part: row.part, stage: row.stage }).project({ at: row.at, child: row.child, part: row.part, stage: row.stage }) });
 
   /**
    * Each sitting's latest window ({@link PresenceLatest}) beside a window past it: none stands, so
@@ -754,7 +748,7 @@ const PartAllowanceRules = g
    * ordinal before its own, is the latest's, so the window past it is a probe of a stored field by
    * construction, never a filter over the sitting's windows.
    */
-  const PastLatest = g.derivedRelation(
+  const PastLatest = gSchema.derivedRelation(
     "PastLatest",
     (r) => {
       const { child, stage, n } = r.vars({ pastLatest: PresenceLatest }).pastLatest;
@@ -763,7 +757,7 @@ const PartAllowanceRules = g
       return r
         .atom(PresenceLatest, { child, n, stage })
         .atom(Presence, { child, prior, stage })
-        .select(g.eq(n, prior))
+        .select(gSchema.eq(n, prior))
         .project({ child, n, stage });
     },
   );
@@ -774,7 +768,7 @@ const PartAllowanceRules = g
    * the reach inside the window, past its first sign and at most its end, which a later sign in it
    * may grow. Driven by the sitting's part ends, one row a part, each a key probe.
    */
-  const EndReach = g.derivedRelation(
+  const EndReach = gSchema.derivedRelation(
     "EndReach",
     (r) => {
       const { child, part, reach, stage, window } = r.vars({ reachedEnd: PartEnd }).reachedEnd;
@@ -802,7 +796,7 @@ const PartAllowanceRules = g
    * so the session's last is its latest. Driven by the sitting's suspensions, one row a session it
    * suspended, each two key probes.
    */
-  const WindowSuspension = g.derivedRelation(
+  const WindowSuspension = gSchema.derivedRelation(
     "WindowSuspension",
     (r) => {
       const { at: suspended, child, k, stage } = r.vars({ windowSuspension: TestSuspension }).windowSuspension;
@@ -816,7 +810,7 @@ const PartAllowanceRules = g
         .project({
           child,
           k,
-          last: g.cast(g.int8, g.sub(g.upper(during), 1n)),
+          last: gSchema.cast(gSchema.int8, gSchema.sub(gSchema.upper(during), 1n)),
           stage,
           suspended: suspended,
         });
@@ -830,7 +824,7 @@ const PartAllowanceRules = g
    * the window its predecessor's end recorded (`PartEnd.window`). Every window after the anchor
    * opened after the part's start, and every window before it ended before the start.
    */
-  const partAnchors = g
+  const partAnchors = gSchema
     .query("partAnchors", ledger.layer)
     .rule((r) => {
       const { child, stage, package: pkg, path } = r.vars({ anchoredSitting: TestSession }).anchoredSitting;
@@ -841,7 +835,7 @@ const PartAllowanceRules = g
         .atom(TestPart, { package: pkg, path, start: part })
         .atom(TestVisit, { child, k: 0n, stage })
         .select(r.antijoin(parts.priorParts.bind({}), { package: pkg, part, path }))
-        .project({ child, part, stage, window: g.natural.of(0n) });
+        .project({ child, part, stage, window: gSchema.natural.of(0n) });
     })
     .rule((r) => {
       const { child, stage, package: pkg, path } = r.vars({ anchoredLaterSitting: TestSession }).anchoredLaterSitting;
@@ -862,7 +856,7 @@ const PartAllowanceRules = g
    * clock's window beside the earlier stretch's. The clock generates the place before its own
    * (`prior`), so the earlier stretch is one probe of its key by construction.
    */
-  const ClockStep = g.derivedRelation(
+  const ClockStep = gSchema.derivedRelation(
     "ClockStep",
     (r) => {
       const {
@@ -886,7 +880,7 @@ const PartAllowanceRules = g
           stage,
           window: prior.window,
         })
-        .select(g.gt(n, 0n))
+        .select(gSchema.gt(n, 0n))
         .project({
           banked,
           child,
@@ -904,7 +898,7 @@ const PartAllowanceRules = g
    * gapless from 0 ("Stretches in turn") a clock's stretches are exactly 0 to `n` - 1. Judged at
    * the part, one probe by the clock's key.
    */
-  const ClockAhead = g.derivedRelation(
+  const ClockAhead = gSchema.derivedRelation(
     "ClockAhead",
     (r) => {
       const { child, stage, part, n } = r.vars({ aheadClock: PartClock }).aheadClock;
@@ -917,7 +911,7 @@ const PartAllowanceRules = g
   );
 
   /** The rules of ClockReach, one per arm of its union. */
-const ClockReachRules = g
+const ClockReachRules = gSchema
       .query("ClockReachRules", ledger.layer)
       .rule((r) => {
         const { child, stage, part, during, window: n } = r.vars({ openReachClock: PartClock }).openReachClock;
@@ -931,12 +925,12 @@ const ClockReachRules = g
           .select(r.antijoin(PartEnd, { child, part, stage }))
           .project({
             child,
-            from: g.greatest(g.lower(window), start),
-            lower: g.lower(during),
+            from: gSchema.greatest(gSchema.lower(window), start),
+            lower: gSchema.lower(during),
             part,
             stage,
-            to: g.upper(window),
-            upper: g.upper(during),
+            to: gSchema.upper(window),
+            upper: gSchema.upper(during),
           });
       })
       .rule((r) => {
@@ -952,19 +946,19 @@ const ClockReachRules = g
           .atom(partStops.bind({}), { at: stop, child, part, stage })
           .project({
             child,
-            from: g.greatest(g.lower(window), start),
-            lower: g.lower(during),
+            from: gSchema.greatest(gSchema.lower(window), start),
+            lower: gSchema.lower(during),
             part,
             stage,
-            to: g.least(
-              g.upper(window),
-              g.cond(g.between(g.add(stop, 1n), 0n, clockTop), g.cast(g.int8, (g.add(stop, 1n))), stop),
+            to: gSchema.least(
+              gSchema.upper(window),
+              gSchema.cond(gSchema.between(gSchema.add(stop, 1n), 0n, clockTop), gSchema.cast(gSchema.int8, (gSchema.add(stop, 1n))), stop),
             ),
-            upper: g.upper(during),
+            upper: gSchema.upper(during),
           });
       })
 
-/**
+  /**
    * Each part clock's current stretch ({@link PartClock}) beside its window ({@link Presence}, by
    * the ordinal it names): `lower` and `upper`, its ends, beside `from` and `to`, the window cut
    * to the part, from the later of the window's first sign and the part's start ({@link
@@ -973,21 +967,19 @@ const ClockReachRules = g
    * exactly its window's piece of the part ({@link partPieces}). Keyed probes of the window, the
    * start and the stop.
    */
-  // PENDING(N-SURFACE inferred heads, Tue 16:00Z): ClockReachRules.lower, ClockReachRules.to, ClockReachRules.upper computed, refused GZ0108 until then.
-  const ClockReach = g.derivedRelation("ClockReach", (r) => { const source = ClockReachRules.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { child: row.child, from: row.from, lower: row.lower, part: row.part, stage: row.stage, to: row.to, upper: row.upper }).project({ child: row.child, from: row.from, lower: row.lower, part: row.part, stage: row.stage, to: row.to, upper: row.upper }) });
+  const ClockReach = gSchema.derivedRelation("ClockReach", (r) => { const source = ClockReachRules.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { child: row.child, from: row.from, lower: row.lower, part: row.part, stage: row.stage, to: row.to, upper: row.upper }).project({ child: row.child, from: row.from, lower: row.lower, part: row.part, stage: row.stage, to: row.to, upper: row.upper }) });
 
   /**
    * Each part's first earlier stretch ({@link PartStretch} at 0) beside its window, as {@link
    * ClockReach}: its first microsecond beside the window's cut to the part, the later of the
    * window's first sign and the part's start. A stretch ends at its window's end, and a later one
    * starts at its window's first sign, each held by a containment of their fields into the window
-   * ("Clock on screen", `#ledger/sittings.ts`): a stretch is banked only when the clock rolls into
+   * ("Clock on screen", `#ledger/sittings.schema.ts`): a stretch is banked only when the clock rolls into
    * a later window while its part is open, so its window had ended, and a window after the part's
    * first stretch opened after the part's start, a sign's reading never before the open part's
    * start. Driven by the sitting's part starts, one row a started part, each a few key probes.
    */
-  // PENDING(N-SURFACE inferred heads, Tue 16:00Z): StretchReach.lower computed, refused GZ0108 until then.
-  const StretchReach = g.derivedRelation(
+  const StretchReach = gSchema.derivedRelation(
     "StretchReach",
     (r) => {
       const { at: start, child, part, stage } = r.vars({ reachStretchStart: partStarts.bind({}) }).reachStretchStart;
@@ -1000,8 +992,8 @@ const ClockReachRules = g
         .atom(Presence, { child, during: window, n: w, stage })
         .project({
           child,
-          from: g.greatest(g.lower(window), start),
-          lower: g.lower(during),
+          from: gSchema.greatest(gSchema.lower(window), start),
+          lower: gSchema.lower(during),
           part,
           stage,
         });
@@ -1009,7 +1001,7 @@ const ClockReachRules = g
   );
 
   /** The rules of FirstWindow, one per arm of its union. */
-const FirstWindowRules = g
+const FirstWindowRules = gSchema
       .query("FirstWindowRules", ledger.layer)
       .rule((r) => {
         const { at: start, child, part, stage } = r.vars({ firstStretchStart: partStarts.bind({}) }).firstStretchStart;
@@ -1024,7 +1016,7 @@ const FirstWindowRules = g
           .atom(Presence, { child, during, n: anchor, stage })
           .project({
             anchor,
-            anchorLast: g.cast(g.int8, g.sub(g.upper(during), 1n)),
+            anchorLast: gSchema.cast(gSchema.int8, gSchema.sub(gSchema.upper(during), 1n)),
             child,
             first,
             part,
@@ -1045,7 +1037,7 @@ const FirstWindowRules = g
           .atom(partStarts.bind({}), { at: start, child, part, stage })
           .project({
             anchor,
-            anchorLast: g.cast(g.int8, g.sub(g.upper(during), 1n)),
+            anchorLast: gSchema.cast(gSchema.int8, gSchema.sub(gSchema.upper(during), 1n)),
             child,
             first,
             part,
@@ -1054,7 +1046,7 @@ const FirstWindowRules = g
           });
       })
 
-/**
+  /**
    * Each part's first stretch (its earlier stretch 0, or its clock at 0) beside its anchor ({@link
    * partAnchors}): its window's ordinal `first`, the anchor's `anchor`, the anchor window's last
    * sign `anchorLast` and the part's start. "Clock on screen" holds the first stretch in the anchor
@@ -1062,28 +1054,26 @@ const FirstWindowRules = g
    * start, so no window before the first stretch credits the part: the windows before the anchor
    * ended before the start, and the windows run in turn. Keyed probes.
    */
-  const FirstWindow = g.derivedRelation("FirstWindow", (r) => { const source = FirstWindowRules.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { anchor: row.anchor, anchorLast: row.anchorLast, child: row.child, first: row.first, part: row.part, stage: row.stage, start: row.start }).project({ anchor: row.anchor, anchorLast: row.anchorLast, child: row.child, first: row.first, part: row.part, stage: row.stage, start: row.start }) });
+  const FirstWindow = gSchema.derivedRelation("FirstWindow", (r) => { const source = FirstWindowRules.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { anchor: row.anchor, anchorLast: row.anchorLast, child: row.child, first: row.first, part: row.part, stage: row.stage, start: row.start }).project({ anchor: row.anchor, anchorLast: row.anchorLast, child: row.child, first: row.first, part: row.part, stage: row.stage, start: row.start }) });
 
   /** The rules of MinimumEnd, one per arm of its union. */
-const MinimumEndRules = g
+const MinimumEndRules = gSchema
       .query("MinimumEndRules", ledger.layer)
       .rule((r) => {
         const { child, stage, part } = r.vars({ minimumEnd: PartEnd }).minimumEnd;
-        // PENDING(N-SURFACE inferred heads, Tue 16:00Z): sittingMinimums.micros computed, refused GZ0108 until then.
         const { micros } = r.vars({ minimumOfEnd: sittingMinimums.bind({}) }).minimumOfEnd;
         const { banked, during } = r.vars({ minimumClock: PartClock }).minimumClock;
 
         return r
           .atom(PartEnd, { by: PartEndBy.value.candidate, child, part, stage })
-          // PENDING(N-SURFACE inferred heads, Tue 16:00Z): sittingMinimums.micros computed, refused GZ0108 until then.
           .atom(sittingMinimums.bind({}), { child, micros, part, stage })
           .atom(PartClock, { banked, child, during, part, stage })
           .project({
             child,
-            counted: g.add(
+            counted: gSchema.add(
               banked,
-              g.cast(g.numeric, g.sub(
-                  g.sub(g.upper(during), g.lower(during)),
+              gSchema.cast(gSchema.numeric, gSchema.sub(
+                  gSchema.sub(gSchema.upper(during), gSchema.lower(during)),
                   1n,
                 )),
             ),
@@ -1094,24 +1084,22 @@ const MinimumEndRules = g
       })
       .rule((r) => {
         const { child, stage, part } = r.vars({ minimumUnclockedEnd: PartEnd }).minimumUnclockedEnd;
-        // PENDING(N-SURFACE inferred heads, Tue 16:00Z): sittingMinimums.micros computed, refused GZ0108 until then.
         const { micros } = r.vars({ minimumOfUnclockedEnd: sittingMinimums.bind({}) }).minimumOfUnclockedEnd;
 
         return r
           .atom(PartEnd, { by: PartEndBy.value.candidate, child, part, stage })
-          // PENDING(N-SURFACE inferred heads, Tue 16:00Z): sittingMinimums.micros computed, refused GZ0108 until then.
           .atom(sittingMinimums.bind({}), { child, micros, part, stage })
           .select(r.antijoin(PartClock, { child, part, stage }))
           .project({
             child,
-            counted: g.cast(g.numeric, g.int8.of(0n)),
+            counted: gSchema.cast(gSchema.numeric, gSchema.int8.of(0n)),
             micros,
             part,
             stage,
           });
       })
 
-/**
+  /**
    * Each part the candidate ended (`PartEnd.by` candidate, their submission or a move out of it)
    * that has a minimum time ({@link PartMinimum}): its counted time at the end, its clock's banked
    * time and its current stretch's credit, or none where it has no clock, beside its minimum.
@@ -1123,8 +1111,7 @@ const MinimumEndRules = g
    * counted its minimum. It reads `PartMinimum`'s stored table, the query its definition imports. A
    * clock only grows after its part's end, so a law the end met holds after it. Keyed probes.
    */
-  // PENDING(N-SURFACE inferred heads, Tue 16:00Z): MinimumEndRules.counted computed, refused GZ0108 until then.
-  const MinimumEnd = g.derivedRelation("MinimumEnd", (r) => { const source = MinimumEndRules.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { child: row.child, counted: row.counted, micros: row.micros, part: row.part, stage: row.stage }).project({ child: row.child, counted: row.counted, micros: row.micros, part: row.part, stage: row.stage }) });
+  const MinimumEnd = gSchema.derivedRelation("MinimumEnd", (r) => { const source = MinimumEndRules.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { child: row.child, counted: row.counted, micros: row.micros, part: row.part, stage: row.stage }).project({ child: row.child, counted: row.counted, micros: row.micros, part: row.part, stage: row.stage }) });
 
   /**
    * Each open part's clock that has not run out ({@link PartRunOut}), beside its sitting's latest
@@ -1132,7 +1119,7 @@ const MinimumEndRules = g
    * window, so no window after it credits the part. A part whose time ran out rolls no more: its
    * counted time is its limit. Keyed probes.
    */
-  const ClockLatest = g.derivedRelation(
+  const ClockLatest = gSchema.derivedRelation(
     "ClockLatest",
     (r) => {
       const { child, stage, part, window } = r.vars({ latestClock: PartClock }).latestClock;
@@ -1141,8 +1128,7 @@ const MinimumEndRules = g
       return r
         .atom(PartClock, { child, part, stage, window })
         .atom(PresenceLatest, { child, n: latest, stage })
-        // PENDING(N-SURFACE inferred heads, Tue 16:00Z): clockRunOuts.at computed, refused GZ0108 until then.
-        .select(g.and(r.antijoin(PartEnd, { child, part, stage }), r.antijoin(clockRunOuts.bind({}), { child, part, stage })))
+        .select(gSchema.and(r.antijoin(PartEnd, { child, part, stage }), r.antijoin(clockRunOuts.bind({}), { child, part, stage })))
         .project({ child, latest, part, stage, window });
     },
   );
@@ -1153,8 +1139,7 @@ const MinimumEndRules = g
    * at or after the stop, so no later window credits the part. Keyed probes, the window after the
    * clock's one of the window whose `prior` is the clock's window.
    */
-  // PENDING(N-SURFACE inferred heads, Tue 16:00Z): ClockNext.from computed, refused GZ0108 until then.
-  const ClockNext = g.derivedRelation(
+  const ClockNext = gSchema.derivedRelation(
     "ClockNext",
     (r) => {
       const { child, stage, part, window } = r.vars({ nextClock: PartClock }).nextClock;
@@ -1165,9 +1150,8 @@ const MinimumEndRules = g
         .atom(PartClock, { child, part, stage, window })
         .atom(partStops.bind({}), { at: stop, child, part, stage })
         .atom(Presence, { child, during, prior, stage })
-        // PENDING(N-SURFACE inferred heads, Tue 16:00Z): clockRunOuts.at computed, refused GZ0108 until then.
-        .select(g.and(g.eq(window, prior), r.antijoin(clockRunOuts.bind({}), { child, part, stage })))
-        .project({ child, from: g.lower(during), part, stage, stop });
+        .select(gSchema.and(gSchema.eq(window, prior), r.antijoin(clockRunOuts.bind({}), { child, part, stage })))
+        .project({ child, from: gSchema.lower(during), part, stage, stop });
     },
   );
 
@@ -1178,7 +1162,7 @@ const MinimumEndRules = g
    * part with no clock to no window after its anchor and an anchor that does not reach past its
    * start, so no window credits it. Keyed probes.
    */
-  const UnclockedOpen = g.derivedRelation(
+  const UnclockedOpen = gSchema.derivedRelation(
     "UnclockedOpen",
     (r) => {
       const { at: start, child, part, stage } = r.vars({ unclockedOpenStart: partStarts.bind({}) }).unclockedOpenStart;
@@ -1191,10 +1175,10 @@ const MinimumEndRules = g
         .atom(partAnchors.bind({}), { child, part, stage, window: anchor })
         .atom(Presence, { child, during, n: anchor, stage })
         .atom(PresenceLatest, { child, n: latest, stage })
-        .select(g.and(r.antijoin(PartClock, { child, part, stage }), r.antijoin(PartEnd, { child, part, stage })))
+        .select(gSchema.and(r.antijoin(PartClock, { child, part, stage }), r.antijoin(PartEnd, { child, part, stage })))
         .project({
           anchor,
-          anchorLast: g.cast(g.int8, g.sub(g.upper(during), 1n)),
+          anchorLast: gSchema.cast(gSchema.int8, gSchema.sub(gSchema.upper(during), 1n)),
           child,
           latest,
           part,
@@ -1205,7 +1189,7 @@ const MinimumEndRules = g
   );
 
   /** The rules of UnclockedEnded, one per arm of its union. */
-const UnclockedEndedRules = g
+const UnclockedEndedRules = gSchema
       .query("UnclockedEndedRules", ledger.layer)
       .rule((r) => {
         const { at: start, child, part, stage } = r.vars({ unclockedEndedStart: partStarts.bind({}) }).unclockedEndedStart;
@@ -1221,12 +1205,12 @@ const UnclockedEndedRules = g
           .select(r.antijoin(PartClock, { child, part, stage }))
           .project({
             child,
-            from: g.greatest(g.lower(during), start),
+            from: gSchema.greatest(gSchema.lower(during), start),
             n,
             part,
             stage,
-            to: g.least(
-              g.cast(g.int8, g.sub(g.upper(during), 1n)),
+            to: gSchema.least(
+              gSchema.cast(gSchema.int8, gSchema.sub(gSchema.upper(during), 1n)),
               stop,
             ),
           });
@@ -1242,10 +1226,10 @@ const UnclockedEndedRules = g
           .atom(partStops.bind({}), { at: stop, child, part, stage })
           .atom(partAnchors.bind({}), { child, part, stage, window: anchor })
           .atom(Presence, { child, during, n, prior, stage })
-          .select(g.and(r.antijoin(PartClock, { child, part, stage }), g.eq(anchor, prior)))
+          .select(gSchema.and(r.antijoin(PartClock, { child, part, stage }), gSchema.eq(anchor, prior)))
           .project({
             child,
-            from: g.greatest(g.lower(during), start),
+            from: gSchema.greatest(gSchema.lower(during), start),
             n,
             part,
             stage,
@@ -1253,7 +1237,7 @@ const UnclockedEndedRules = g
           });
       })
 
-/**
+  /**
    * Each ended part with no clock, beside its anchor window and the window after it: for the
    * anchor, the credit it gives the part's span, from the later of its first sign and the part's
    * start to the earlier of its last sign and the part's stop; for the one after it, its first sign
@@ -1261,7 +1245,7 @@ const UnclockedEndedRules = g
    * next window's first sign at or after the stop, so every later window opens after the stop and
    * no window credits the part, as {@link ClockNext} holds an ended clock's. Keyed probes.
    */
-  const UnclockedEnded = g.derivedRelation("UnclockedEnded", (r) => { const source = UnclockedEndedRules.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { child: row.child, from: row.from, n: row.n, part: row.part, stage: row.stage, to: row.to }).project({ child: row.child, from: row.from, n: row.n, part: row.part, stage: row.stage, to: row.to }) });
+  const UnclockedEnded = gSchema.derivedRelation("UnclockedEnded", (r) => { const source = UnclockedEndedRules.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { child: row.child, from: row.from, n: row.n, part: row.part, stage: row.stage, to: row.to }).project({ child: row.child, from: row.from, n: row.n, part: row.part, stage: row.stage, to: row.to }) });
 
   /**
    * Each timed part's clock past its first stretch, with the time its earlier stretches banked,
@@ -1270,8 +1254,7 @@ const UnclockedEndedRules = g
    * credit, none negative, so the clock's banked time is the greatest any earlier stretch reached.
    * Judged at the part, one clock row and its budget's key probe.
    */
-  // PENDING(N-SURFACE inferred heads, Tue 16:00Z): BankedBudget.banked, BankedBudget.micros computed, refused GZ0108 until then.
-  const BankedBudget = g.derivedRelation(
+  const BankedBudget = gSchema.derivedRelation(
     "BankedBudget",
     (r) => {
       const { banked, child, n, part, stage } = r.vars({ budgetedClock: PartClock }).budgetedClock;
@@ -1280,11 +1263,11 @@ const UnclockedEndedRules = g
       return r
         .atom(PartClock, { banked, child, n, part, stage })
         .atom(PartBudget, { child, micros, part, stage })
-        .select(g.gt(n, 0n))
+        .select(gSchema.gt(n, 0n))
         .project({
-          banked: g.cast(g.numeric, banked),
+          banked: gSchema.cast(gSchema.numeric, banked),
           child,
-          micros: g.cast(g.numeric, micros),
+          micros: gSchema.cast(gSchema.numeric, micros),
           part,
           stage,
         });
@@ -1303,24 +1286,24 @@ const UnclockedEndedRules = g
    * candidate is presented is its engine's to decide, so neither its places nor a later part's are
    * known before its candidate session ends.
    */
-  const memberPlaces = g.query("memberPlaces", ledger.layer).rule((r) => {
+  const memberPlaces = gSchema.query("memberPlaces", ledger.layer).rule((r) => {
     const { package: pkg, part, path, start } = r.vars({ placedMember: TestMember }).placedMember;
 
     return r
       .atom(TestMember, { package: pkg, part, path, start })
       .project({ package: pkg, part, path, start });
   });
-  const adaptiveOnward = g.query("adaptiveOnward", ledger.layer).rule((r) => {
+  const adaptiveOnward = gSchema.query("adaptiveOnward", ledger.layer).rule((r) => {
     const { package: pkg, path, start } = r.vars({ adaptiveOnward: TestPart }).adaptiveOnward;
     const { part } = r.vars({ adaptiveBefore: AdaptiveSection }).adaptiveBefore;
 
     return r
       .atom(TestPart, { package: pkg, path, start })
       .atom(AdaptiveSection, { package: pkg, part, path })
-      .select(g.le(part, start))
+      .select(gSchema.le(part, start))
       .project({ package: pkg, path, start });
   });
-  const testParts = g.query("testParts", ledger.layer).rule((r) => {
+  const testParts = gSchema.query("testParts", ledger.layer).rule((r) => {
     const { package: pkg, path, start } = r.vars({ rangedPart: TestPart }).rangedPart;
 
     return r
@@ -1328,24 +1311,24 @@ const UnclockedEndedRules = g
       .select(r.antijoin(adaptiveOnward.bind({}), { package: pkg, path, start }))
       .project({ package: pkg, path, start });
   });
-  const throughCounts = g.query("throughCounts", ledger.layer).rule((r) => {
+  const throughCounts = gSchema.query("throughCounts", ledger.layer).rule((r) => {
     const { package: pkg, path, start: part } = r.vars({ throughPart: testParts.bind({}) }).throughPart;
     const member = r.vars({ throughMember: memberPlaces.bind({}) }).throughMember;
 
     return r
       .atom(testParts.bind({}), { package: pkg, path, start: part })
       .atom(memberPlaces.bind({}), { package: pkg, part: member.part, path, start: member.start })
-      .select(g.le(member.part, part))
+      .select(gSchema.le(member.part, part))
       .project({ package: pkg, part, path, through: r.count() });
   });
-  const partSizes = g.query("partSizes", ledger.layer).rule((r) => {
+  const partSizes = gSchema.query("partSizes", ledger.layer).rule((r) => {
     const { package: pkg, part, path, start } = r.vars({ sizedMember: memberPlaces.bind({}) }).sizedMember;
 
     return r
       .atom(memberPlaces.bind({}), { package: pkg, part, path, start })
       .project({ package: pkg, part, path, size: r.count() });
   });
-  const PartRange = g.derivedRelation(
+  const PartRange = gSchema.derivedRelation(
     "PartRange",
     (r) => {
       const { package: pkg, path, part, through } = r.vars({ rangeThrough: throughCounts.bind({}) }).rangeThrough;
@@ -1355,7 +1338,7 @@ const UnclockedEndedRules = g
         .atom(throughCounts.bind({}), { package: pkg, part, path, through })
         .atom(partSizes.bind({}), { package: pkg, part, path, size })
         .project({
-          first: g.add(g.sub(through, size), 1n),
+          first: gSchema.add(gSchema.sub(through, size), 1n),
           last: through,
           package: pkg,
           part,
@@ -1372,14 +1355,12 @@ const UnclockedEndedRules = g
    * inFlightGraceMicros}), beside the instant the part ran out ({@link PartRunOut}). The end's
    * attempts, which the browser gave nothing of, are none of these.
    */
-  // PENDING(N-SURFACE inferred heads, Tue 16:00Z): TimedResponse.arrived computed, refused GZ0108 until then.
-  const TimedResponse = g.derivedRelation(
+  const TimedResponse = gSchema.derivedRelation(
     "TimedResponse",
     (r) => {
       const { child, stage, package: pkg, path, at } = r.vars({ timed: testSnapshots.bind({}) }).timed;
       const { package: testPackage, path: test } = r.vars({ timedSitting: TestSession }).timedSitting;
       const { part } = r.vars({ timedMember: SittingMember }).timedMember;
-      // PENDING(N-SURFACE inferred heads, Tue 16:00Z): clockRunOuts.at computed, refused GZ0108 until then.
       const { at: ranOut } = r.vars({ timedRunOut: clockRunOuts.bind({}) }).timedRunOut;
 
       return r
@@ -1393,11 +1374,10 @@ const UnclockedEndedRules = g
           part,
           path: test,
         })
-        // PENDING(N-SURFACE inferred heads, Tue 16:00Z): clockRunOuts.at computed, refused GZ0108 until then.
         .atom(clockRunOuts.bind({}), { at: ranOut, child, part, stage })
         .select(r.antijoin(LatePart, { package: testPackage, part, path: test }))
         .project({
-          arrived: g.cast(g.numeric, g.sub(at, inFlightGraceMicros)),
+          arrived: gSchema.cast(gSchema.numeric, gSchema.sub(gSchema.epochMicros(at), inFlightGraceMicros)),
           at,
           child,
           package: pkg,
@@ -1416,14 +1396,12 @@ const UnclockedEndedRules = g
    * later ({@link presenceGraceMicros}), within the in-flight grace, so no presentation made before
    * the run-out was known is refused when it becomes known.
    */
-  // PENDING(N-SURFACE inferred heads, Tue 16:00Z): TimedPresentation.arrived computed, refused GZ0108 until then.
-  const TimedPresentation = g.derivedRelation(
+  const TimedPresentation = gSchema.derivedRelation(
     "TimedPresentation",
     (r) => {
       const { child, stage, package: pkg, path, at } = r.vars({ timedPresented: TestPresented }).timedPresented;
       const { package: testPackage, path: test } = r.vars({ timedPresentedSitting: TestSession }).timedPresentedSitting;
       const { part } = r.vars({ timedPresentedMember: SittingMember }).timedPresentedMember;
-      // PENDING(N-SURFACE inferred heads, Tue 16:00Z): clockRunOuts.at computed, refused GZ0108 until then.
       const { at: ranOut } = r.vars({ timedPresentedRunOut: clockRunOuts.bind({}) }).timedPresentedRunOut;
 
       return r
@@ -1436,11 +1414,10 @@ const UnclockedEndedRules = g
           part,
           path: test,
         })
-        // PENDING(N-SURFACE inferred heads, Tue 16:00Z): clockRunOuts.at computed, refused GZ0108 until then.
         .atom(clockRunOuts.bind({}), { at: ranOut, child, part, stage })
         .select(r.antijoin(LatePart, { package: testPackage, part, path: test }))
         .project({
-          arrived: g.cast(g.numeric, g.sub(at, inFlightGraceMicros)),
+          arrived: gSchema.cast(gSchema.numeric, gSchema.sub(gSchema.epochMicros(at), inFlightGraceMicros)),
           at,
           child,
           ranOut,
@@ -1473,13 +1450,11 @@ const UnclockedEndedRules = g
    * ({@link LatePart}): the parts whose members' durations stop at the run-out. A part that allows
    * late submission takes the candidate's work past it, so its members' durations do not stop.
    */
-  const unlateRunOuts = g.query("unlateRunOuts", ledger.layer).rule((r) => {
-    // PENDING(N-SURFACE inferred heads, Tue 16:00Z): clockRunOuts.at computed, refused GZ0108 until then.
+  const unlateRunOuts = gSchema.query("unlateRunOuts", ledger.layer).rule((r) => {
     const { child, stage, part, at } = r.vars({ unlateRunOut: clockRunOuts.bind({}) }).unlateRunOut;
     const { package: pkg, path } = r.vars({ unlateSitting: TestSession }).unlateSitting;
 
     return r
-      // PENDING(N-SURFACE inferred heads, Tue 16:00Z): clockRunOuts.at computed, refused GZ0108 until then.
       .atom(clockRunOuts.bind({}), { at, child, part, stage })
       .atom(TestSession, { child, package: pkg, path, stage })
       .select(r.antijoin(LatePart, { package: pkg, part, path }))
@@ -1494,11 +1469,9 @@ const UnclockedEndedRules = g
    * A query, not a derived relation: its reader is a query over the sessions level, which reads no
    * relation of this one.
    */
-  // PENDING(N-SURFACE inferred heads, Tue 16:00Z): RanOutDuration.micros computed, refused GZ0108 until then.
-  const RanOutDuration = g.derivedRelation("RanOutDuration", (r) => {
+  const RanOutDuration = gSchema.derivedRelation("RanOutDuration", (r) => {
     const presentedSpansRows = presentedSpans.bind({});
     const memberPartsRows = memberParts.bind({});
-    // PENDING(N-SURFACE inferred heads, Tue 16:00Z): clockRunOuts.at computed, refused GZ0108 until then.
     const clockRunOutsRows = clockRunOuts.bind({});
     const lastPresencesRows = lastPresences.bind({});
     const partStartsRows = partStarts.bind({});
@@ -1508,7 +1481,7 @@ const UnclockedEndedRules = g
     const { at: out } = r.vars({ ranOutAt: clockRunOutsRows }).ranOutAt;
     const { at: last } = r.vars({ ranOutPresence: lastPresencesRows }).ranOutPresence;
     const { at: partStart } = r.vars({ ranOutPartStart: partStartsRows }).ranOutPartStart;
-    const from = g.cast(g.int8, g.greatest(at, partStart));
+    const from = gSchema.greatest(gSchema.epochMicros(at), partStart);
 
     return r
       .atom(presentedSpansRows, { at, child, end, k, package: pkg, path, stage })
@@ -1521,13 +1494,13 @@ const UnclockedEndedRules = g
       .project({
         child,
         micros: r.sum(
-          g.greatest(
-            g.least(
-              g.cast(g.numeric, g.sub(g.cast(g.int8, end), from)),
-          g.sub(out, g.cast(g.numeric, from)),
-              g.cast(g.numeric, g.sub(last, from)),
+          gSchema.greatest(
+            gSchema.least(
+              gSchema.cast(gSchema.numeric, gSchema.sub(gSchema.cast(gSchema.int8, end), from)),
+          gSchema.sub(out, gSchema.cast(gSchema.numeric, from)),
+              gSchema.cast(gSchema.numeric, gSchema.sub(last, from)),
             ),
-            g.cast(g.numeric, g.int8.of(0n)),
+            gSchema.cast(gSchema.numeric, gSchema.int8.of(0n)),
           ),
         ),
         package: pkg,
@@ -1544,8 +1517,7 @@ const UnclockedEndedRules = g
    * A query, not a derived relation: its reader is a query over the sessions level, which reads no
    * relation of this one.
    */
-  // PENDING(N-SURFACE inferred heads, Tue 16:00Z): InTimeDuration.micros computed, refused GZ0108 until then.
-  const InTimeDuration = g.derivedRelation("InTimeDuration", (r) => {
+  const InTimeDuration = gSchema.derivedRelation("InTimeDuration", (r) => {
     const presentedSpansRows = presentedSpans.bind({});
     const memberPartsRows = memberParts.bind({});
     const lastPresencesRows = lastPresences.bind({});
@@ -1555,7 +1527,7 @@ const UnclockedEndedRules = g
     const { part } = r.vars({ inTimeMember: memberPartsRows }).inTimeMember;
     const { at: last } = r.vars({ inTimePresence: lastPresencesRows }).inTimePresence;
     const { at: partStart } = r.vars({ inTimePartStart: partStartsRows }).inTimePartStart;
-    const from = g.cast(g.int8, g.greatest(at, partStart));
+    const from = gSchema.greatest(gSchema.epochMicros(at), partStart);
 
     return r
       .atom(presentedSpansRows, { at, child, end, k, package: pkg, path, stage })
@@ -1567,12 +1539,12 @@ const UnclockedEndedRules = g
       .project({
         child,
         micros: r.sum(
-          g.greatest(
-            g.least(
-              g.cast(g.numeric, g.sub(g.cast(g.int8, end), from)),
-              g.cast(g.numeric, g.sub(last, from)),
+          gSchema.greatest(
+            gSchema.least(
+              gSchema.cast(gSchema.numeric, gSchema.sub(gSchema.cast(gSchema.int8, end), from)),
+              gSchema.cast(gSchema.numeric, gSchema.sub(last, from)),
             ),
-            g.cast(g.numeric, g.int8.of(0n)),
+            gSchema.cast(gSchema.numeric, gSchema.int8.of(0n)),
           ),
         ),
         package: pkg,
@@ -1587,8 +1559,7 @@ const UnclockedEndedRules = g
    * several rules): RanOutDuration's in a part whose time limits allow no late submission, InTimeDuration's
    * elsewhere, each held as a {@link Micros}.
    */
-  const ItemDuration = g
-    // PENDING(N-SURFACE inferred heads, Tue 16:00Z): ItemDuration.micros computed, refused GZ0108 until then.
+  const ItemDuration = gSchema
     .derivedRelation("ItemDuration", (r) => {
       const { child, micros, package: pkg, path, stage } = r.vars({ ranOutDuration: RanOutDuration }).ranOutDuration;
 
@@ -1607,7 +1578,7 @@ const UnclockedEndedRules = g
   /**
    * Each sitting's latest moment: the instant of its last visit, presentation, suspension or end.
    */
-  const latestMoments = g.query("latestMoments", ledger.layer).rule((r) => {
+  const latestMoments = gSchema.query("latestMoments", ledger.layer).rule((r) => {
     const { child, stage, at } = r.vars({ latestMoment: TestMoment }).latestMoment;
 
     return r.atom(TestMoment, { at, child, stage }).project({ at: r.max(at), child, stage });
@@ -1622,52 +1593,52 @@ const UnclockedEndedRules = g
    * suspension's time lies in no presentation's span, and no window spans a suspension (each lies
    * in one candidate session), so a pause's time is credited to nothing.
    */
-  const presentPieces = g
+  const presentPieces = gSchema
     .query("presentPieces", ledger.layer)
     .rule((r) => {
       const { child, stage, at, k, package: pkg, path, end } = r.vars({ pieceSpan: presentedSpans.bind({}) }).pieceSpan;
       const { during } = r.vars({ pieceWindow: Presence }).pieceWindow;
-      const from = g.greatest(g.lower(during), at);
-      const to = g.least(
-        g.cast(g.int8, g.sub(g.upper(during), 1n)),
-        g.cast(g.int8, end),
+      const from = gSchema.greatest(gSchema.lower(during), gSchema.epochMicros(at));
+      const to = gSchema.least(
+        gSchema.cast(gSchema.int8, gSchema.sub(gSchema.upper(during), 1n)),
+        gSchema.cast(gSchema.int8, end),
       );
 
       return r
         .atom(presentedSpans.bind({}), { at, child, end, k, package: pkg, path, stage })
         .atom(Presence, { child, during, stage })
-        .select(g.lt(from, to))
+        .select(gSchema.lt(from, to))
         .project({
           at,
           child,
-          from: g.cast(PieceStart, from),
+          from: gSchema.cast(PieceStart, from),
           k,
           package: pkg,
           path,
           stage,
-          to: g.cast(PieceEnd, to),
+          to: gSchema.cast(PieceEnd, to),
         });
     })
     .rule((r) => {
       const { child, stage, at, k, package: pkg, path } = r.vars({ onScreen: TestPresented }).onScreen;
       const { during } = r.vars({ onScreenWindow: Presence }).onScreenWindow;
-      const from = g.greatest(g.lower(during), at);
-      const to = g.cast(g.int8, g.sub(g.upper(during), 1n));
+      const from = gSchema.greatest(gSchema.lower(during), gSchema.epochMicros(at));
+      const to = gSchema.cast(gSchema.int8, gSchema.sub(gSchema.upper(during), 1n));
 
       return r
         .atom(TestPresented, { at, child, k, package: pkg, path, stage })
         .atom(latestMoments.bind({}), { at, child, stage })
         .atom(Presence, { child, during, stage })
-        .select(g.lt(from, to))
+        .select(gSchema.lt(from, to))
         .project({
           at,
           child,
-          from: g.cast(PieceStart, from),
+          from: gSchema.cast(PieceStart, from),
           k,
           package: pkg,
           path,
           stage,
-          to: g.cast(PieceEnd, to),
+          to: gSchema.cast(PieceEnd, to),
         });
     });
 
@@ -1684,32 +1655,29 @@ const UnclockedEndedRules = g
    * connection's time after the last beacon credits nothing. It is no QTI duration, which stays
    * its presentations' ({@link ItemDuration}).
    */
-  // PENDING(N-SURFACE inferred heads, Tue 16:00Z): PresentTime.micros computed, refused GZ0108 until then.
-  const PresentTime = g.derivedRelation(
+  const PresentTime = gSchema.derivedRelation(
     "PresentTime",
     (r) => {
-      // PENDING(N-SURFACE inferred heads, Tue 16:00Z): presentPieces.from, presentPieces.to computed, refused GZ0108 until then.
       const { child, stage, at, k, package: pkg, path, from, to } = r.vars({ timePiece: presentPieces.bind({}) }).timePiece;
-      const days = r.series(g.div(from, dayMicros), g.div(g.sub(to, 1n), dayMicros));
+      const days = r.series(gSchema.div(from, dayMicros), gSchema.div(gSchema.sub(to, 1n), dayMicros));
       const { at: day } = r.vars({ timeDay: days }).timeDay;
-      const dayStart = g.mul(day, dayMicros);
+      const dayStart = gSchema.mul(day, dayMicros);
 
       return r
-        // PENDING(N-SURFACE inferred heads, Tue 16:00Z): presentPieces.from, presentPieces.to computed, refused GZ0108 until then.
         .atom(presentPieces.bind({}), { at, child, from, k, package: pkg, path, stage, to })
         .atom(days, { at: day })
         .project({
           at,
           child,
-          day: g.dateOfEpochDay(g.cast(g.int8, day)),
+          day: gSchema.dateOfEpochDay(gSchema.cast(gSchema.int4, day)),
           k,
           micros: r.sum(
-            g.sub(
-              g.least(
-                g.cast(g.numeric, to),
-                g.cast(g.numeric, g.add(dayStart, dayMicros)),
+            gSchema.sub(
+              gSchema.least(
+                gSchema.cast(gSchema.numeric, to),
+                gSchema.cast(gSchema.numeric, gSchema.add(dayStart, dayMicros)),
               ),
-              g.greatest(g.cast(g.numeric, from), g.cast(g.numeric, dayStart)),
+              gSchema.greatest(gSchema.cast(gSchema.numeric, from), gSchema.cast(gSchema.numeric, dayStart)),
             ),
           ),
           package: pkg,
@@ -1724,8 +1692,7 @@ const UnclockedEndedRules = g
    * its latest window's end, which an application reads its candidate's absence from, by its own
    * threshold: the time since it, never a stored state.
    */
-  // PENDING(N-SURFACE inferred heads, Tue 16:00Z): LastPresence.at computed, refused GZ0108 until then.
-  const LastPresence = g.derivedRelation(
+  const LastPresence = gSchema.derivedRelation(
     "LastPresence",
     (r) => {
       const { child, stage, n } = r.vars({ lastLatest: PresenceLatest }).lastLatest;
@@ -1735,7 +1702,7 @@ const UnclockedEndedRules = g
         .atom(PresenceLatest, { child, n, stage })
         .atom(Presence, { child, during, n, stage })
         .project({
-          at: g.cast(LastBeacon, g.sub(g.upper(during), 1n)),
+          at: gSchema.cast(LastBeacon, gSchema.sub(gSchema.upper(during), 1n)),
           child,
           stage,
         });
@@ -1743,7 +1710,7 @@ const UnclockedEndedRules = g
   );
 
   /** The rules of SittingOrder, one per arm of its union. */
-const SittingOrderRules = g
+const SittingOrderRules = gSchema
       .query("SittingOrderRules", ledger.layer)
       .rule((r) => {
         const { child, stage, k, at: earlier } = r.vars({ visit: TestVisit }).visit;
@@ -1752,7 +1719,7 @@ const SittingOrderRules = g
         return r
           .atom(TestVisit, { at: earlier, child, k, stage })
           .atom(TestSuspension, { at: later, child, k, stage })
-          .project({ child, earlier, later, stage, strict: g.bool.of(true) });
+          .project({ child, earlier, later, stage, strict: gSchema.bool.of(true) });
       })
       .rule((r) => {
         const next = r.vars({ next: TestVisit }).next;
@@ -1761,13 +1728,13 @@ const SittingOrderRules = g
         return r
           .atom(TestSuspension, { at: earlier, child: next.child, k, stage: next.stage })
           .atom(TestVisit, { at: next.at, child: next.child, k: next.k, stage: next.stage })
-          .select(g.eq(next.k, g.add(k, 1n)))
+          .select(gSchema.eq(next.k, gSchema.add(k, 1n)))
           .project({
             child: next.child,
             earlier,
             later: next.at,
             stage: next.stage,
-            strict: g.bool.of(true),
+            strict: gSchema.bool.of(true),
           });
       })
       .rule((r) => {
@@ -1777,7 +1744,7 @@ const SittingOrderRules = g
         return r
           .atom(TestVisit, { at: earlier, child, k, stage })
           .atom(TestPresented, { at: later, child, k, stage })
-          .project({ child, earlier, later, stage, strict: g.bool.of(false) });
+          .project({ child, earlier, later, stage, strict: gSchema.bool.of(false) });
       })
       .rule((r) => {
         const { child, stage, k, at: later } = r.vars({ suspension: TestSuspension }).suspension;
@@ -1786,7 +1753,7 @@ const SittingOrderRules = g
         return r
           .atom(TestSuspension, { at: later, child, k, stage })
           .atom(TestPresented, { at: earlier, child, k, stage })
-          .project({ child, earlier, later, stage, strict: g.bool.of(true) });
+          .project({ child, earlier, later, stage, strict: gSchema.bool.of(true) });
       })
       .rule((r) => {
         const { child, stage, k, at: earlier } = r.vars({ visit: TestVisit }).visit;
@@ -1795,7 +1762,7 @@ const SittingOrderRules = g
         return r
           .atom(TestVisit, { at: earlier, child, k, stage })
           .atom(sittingEnds.bind({}), { at: later, by: PartEndBy.value.candidate, child, k, stage })
-          .project({ child, earlier, later, stage, strict: g.bool.of(true) });
+          .project({ child, earlier, later, stage, strict: gSchema.bool.of(true) });
       })
       .rule((r) => {
         const { child, stage, k, at: later } = r.vars({ suspension: TestSuspension }).suspension;
@@ -1804,7 +1771,7 @@ const SittingOrderRules = g
         return r
           .atom(TestSuspension, { at: later, child, k, stage })
           .atom(sittingEnds.bind({}), { at: earlier, child, k, stage })
-          .project({ child, earlier, later, stage, strict: g.bool.of(true) });
+          .project({ child, earlier, later, stage, strict: gSchema.bool.of(true) });
       })
       .rule((r) => {
         const { child, stage, at: earlier } = r.vars({ visit: TestVisit }).visit;
@@ -1813,7 +1780,7 @@ const SittingOrderRules = g
         return r
           .atom(TestVisit, { at: earlier, child, stage })
           .atom(sittingEnds.bind({}), { at: later, by: PartEndBy.value.candidate, child, stage })
-          .project({ child, earlier, later, stage, strict: g.bool.of(true) });
+          .project({ child, earlier, later, stage, strict: gSchema.bool.of(true) });
       })
       .rule((r) => {
         const { child, stage, at: earlier } = r.vars({ visit: TestVisit }).visit;
@@ -1822,7 +1789,7 @@ const SittingOrderRules = g
         return r
           .atom(TestVisit, { at: earlier, child, stage })
           .atom(sittingEnds.bind({}), { at: later, by: PartEndBy.value.event, child, stage })
-          .project({ child, earlier, later, stage, strict: g.bool.of(false) });
+          .project({ child, earlier, later, stage, strict: gSchema.bool.of(false) });
       })
       .rule((r) => {
         const { child, stage, at: earlier } = r.vars({ suspension: TestSuspension }).suspension;
@@ -1831,7 +1798,7 @@ const SittingOrderRules = g
         return r
           .atom(TestSuspension, { at: earlier, child, stage })
           .atom(sittingEnds.bind({}), { at: later, child, stage })
-          .project({ child, earlier, later, stage, strict: g.bool.of(true) });
+          .project({ child, earlier, later, stage, strict: gSchema.bool.of(true) });
       })
       .rule((r) => {
         const { child, stage, at: earlier } = r.vars({ presented: TestPresented }).presented;
@@ -1840,19 +1807,19 @@ const SittingOrderRules = g
         return r
           .atom(TestPresented, { at: earlier, child, stage })
           .atom(sittingEnds.bind({}), { at: later, child, stage })
-          .project({ child, earlier, later, stage, strict: g.bool.of(true) });
+          .project({ child, earlier, later, stage, strict: gSchema.bool.of(true) });
       })
 
-/**
+  /**
    * Two instants of a sitting, by what they are: `earlier` must come before `later`, or be the same
    * instant where `strict` is false. Every pair is of the sitting's one clock, so its order is the
    * order the calls were committed. A sitting's end by the delivery's event (`event`) may be at a
    * candidate session's own start: a CAT 1.0 start that leaves nothing to present opens the
-   * sitting's session and ends the test in one write (`#ledger/grading/writes.ts`
+   * sitting's session and ends the test in one write (`#ledger/grading/writes.schema.ts`
    * catStartGradedOf; the coordinator's ruling C1); an end by the candidate is a call after its
    * session's start.
    */
-  const SittingOrder = g.derivedRelation("SittingOrder", (r) => { const source = SittingOrderRules.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { child: row.child, earlier: row.earlier, later: row.later, stage: row.stage, strict: row.strict }).project({ child: row.child, earlier: row.earlier, later: row.later, stage: row.stage, strict: row.strict }) });
+  const SittingOrder = gSchema.derivedRelation("SittingOrder", (r) => { const source = SittingOrderRules.bind({}); const { row } = r.vars({ row: source }); return r.atom(source, { child: row.child, earlier: row.earlier, later: row.later, stage: row.stage, strict: row.strict }).project({ child: row.child, earlier: row.earlier, later: row.later, stage: row.stage, strict: row.strict }) });
 
   /**
    * Each presentation of a member of a linear part of a sitting beside each presentation of the
@@ -1866,14 +1833,14 @@ const SittingOrderRules = g
    * then. So one key probe a presentation, each way, states the law, where every earlier
    * presentation of the sitting would be read. The sitting's places are one chain through every
    * part, and a pair that crosses a part boundary is no pair of this relation: a part's order
-   * against the part before it is "Parts in turn" (`#ledger/part-ends.ts`), so a nonlinear part is
+   * against the part before it is "Parts in turn" (`#ledger/part-ends.schema.ts`), so a nonlinear part is
    * free within itself, and a linear part's first member needs no member of the part before it.
    * Both places and both members' part are matched before either presentation: from either
    * presentation a judge reads its member's place by its path, the other member's by place and
    * prior, each member's part by its document, and the other's presentations by that member's path,
    * never the sitting's every presentation.
    */
-  const LinearPresentations = g.derivedRelation(
+  const LinearPresentations = gSchema.derivedRelation(
     "LinearPresentations",
     (r) => {
       const { child, stage, package: pkg, path } = r.vars({ sitting: TestSession }).sitting;
@@ -1921,7 +1888,7 @@ const SittingOrderRules = g
           path: after.path,
           stage,
         })
-        .select(g.eq(prior, place))
+        .select(gSchema.eq(prior, place))
         .project({ after: after.at, child, member: member.at, stage });
     },
   );
@@ -2015,9 +1982,9 @@ const SittingOrderRules = g
    */
   const testSnapshotOfItsSession = named(
     "Test snapshot of its session",
-    g.inclusion(
-      "TestSnapshot_child_stage_package_path_at_in_SessionSnapshot", g.hidden, g.on(TestSnapshot, (x) => [x.child, x.stage, x.package, x.path, x.at]),
-      g.on(SessionSnapshot, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+    gSchema.inclusion(
+      "TestSnapshot_child_stage_package_path_at_in_SessionSnapshot", gSchema.hidden, gSchema.on(TestSnapshot, (x) => [x.child, x.stage, x.package, x.path, x.at]),
+      gSchema.on(SessionSnapshot, (x) => [x.child, x.stage, x.package, x.path, x.at]),
     ),
   );
 
@@ -2027,160 +1994,160 @@ const SittingOrderRules = g
    */
   const responseInTime = named(
     "Response in time",
-    g.tupleConstraint("Response_in_time", g.hidden, TimedResponse, (t) => g.le(t.arrived, t.ranOut)),
+    gSchema.tupleConstraint("Response_in_time", gSchema.hidden, TimedResponse, (t) => gSchema.le(t.arrived, t.ranOut)),
   );
 
   const deliveryLaws = [
     named(
       "Recorded at its item",
-      g.inclusion(
-        "RecordedRefItem_itemPackage_itemPath_in_RecordedItem", g.hidden, g.on(RecordedRefItem, (x) => [x.itemPackage, x.itemPath]),
-        g.on(RecordedItem, (x) => [x.package, x.path]),
+      gSchema.inclusion(
+        "RecordedRefItem_itemPackage_itemPath_in_RecordedItem", gSchema.hidden, gSchema.on(RecordedRefItem, (x) => [x.itemPackage, x.itemPath]),
+        gSchema.on(RecordedItem, (x) => [x.package, x.path]),
       ),
     ),
     named(
       "Delivered shape",
-      g.inclusion("TestSession_package_path_in_DeliveredTest_package_path", g.hidden, g.on(TestSession, (x) => [x.package, x.path]), g.on(DeliveredTest, (x) => [x.package, x.path])),
+      gSchema.inclusion("TestSession_package_path_in_DeliveredTest_package_path", gSchema.hidden, gSchema.on(TestSession, (x) => [x.package, x.path]), gSchema.on(DeliveredTest, (x) => [x.package, x.path])),
     ),
     named(
       "Registered delivered",
-      g.inclusion(
-        "CatSectionRequest_testPackage_path_in_DeliveredTest", g.hidden, g.on(CatSectionRequest, (x) => [x.testPackage, x.path]),
-        g.on(DeliveredTest, (x) => [x.package, x.path]),
+      gSchema.inclusion(
+        "CatSectionRequest_testPackage_path_in_DeliveredTest", gSchema.hidden, gSchema.on(CatSectionRequest, (x) => [x.testPackage, x.path]),
+        gSchema.on(DeliveredTest, (x) => [x.package, x.path]),
       ),
     ),
     named(
       "Timed part budgeted",
-      g.inclusion(
-        "TimedSittingPart_child_stage_part_in_PartAllowance", g.hidden, g.on(TimedSittingPart, (x) => [x.child, x.stage, x.part]),
-        g.on(PartAllowance, (x) => [x.child, x.stage, x.part]),
+      gSchema.inclusion(
+        "TimedSittingPart_child_stage_part_in_PartAllowance", gSchema.hidden, gSchema.on(TimedSittingPart, (x) => [x.child, x.stage, x.part]),
+        gSchema.on(PartAllowance, (x) => [x.child, x.stage, x.part]),
       ),
     ),
     named(
       "Budget of a timed part",
-      g.inclusion(
-        "PartBudget_child_stage_part_in_TimedSittingPart", g.hidden, g.on(PartBudget, (x) => [x.child, x.stage, x.part]),
-        g.on(TimedSittingPart, (x) => [x.child, x.stage, x.part]),
+      gSchema.inclusion(
+        "PartBudget_child_stage_part_in_TimedSittingPart", gSchema.hidden, gSchema.on(PartBudget, (x) => [x.child, x.stage, x.part]),
+        gSchema.on(TimedSittingPart, (x) => [x.child, x.stage, x.part]),
       ),
     ),
     named(
       "Budget of a timed part",
-      g.inclusion(
-        "PartUnlimited_child_stage_part_in_TimedSittingPart", g.hidden, g.on(PartUnlimited, (x) => [x.child, x.stage, x.part]),
-        g.on(TimedSittingPart, (x) => [x.child, x.stage, x.part]),
+      gSchema.inclusion(
+        "PartUnlimited_child_stage_part_in_TimedSittingPart", gSchema.hidden, gSchema.on(PartUnlimited, (x) => [x.child, x.stage, x.part]),
+        gSchema.on(TimedSittingPart, (x) => [x.child, x.stage, x.part]),
       ),
     ),
     named(
       "One budget a part",
-      g.tupleConstraint("One_budget_a_part", g.hidden, BudgetTwice, (b) => g.lt(b.micros, b.micros)),
+      gSchema.tupleConstraint("One_budget_a_part", gSchema.hidden, BudgetTwice, (b) => gSchema.lt(b.micros, b.micros)),
     ),
     named(
       "Budget never below its limit",
-      g.tupleConstraint("Budget_never_below_its_limit", g.hidden, BudgetFloor, (b) =>
-        g.ge(b.micros, b.floor),
+      gSchema.tupleConstraint("Budget_never_below_its_limit", gSchema.hidden, BudgetFloor, (b) =>
+        gSchema.ge(b.micros, b.floor),
       ),
     ),
     named(
       "Presented in time",
-      g.tupleConstraint("Presented_in_time", g.hidden, TimedPresentation, (p) => g.le(p.arrived, p.ranOut)),
+      gSchema.tupleConstraint("Presented_in_time", gSchema.hidden, TimedPresentation, (p) => gSchema.le(p.arrived, p.ranOut)),
     ),
     named(
       "Latest window",
-      g.tupleConstraint("Latest_is_last", g.hidden, PastLatest, (l) => g.lt(l.n, l.n)),
+      gSchema.tupleConstraint("Latest_is_last", gSchema.hidden, PastLatest, (l) => gSchema.lt(l.n, l.n)),
     ),
     named(
       "Window in its session",
-      g.tupleConstraint("Window_to_its_suspension", g.hidden, WindowSuspension, (w) => g.le(w.last, w.suspended)),
+      gSchema.tupleConstraint("Window_to_its_suspension", gSchema.hidden, WindowSuspension, (w) => gSchema.le(w.last, gSchema.epochMicros(w.suspended))),
     ),
     named(
       "End at a window",
-      g.tupleConstraint("End_within_its_window", g.hidden, EndReach, (e) =>
-        g.and(g.lt(e.from, e.reach), g.le(e.reach, e.end)),
+      gSchema.tupleConstraint("End_within_its_window", gSchema.hidden, EndReach, (e) =>
+        gSchema.and(gSchema.lt(e.from, e.reach), gSchema.le(e.reach, e.end)),
       ),
     ),
     named(
       "Clock on screen",
-      g.inclusion(
-        "PartClock_child_stage_part_in_ClockReach_child_stage_part", g.hidden, g.on(PartClock, (x) => [x.child, x.stage, x.part]),
-        g.on(ClockReach, (x) => [x.child, x.stage, x.part]),
+      gSchema.inclusion(
+        "PartClock_child_stage_part_in_ClockReach_child_stage_part", gSchema.hidden, gSchema.on(PartClock, (x) => [x.child, x.stage, x.part]),
+        gSchema.on(ClockReach, (x) => [x.child, x.stage, x.part]),
       ),
     ),
     named(
       "Clock on screen",
-      g.tupleConstraint("Clock_from_its_cut", g.hidden, ClockReach, (c) => g.eq(c.lower, c.from)),
+      gSchema.tupleConstraint("Clock_from_its_cut", gSchema.hidden, ClockReach, (c) => gSchema.eq(c.lower, c.from)),
     ),
     named(
       "Clock on screen",
-      g.tupleConstraint("Clock_to_its_cut", g.hidden, ClockReach, (c) => g.eq(c.upper, c.to)),
+      gSchema.tupleConstraint("Clock_to_its_cut", gSchema.hidden, ClockReach, (c) => gSchema.eq(c.upper, c.to)),
     ),
     named(
       "Clock on screen",
-      g.tupleConstraint("Stretch_from_its_cut", g.hidden, StretchReach, (c) => g.eq(c.lower, c.from)),
+      gSchema.tupleConstraint("Stretch_from_its_cut", gSchema.hidden, StretchReach, (c) => gSchema.eq(c.lower, c.from)),
     ),
     named(
       "Clock on screen",
-      g.tupleConstraint("Clock_from_its_anchor", g.hidden, FirstWindow, (f) =>
-        g.or(
-          g.eq(f.first, f.anchor),
-          g.and(
-            g.eq(f.first, g.add(f.anchor, 1n)),
-            g.le(f.anchorLast, f.start),
+      gSchema.tupleConstraint("Clock_from_its_anchor", gSchema.hidden, FirstWindow, (f) =>
+        gSchema.or(
+          gSchema.eq(f.first, f.anchor),
+          gSchema.and(
+            gSchema.eq(f.first, gSchema.add(f.anchor, 1n)),
+            gSchema.le(f.anchorLast, f.start),
           ),
         ),
       ),
     ),
     named(
       "Clock on screen",
-      g.tupleConstraint("Clock_at_the_latest_window", g.hidden, ClockLatest, (c) => g.eq(c.window, c.latest)),
+      gSchema.tupleConstraint("Clock_at_the_latest_window", gSchema.hidden, ClockLatest, (c) => gSchema.eq(c.window, c.latest)),
     ),
     named(
       "Clock on screen",
-      g.tupleConstraint("Clock_to_its_last_window", g.hidden, ClockNext, (c) => g.ge(c.from, c.stop)),
+      gSchema.tupleConstraint("Clock_to_its_last_window", gSchema.hidden, ClockNext, (c) => gSchema.ge(c.from, c.stop)),
     ),
     named(
       "Clock on screen",
-      g.tupleConstraint("Unclocked_open_part_unseen", g.hidden, UnclockedOpen, (u) =>
-        g.and(g.eq(u.latest, u.anchor), g.le(u.anchorLast, u.start)),
+      gSchema.tupleConstraint("Unclocked_open_part_unseen", gSchema.hidden, UnclockedOpen, (u) =>
+        gSchema.and(gSchema.eq(u.latest, u.anchor), gSchema.le(u.anchorLast, u.start)),
       ),
     ),
     named(
       "Clock on screen",
-      g.tupleConstraint("Unclocked_ended_part_unseen", g.hidden, UnclockedEnded, (u) => g.ge(u.from, u.to)),
+      gSchema.tupleConstraint("Unclocked_ended_part_unseen", gSchema.hidden, UnclockedEnded, (u) => gSchema.ge(u.from, u.to)),
     ),
     named(
       "Stretches in turn",
-      g.tupleConstraint("Clock_window_in_turn", g.hidden, ClockStep, (s) =>
-        g.eq(s.window, g.add(s.priorWindow, 1n)),
+      gSchema.tupleConstraint("Clock_window_in_turn", gSchema.hidden, ClockStep, (s) =>
+        gSchema.eq(s.window, gSchema.add(s.priorWindow, 1n)),
       ),
     ),
     named(
       "Stretches in turn",
-      g.tupleConstraint("Clock_past_its_stretches", g.hidden, ClockAhead, (c) => g.lt(c.n, c.n)),
+      gSchema.tupleConstraint("Clock_past_its_stretches", gSchema.hidden, ClockAhead, (c) => gSchema.lt(c.n, c.n)),
     ),
     named(
       "Banked time",
-      g.tupleConstraint("Clock_banked", g.hidden, ClockStep, (s) => g.eq(s.banked, s.reached)),
+      gSchema.tupleConstraint("Clock_banked", gSchema.hidden, ClockStep, (s) => gSchema.eq(s.banked, s.reached)),
     ),
     named(
       "Ended past its minimum",
-      g.tupleConstraint("Ended_past_its_minimum", g.hidden, MinimumEnd, (m) => g.ge(m.counted, m.micros)),
+      gSchema.tupleConstraint("Ended_past_its_minimum", gSchema.hidden, MinimumEnd, (m) => gSchema.ge(m.counted, m.micros)),
     ),
     named(
       "Rolled below its budget",
-      g.tupleConstraint("Rolled_below_its_budget", g.hidden, BankedBudget, (b) => g.lt(b.banked, b.micros)),
+      gSchema.tupleConstraint("Rolled_below_its_budget", gSchema.hidden, BankedBudget, (b) => gSchema.lt(b.banked, b.micros)),
     ),
     named(
       "Sitting order",
-      g.tupleConstraint("Sitting_order", g.hidden, SittingOrder, (o) =>
-        g.or(
-          g.gt(o.later, o.earlier),
-          g.and(g.not(o.strict), g.eq(o.later, o.earlier)),
+      gSchema.tupleConstraint("Sitting_order", gSchema.hidden, SittingOrder, (o) =>
+        gSchema.or(
+          gSchema.gt(o.later, o.earlier),
+          gSchema.and(gSchema.not(o.strict), gSchema.eq(o.later, o.earlier)),
         ),
       ),
     ),
     named(
       "Linear never back",
-      g.tupleConstraint("Linear_never_back", g.hidden, LinearPresentations, (p) => g.lt(p.member, p.after)),
+      gSchema.tupleConstraint("Linear_never_back", gSchema.hidden, LinearPresentations, (p) => gSchema.lt(p.member, p.after)),
     ),
     testSnapshotOfItsSession,
     responseInTime,
@@ -2249,13 +2216,13 @@ const SittingOrderRules = g
 
   return {
     ...level,
-    /** The timed parts of each test and the `max-time` each is timed by, which an application's own limits read. */
-    timedParts,
+    declarations,
     /** The registry's roster enumerations, carried up so a level built on this one reads them. */
     enumerations: ledger.enumerations,
     /** The application's type of a learner, carried up so a level built on this one types its learners by it. */
     learner: ledger.learner,
-    declarations,
+    /** The timed parts of each test and the `max-time` each is timed by, which an application's own limits read. */
+    timedParts,
   };
 };
 

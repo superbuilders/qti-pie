@@ -805,14 +805,14 @@ const currentRefusedCounts = g
  * Of each done pull, plan or reading, for each check, how many of its tests it refused: a plan
  * read as itself, never as current.
  *
- * Scans `Pull` (`.scans`), reading its rows ({@link Pull}), P: it answers each pull as itself,
- * which no key of the call names. Each row read probes the rest by a key it binds: each pull's done
- * fact by key, its tests by its key's prefix (T_p), their runs by digest, each run's refusals by
- * key.
+ * Scans `PullDone` (`.scans`), reading its rows, one per closed pull ({@link PullDone}): it answers
+ * each closed pull as itself, which no key of the call names, and a pull still open is no row of
+ * it. Each row read probes the rest by a key it binds: its pull by key ({@link Pull}, for its
+ * kind), its tests by its key's prefix (T_p), their runs by digest, each run's refusals by key.
  */
 const pullRefusedCounts = g
   .query("pullRefusedCounts", Checks)
-  .scans(Pull)
+  .scans(PullDone)
   .rule((r) => {
     const { kind, source, store } = r.vars({ pull: Pull }).pull;
     const { digest, test } = r.vars({ test: PullTest }).test;

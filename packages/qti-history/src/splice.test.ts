@@ -25,7 +25,7 @@ import { Duration, Effect, Formatter, Option, Schema } from "effect";
 import { readXml } from "@qti-pie/crust/read.ts";
 import { storedJsonOf } from "#qti-history/publish.ts";
 import { sentSplicesSource, sourcePlaceholderOf, spliced } from "#qti-history/splice.ts";
-import * as g from "@bjornpagen/grizzle/schema";
+import * as gSchema from "@bjornpagen/grizzle/schema";
 
 /**
  * A text whose characters take 1, 2, 3 and 4 UTF-8 bytes, with U+FEFF, which a decoder drops at
@@ -441,7 +441,7 @@ describe("sentSplicesSource", () => {
           ({ addresses, perturbed, slots, trailer }, c) =>
             Effect.sync(() => {
               const utf8 = (text: string) => new TextEncoder().encode(text);
-              const placeholder = sourcePlaceholderOf(g.Sha256.ofBytes(utf8("x")));
+              const placeholder = sourcePlaceholderOf(gSchema.Sha256.ofBytes(utf8("x")));
               const chosen = addresses.slice(0, slots);
               const pieces = [...chosen.map((_, k) => sentPieces[k % 2] ?? ""), trailer];
               const sent = pieces

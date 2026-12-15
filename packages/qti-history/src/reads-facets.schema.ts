@@ -27,7 +27,7 @@
  * @module
  */
 
-import * as g from "@bjornpagen/grizzle/schema";
+import * as gSchema from "@bjornpagen/grizzle/schema";
 import { DocumentRoot } from "@qti-pie/qti/qti/rosters.schema.ts";
 import { listOrderMaxBytes } from "#qti-history/bounds.schema.ts";
 import {
@@ -48,7 +48,7 @@ const qti = TimebackLists.layer;
 /**
  * The kind a list reads, and the facet and value a facet list reads.
  */
-const facetParams = { kind: DocumentRoot.one, facet: ListFacet.one, value: ListFactValue } as const;
+const facetParams = { facet: ListFacet.one, kind: DocumentRoot.one, value: ListFactValue } as const;
 
 /**
  * Each live key of the kind holding the facet's value ({@link LiveFacet}, by the value's digest),
@@ -56,7 +56,7 @@ const facetParams = { kind: DocumentRoot.one, facet: ListFacet.one, value: ListF
  * so {@link facetCountOf} reads it bound.
  */
 const facetedNamed = (name: string) =>
-  g
+  gSchema
     .query(name, qti)
     .params(facetParams)
     .rule((r, p) => {
@@ -72,9 +72,9 @@ const facetedNamed = (name: string) =>
           titleOrder: f.titleOrder,
           updatedAt: f.updatedAt,
           value: p.value,
-          valueDigest: g.sha256Of(p.value),
+          valueDigest: gSchema.sha256Of(p.value),
         })
-        .select(g.eq(f.kind, p.kind))
+        .select(gSchema.eq(f.kind, p.kind))
         .project({
           at: f.at,
           createdAt: f.createdAt,
@@ -96,22 +96,22 @@ export const facetedOf = facetedNamed("facetedOf");
  * A facet list in one sort, its ties as an unfiltered list's.
  */
 const facetListingOf = (name: string, sort: ListSort, order: Order) =>
-  facetedNamed(name).page(sortedBy(sort, order), g.keyset);
+  facetedNamed(name).page(sortedBy(sort, order), gSchema.keyset);
 
 /**
  * A facet list in identifier order.
  */
 const facetIdentifierListingOf = (name: string, order: Order) =>
-  facetedNamed(name).page(identifierSortedBy(order), g.keyset);
+  facetedNamed(name).page(identifierSortedBy(order), gSchema.keyset);
 
 /**
  * A facet list's `total`: the keys holding the value, one range of the facet's rows.
  */
-export const facetCountOf = g
+export const facetCountOf = gSchema
   .query("facetCountOf", qti)
   .params(facetParams)
   .rule((r, p) => {
-    const faceted = facetedOf.bind({ kind: p.kind, facet: p.facet, value: p.value });
+    const faceted = facetedOf.bind({ facet: p.facet, kind: p.kind, value: p.value });
     const { f } = r.vars({ f: faceted });
     return r
       .atom(faceted, {
@@ -129,31 +129,31 @@ export const facetCountOf = g
 /**
  * A range's bounds over a time.
  */
-const timeRange = { kind: DocumentRoot.one, from: g.int8, before: g.int8 } as const;
+const timeRange = { before: gSchema.int8, from: gSchema.int8, kind: DocumentRoot.one } as const;
 
 /**
  * A range's bounds over a title's order key.
  */
 const titleRange = {
+  before: gSchema.str.bytes(2 * listOrderMaxBytes),
+  from: gSchema.str.bytes(2 * listOrderMaxBytes),
   kind: DocumentRoot.one,
-  from: g.str.bytes(2 * listOrderMaxBytes),
-  before: g.str.bytes(2 * listOrderMaxBytes),
 } as const;
 
 /**
  * A range's bounds over an identifier.
  */
 const identifierRange = {
+  before: gSchema.str.bytes(4 * identifierMaxBytes),
+  from: gSchema.str.bytes(4 * identifierMaxBytes),
   kind: DocumentRoot.one,
-  from: g.str.bytes(4 * identifierMaxBytes),
-  before: g.str.bytes(4 * identifierMaxBytes),
 } as const;
 
 /**
  * Each live key of the kind whose `createdAt` lies in a half-open range.
  */
 const createdIn = (name: string) =>
-  g
+  gSchema
     .query(name, qti)
     .params(timeRange)
     .rule((r, p) => {
@@ -169,9 +169,9 @@ const createdIn = (name: string) =>
           updatedAt: e.updatedAt,
         })
         .select(
-          g.and(
-            g.ge(g.cast(g.int8, e.createdAt), p.from),
-            g.lt(g.cast(g.int8, e.createdAt), p.before),
+          gSchema.and(
+            gSchema.ge(gSchema.cast(gSchema.int8, e.createdAt), p.from),
+            gSchema.lt(gSchema.cast(gSchema.int8, e.createdAt), p.before),
           ),
         )
         .project({
@@ -189,7 +189,7 @@ const createdIn = (name: string) =>
  * Each live key of the kind whose `updatedAt` lies in a half-open range.
  */
 const updatedIn = (name: string) =>
-  g
+  gSchema
     .query(name, qti)
     .params(timeRange)
     .rule((r, p) => {
@@ -205,9 +205,9 @@ const updatedIn = (name: string) =>
           updatedAt: e.updatedAt,
         })
         .select(
-          g.and(
-            g.ge(g.cast(g.int8, e.updatedAt), p.from),
-            g.lt(g.cast(g.int8, e.updatedAt), p.before),
+          gSchema.and(
+            gSchema.ge(gSchema.cast(gSchema.int8, e.updatedAt), p.from),
+            gSchema.lt(gSchema.cast(gSchema.int8, e.updatedAt), p.before),
           ),
         )
         .project({
@@ -225,7 +225,7 @@ const updatedIn = (name: string) =>
  * Each live key of the kind whose title's order key lies in a half-open range.
  */
 const titledIn = (name: string) =>
-  g
+  gSchema
     .query(name, qti)
     .params(titleRange)
     .rule((r, p) => {
@@ -240,7 +240,7 @@ const titledIn = (name: string) =>
           titleOrder: e.titleOrder,
           updatedAt: e.updatedAt,
         })
-        .select(g.and(g.ge(e.titleOrder, p.from), g.lt(e.titleOrder, p.before)))
+        .select(gSchema.and(gSchema.ge(e.titleOrder, p.from), gSchema.lt(e.titleOrder, p.before)))
         .project({
           at: e.at,
           createdAt: e.createdAt,
@@ -256,7 +256,7 @@ const titledIn = (name: string) =>
  * Each live key of the kind whose identifier lies in a half-open range.
  */
 const identifiedIn = (name: string) =>
-  g
+  gSchema
     .query(name, qti)
     .params(identifierRange)
     .rule((r, p) => {
@@ -271,7 +271,7 @@ const identifiedIn = (name: string) =>
           titleOrder: e.titleOrder,
           updatedAt: e.updatedAt,
         })
-        .select(g.and(g.ge(e.identifier, p.from), g.lt(e.identifier, p.before)))
+        .select(gSchema.and(gSchema.ge(e.identifier, p.from), gSchema.lt(e.identifier, p.before)))
         .project({
           at: e.at,
           createdAt: e.createdAt,
@@ -312,16 +312,16 @@ const liveEntryOf = (r: QtiRule, kind: TermOf<typeof DocumentRoot.one>) => {
 /**
  * A range on `createdAt`'s `total`: the keys in it, one range of the sort's index.
  */
-export const rangeCreatedAtCountOf = g
+export const rangeCreatedAtCountOf = gSchema
   .query("rangeCreatedAtCountOf", qti)
   .params(timeRange)
   .rule((r0, p) => {
     const { e, r } = liveEntryOf(r0, p.kind);
     return r
       .select(
-        g.and(
-          g.ge(g.cast(g.int8, e.createdAt), p.from),
-          g.lt(g.cast(g.int8, e.createdAt), p.before),
+        gSchema.and(
+          gSchema.ge(gSchema.cast(gSchema.int8, e.createdAt), p.from),
+          gSchema.lt(gSchema.cast(gSchema.int8, e.createdAt), p.before),
         ),
       )
       .project({ found: r0.count() });
@@ -330,16 +330,16 @@ export const rangeCreatedAtCountOf = g
 /**
  * A range on `updatedAt`'s `total`.
  */
-export const rangeUpdatedAtCountOf = g
+export const rangeUpdatedAtCountOf = gSchema
   .query("rangeUpdatedAtCountOf", qti)
   .params(timeRange)
   .rule((r0, p) => {
     const { e, r } = liveEntryOf(r0, p.kind);
     return r
       .select(
-        g.and(
-          g.ge(g.cast(g.int8, e.updatedAt), p.from),
-          g.lt(g.cast(g.int8, e.updatedAt), p.before),
+        gSchema.and(
+          gSchema.ge(gSchema.cast(gSchema.int8, e.updatedAt), p.from),
+          gSchema.lt(gSchema.cast(gSchema.int8, e.updatedAt), p.before),
         ),
       )
       .project({ found: r0.count() });
@@ -348,26 +348,26 @@ export const rangeUpdatedAtCountOf = g
 /**
  * A range on the title's order key's `total`.
  */
-export const rangeTitleCountOf = g
+export const rangeTitleCountOf = gSchema
   .query("rangeTitleCountOf", qti)
   .params(titleRange)
   .rule((r0, p) => {
     const { e, r } = liveEntryOf(r0, p.kind);
     return r
-      .select(g.and(g.ge(e.titleOrder, p.from), g.lt(e.titleOrder, p.before)))
+      .select(gSchema.and(gSchema.ge(e.titleOrder, p.from), gSchema.lt(e.titleOrder, p.before)))
       .project({ found: r0.count() });
   });
 
 /**
  * A range on `identifier`'s `total`.
  */
-export const rangeIdentifierCountOf = g
+export const rangeIdentifierCountOf = gSchema
   .query("rangeIdentifierCountOf", qti)
   .params(identifierRange)
   .rule((r0, p) => {
     const { e, r } = liveEntryOf(r0, p.kind);
     return r
-      .select(g.and(g.ge(e.identifier, p.from), g.lt(e.identifier, p.before)))
+      .select(gSchema.and(gSchema.ge(e.identifier, p.from), gSchema.lt(e.identifier, p.before)))
       .project({ found: r0.count() });
   });
 
@@ -408,70 +408,70 @@ export const facetUpdatedAtDesc = facetListingOf("facetUpdatedAtDesc", "updatedA
  */
 export const rangeCreatedAtAsc = createdIn("rangeCreatedAtAsc").page(
   sortedBy("createdAt", "asc"),
-  g.keyset,
+  gSchema.keyset,
 );
 /**
  * A `createdAt` range in its own order, descending.
  */
 export const rangeCreatedAtDesc = createdIn("rangeCreatedAtDesc").page(
   sortedBy("createdAt", "desc"),
-  g.keyset,
+  gSchema.keyset,
 );
 /**
  * An identifier range in its own order, ascending.
  */
 export const rangeIdentifierAsc = identifiedIn("rangeIdentifierAsc").page(
   identifierSortedBy("asc"),
-  g.keyset,
+  gSchema.keyset,
 );
 /**
  * An identifier range in its own order, descending.
  */
 export const rangeIdentifierDesc = identifiedIn("rangeIdentifierDesc").page(
   identifierSortedBy("desc"),
-  g.keyset,
+  gSchema.keyset,
 );
 /**
  * A title range in its own order, ascending.
  */
 export const rangeTitleAsc = titledIn("rangeTitleAsc").page(
   sortedBy("titleOrder", "asc"),
-  g.keyset,
+  gSchema.keyset,
 );
 /**
  * A title range in its own order, descending.
  */
 export const rangeTitleDesc = titledIn("rangeTitleDesc").page(
   sortedBy("titleOrder", "desc"),
-  g.keyset,
+  gSchema.keyset,
 );
 /**
  * An `updatedAt` range in its own order, ascending.
  */
 export const rangeUpdatedAtAsc = updatedIn("rangeUpdatedAtAsc").page(
   sortedBy("updatedAt", "asc"),
-  g.keyset,
+  gSchema.keyset,
 );
 /**
  * An `updatedAt` range in its own order, descending.
  */
 export const rangeUpdatedAtDesc = updatedIn("rangeUpdatedAtDesc").page(
   sortedBy("updatedAt", "desc"),
-  g.keyset,
+  gSchema.keyset,
 );
 /**
  * The sync exporter's read: an `updatedAt` window in identifier order, ascending.
  */
 export const updatedWindowIdentifierAsc = updatedIn("updatedWindowIdentifierAsc").page(
   identifierSortedBy("asc"),
-  g.keyset,
+  gSchema.keyset,
 );
 /**
  * The sync exporter's read: an `updatedAt` window in identifier order, descending.
  */
 export const updatedWindowIdentifierDesc = updatedIn("updatedWindowIdentifierDesc").page(
   identifierSortedBy("desc"),
-  g.keyset,
+  gSchema.keyset,
 );
 
 /**

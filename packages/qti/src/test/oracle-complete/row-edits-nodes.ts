@@ -1,7 +1,7 @@
 /**
  * The mutations of the law oracle's laws over a document's node rows and their character-data arms
  * (§1.3, §1.4), each an edit of the every-relation package's folded rows at a target drawn among
- * those the rows hold, judged by `documentBreaches` (`src/test/complete.oracle.test.ts`).
+ * those the rows hold, judged by `documentBreaches` (`#qti/test/oracle-complete/complete.ts`).
  *
  * The folds write every field these laws read, so no package text breaks one. Each edit changes
  * one field, drops one row or repeats one, at a node no law ahead of the edit's own reads it at: an
@@ -162,7 +162,8 @@ export const nodeEdits = {
    * N4 kinds (N4): a character run under a kind none names. N4 refuses a parent kind outside the
    * NodeKind roster, which the row's type excludes, so the stray value, one of strayKinds and none
    * a composed kind, is asserted to the row's parent kind: the one way to plant the row the law
-   * refuses (an owner's exception in oxlint.config.ts, edullm-bd 2026-11-28).
+   * refuses (edullm-bd 2026-11-28). The toolchain lifts the assertion rule in one module a
+   * package, qti's grammar/stored.ts, so this assertion stands as the preset's finding.
    */
   "N4 kinds": editingRows("N4 kinds", item, (rows) => (source) => {
     const stray = source.draw(element(strayKinds));

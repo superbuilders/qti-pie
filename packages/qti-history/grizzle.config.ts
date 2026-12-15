@@ -68,4 +68,8 @@ export default {
    * library (grizzle's ruling, 2026-12-11).
    */
   planAdvice: "off",
+  /**
+   * No installation declares a retirement of its committed generation: every advance serves beside it.
+   */
+  retirements: [],
 } satisfies g.Config;

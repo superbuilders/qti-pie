@@ -13,25 +13,28 @@
  */
 
 /**
- * The constraints whose refusal says the grade's read is stale, each by the v1 law it states.
+ * The constraints whose refusal says the grade's read is stale, each by the v1 law it states:
+ * - "Graded its latest save" (L1), graded-laws.schema.ts: `Graded_latest_save`.
+ * - "Graded on its predecessor" (L4), graded-laws.schema.ts: `Graded_on_predecessor`.
+ * - "Saved on its session's latest attempt", graded-laws.schema.ts: `Saved_on_latest_attempt`.
+ * - "Nothing after a registration's end": a registration's writes while it lives, cat/registrations.schema.ts: the
+ *   four `Cat*` and `endingWrites` constraints of `livingWrites` and `endingWrites`.
+ * - "Nothing after a registration's end": an engine's calls of a session, cat-sessions.schema.ts (metis's port): the
+ *   three `*_in_CatSessionCall` constraints.
+ * - A claimed relation's declared keys: a CAT session's engine identifier, a member's place, its prior and its rank:
+ *   the four `*_key` constraints.
  */
 export const staleConstraints = [
-  /** "Graded its latest save" (L1), graded-laws.schema.ts. */
   "Graded_latest_save",
-  /** "Graded on its predecessor" (L4), graded-laws.schema.ts. */
   "Graded_on_predecessor",
-  /** "Saved on its session's latest attempt", graded-laws.schema.ts. */
   "Saved_on_latest_attempt",
-  /** "Nothing after a registration's end": a registration's writes while it lives, cat/registrations.schema.ts. */
   "CatSectionMoment_where_in_livingWrites",
   "CatSectionRead_testPackage_path_section_n_at_in_livingWrites",
   "CatSectionEnd_testPackage_path_section_n_at_in_endingWrites",
   "endingWrites_testPackage_path_section_n_in_CatSectionEnd",
-  /** "Nothing after a registration's end": an engine's calls of a session, cat-sessions.schema.ts (metis's port). */
   "CatSessionRequest_child_stage_section_at_in_CatSessionCall",
   "CatSubmission_child_stage_section_at_in_CatSessionCall",
   "CatSessionEnd_where_child_stage_section_at_in_CatSessionCall",
-  /** A claimed relation's declared keys: a CAT session's engine identifier, a member's place, its prior and its rank. */
   "CatSession_engine_identifier_key",
   "MemberPlace_child_stage_place_key",
   "MemberPlace_child_stage_prior_key",

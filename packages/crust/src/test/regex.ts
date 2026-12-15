@@ -21,9 +21,9 @@ const identityEscapesAsHex = (source: string): string => {
     }
     const c = Option.getOrElse(Str.codePointAt(0)(next), () => 0);
     const punctuation =
-      Num.between(c, { minimum: 0x21, maximum: 0x7e }) &&
-      !Num.between(c, { minimum: 0x30, maximum: 0x39 }) &&
-      !Num.between(c | 0x20, { minimum: 0x61, maximum: 0x7a });
+      Num.between(c, { maximum: 0x7e, minimum: 0x21 }) &&
+      !Num.between(c, { maximum: 0x39, minimum: 0x30 }) &&
+      !Num.between(c | 0x20, { maximum: 0x7a, minimum: 0x61 });
     out += punctuation ? `\\x${Str.padStart(2, "0")(c.toString(16))}` : `${unit}${next}`;
     i += 1;
   }
@@ -120,9 +120,9 @@ const hex = (c: number): string => Str.toUpperCase(c.toString(16));
  * Whether a code unit is an ASCII digit or letter.
  */
 const isAsciiAlnum = (c: number): boolean =>
-  Num.between(c, { minimum: 0x30, maximum: 0x39 }) ||
-  Num.between(c, { minimum: 0x41, maximum: 0x5a }) ||
-  Num.between(c, { minimum: 0x61, maximum: 0x7a });
+  Num.between(c, { maximum: 0x39, minimum: 0x30 }) ||
+  Num.between(c, { maximum: 0x5a, minimum: 0x41 }) ||
+  Num.between(c, { maximum: 0x7a, minimum: 0x61 });
 
 /**
  * The admitted source spelling (regex/parse.ts) of an ARE the printer (regex/print.ts toAre) wrote,

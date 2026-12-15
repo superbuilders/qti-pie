@@ -8,10 +8,10 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema";
+import * as gSchema from "@bjornpagen/grizzle/schema";
 import { regex } from "arkregex";
 import { reservedPrefixes } from "#qti-history/bounds.schema.ts";
-import type { SlotEncoding } from "#qti-history/schema.ts";
+import type { SlotEncoding } from "#qti-history/relations.schema.ts";
 
 /**
  * Whether a sent text holds a placeholder's namespace (`reservedPrefixes` of
@@ -33,8 +33,8 @@ export const holdsPlaceholder = (text: string): boolean =>
  * @param digest - The media file's digest.
  * @returns The placeholder, `urn:timeback:media:<64 hex>`.
  */
-export const sourcePlaceholderOf = (digest: g.Sha256): string =>
-  `${reservedPrefixes[0]}${g.Sha256.toHex(digest)}`;
+export const sourcePlaceholderOf = (digest: gSchema.Sha256): string =>
+  `${reservedPrefixes[0]}${gSchema.Sha256.toHex(digest)}`;
 
 /**
  * How a slot's value is written into its text: a handle of the schema's `SlotEncoding`.
@@ -44,7 +44,7 @@ export type SlotWriting = keyof typeof SlotEncoding.value;
 /**
  * A slot as every reply read delivers it, of either kind: where in its text it stands, in the
  * text's UTF-8 bytes from `from` up to `to` (the octets PostgreSQL stores, whose count it reads
- * without a pass over the text: `ReplyText` of `#qti-history/schema.ts`), and how its value is
+ * without a pass over the text: `ReplyText` of `#qti-history/schema.schema.ts`), and how its value is
  * written there.
  */
 export interface ReplySlot {
@@ -67,7 +67,7 @@ export interface FilledSlot {
  * its file.
  */
 export interface DigestSlot extends ReplySlot {
-  readonly mediaDigest: g.Sha256;
+  readonly mediaDigest: gSchema.Sha256;
 }
 
 /**
@@ -83,7 +83,7 @@ export interface JsonSlotRead extends ReplySlot {
  * A media slot of a reply's content JSON, by its place: the digest of its file.
  */
 export interface JsonMediaFill {
-  readonly mediaDigest: g.Sha256;
+  readonly mediaDigest: gSchema.Sha256;
   readonly place: bigint;
 }
 
@@ -91,7 +91,7 @@ export interface JsonMediaFill {
  * The value of each media slot of a reply: the address the host makes of a file's digest (a fresh
  * signed grant, or a public path).
  */
-export type AddressOf = (mediaDigest: g.Sha256) => string;
+export type AddressOf = (mediaDigest: gSchema.Sha256) => string;
 
 /**
  * A reply as a GET (`itemReplyOf`, `stimulusReplyOf`, `testReplyOf`) and `replyAt` of
@@ -129,7 +129,7 @@ const onceEach = (addressOf: AddressOf): AddressOf => {
   const addresses = new Map<string, string>();
 
   return (digest) => {
-    const key = g.Sha256.toHex(digest);
+    const key = gSchema.Sha256.toHex(digest);
     const known = addresses.get(key);
     if (known !== undefined) {
       return known;

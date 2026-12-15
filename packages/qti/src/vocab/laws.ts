@@ -211,7 +211,7 @@ const documentLayerRules = [
  * restatement breaks the laws over the same rows too, the attribute's admission, the text's XML
  * production and the derived string value, and a refusal is named by the most specific rule it
  * breaks, so a restatement ranked with the tree would be named by those laws and never by its own
- * (`complete.oracle.test.ts`, a mutation of each such row).
+ * (`#qti/test/oracle-complete/complete.ts`, a mutation of each such row).
  *
  * A specific law says what in the content to change, and a general one only that the representation
  * broke, so a QTI rule is listed before a tree law and a content-order law before a family law.
@@ -603,7 +603,7 @@ export const lawTable = {
   "Key text bound": {
     rule: "key-text-bound",
     source:
-      "src/qti/limits.ts: no index orders by a name, a prefix or a path (the host orders them), and each bound on a text a query reads is PostgreSQL's: a text a query reads by a pattern (matchedText) at most matchedTextBytes UTF-8 bytes, the regex engine's (regexTextMaxBytes); a foreign element's namespace name and local name at most foreignNameBytes each, half of what that engine reads of the expanded name a query matches them as (OpenElementName.expanded), since XML puts no bound on a name (reading `ncname-characters`); and an ARIA bound of a pair that is an xs:decimal at most parsedNumericBytes, what Text.parseNumeric reads (numericText's byte bound), past which a decimal may name a value numeric does not hold (overlay-queries/interaction.ts Key_text_bound over AriaBounds); a stated limit of the representation, not a law of the specification",
+      "src/qti/limits.ts: no index orders by a name, a prefix or a path (the host orders them), and each text a key holds is at most the UTF-8 bytes its field's declared type states (boundedText: an entry's path entryPathBytes, a QTI identifier identifierBytes, each grizzle's keyTextBytes over the widest key it stands in); a stated limit of the representation, not a law of the specification",
   },
   "LOM learning resource type": {
     rule: "lom-learning-resource-type",

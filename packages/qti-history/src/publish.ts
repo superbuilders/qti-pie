@@ -21,7 +21,7 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema";
+import * as gSchema from "@bjornpagen/grizzle/schema";
 import { readXml } from "@qti-pie/crust/read.ts";
 import type { Element } from "@qti-pie/crust/tree.ts";
 import { regex } from "arkregex";
@@ -46,7 +46,7 @@ import {
   type StoredColumns,
   testItemRefsOf,
 } from "#qti-history/list-facts.ts";
-import type { MediaAbsentStatus } from "#qti-history/schema.ts";
+import type { MediaAbsentStatus } from "#qti-history/relations.schema.ts";
 import { documentNameOf } from "#qti-history/name.ts";
 import { attributeOf, type SentDocument, sentKeyOf } from "#qti-history/sent.ts";
 import { referenceUrnOf } from "#qti-history/urn.ts";
@@ -55,7 +55,7 @@ import { insertItem, insertStimulus, insertTest } from "#qti-history/writes-fact
 
 /**
  * The entry path a Timeback package holds its one document at, by the document's kind: pinned, so
- * a media slot's target is a function of its text (`#qti-history/schema.ts`).
+ * a media slot's target is a function of its text (`#qti-history/schema.schema.ts`).
  */
 export const documentPaths = { item: "i.xml", stimulus: "s.xml", test: "t.xml" } as const;
 
@@ -144,7 +144,7 @@ export class PublishRefused extends Schema.TaggedError<PublishRefused>()("Publis
  * body text and its content JSON text, as TimeBack's current row stored them for a loaded version,
  * or as a live write builds them. A version TimeBack kept only in its history has none: its history
  * tables hold `raw_xml` and `saved_at` alone (beyond-qti-2 9d08345), so its title is the one its
- * own XML names and it has no JSON (`VersionJson` of `#qti-history/schema.ts`).
+ * own XML names and it has no JSON (`VersionJson` of `#qti-history/schema.schema.ts`).
  */
 export interface RowColumns {
   readonly body: Uint8Array<ArrayBuffer>;
@@ -194,12 +194,12 @@ const addressText = new TextDecoder("utf-8", { ignoreBOM: true });
 export const contentNameKeysFrom = (
   copies: readonly {
     readonly contentName: string;
-    readonly mediaDigest: g.Sha256;
+    readonly mediaDigest: gSchema.Sha256;
     readonly url: Uint8Array;
   }[],
 ): readonly (readonly [string, string])[] =>
   [...Map.groupBy(copies, ({ contentName }) => contentName)].flatMap(([name, held]) => {
-    const files = new Set(held.map(({ mediaDigest }) => g.Sha256.toHex(mediaDigest)));
+    const files = new Set(held.map(({ mediaDigest }) => gSchema.Sha256.toHex(mediaDigest)));
     const addresses = held.map(({ url }) => addressText.decode(url)).toSorted();
 
     return files.size === 1 && addresses[0] !== undefined ? [[name, addresses[0]] as const] : [];
@@ -207,7 +207,7 @@ export const contentNameKeysFrom = (
 
 /**
  * The verdicts a publish states of outside media addresses ("Media address", "Media absent",
- * "Media content name", "Module path" of `#qti-history/schema.ts`): each address the writer fetched
+ * "Media content name", "Module path" of `#qti-history/schema.schema.ts`): each address the writer fetched
  * that the store held no verdict on, by its bytes as documents write it (`url`), either a file
  * (`files`: its digest and extension) or an absence (`absent`: why); and each PCI module resolution
  * file the writer fetched (`configurations`: its digest, its extension and its `paths`, each module
@@ -223,12 +223,12 @@ export interface MediaVerdicts {
   }[];
   readonly configurations: readonly {
     readonly extension: string;
-    readonly mediaDigest: g.Sha256;
+    readonly mediaDigest: gSchema.Sha256;
     readonly paths: readonly { readonly module: string; readonly path: string }[];
   }[];
   readonly files: readonly {
     readonly extension: string;
-    readonly mediaDigest: g.Sha256;
+    readonly mediaDigest: gSchema.Sha256;
     readonly url: Uint8Array<ArrayBuffer>;
   }[];
 }
@@ -252,7 +252,7 @@ export const noMediaVerdicts: MediaVerdicts = { absent: [], configurations: [], 
 export const mediaVerdictRowsOf = (verdicts: MediaVerdicts) => ({
   MediaAbsent: verdicts.absent.map(({ status, url }) => ({
     status,
-    urlDigest: g.Sha256.ofBytes(url),
+    urlDigest: gSchema.Sha256.ofBytes(url),
   })),
   MediaAddress: [
     ...verdicts.files.map(({ url }) => ({ url, verdict: "file" as const })),
@@ -261,7 +261,7 @@ export const mediaVerdictRowsOf = (verdicts: MediaVerdicts) => ({
   MediaContentName: [...verdicts.files, ...verdicts.absent].flatMap(({ url }) =>
     Option.match(contentNameOf(addressText.decode(url)), {
       onNone: () => [],
-      onSome: (contentName) => [{ contentName, urlDigest: g.Sha256.ofBytes(url) }],
+      onSome: (contentName) => [{ contentName, urlDigest: gSchema.Sha256.ofBytes(url) }],
     }),
   ),
   MediaFile: verdicts.configurations.map(({ extension, mediaDigest }) => ({
@@ -271,7 +271,7 @@ export const mediaVerdictRowsOf = (verdicts: MediaVerdicts) => ({
   MediaUrl: verdicts.files.map(({ extension, mediaDigest, url }) => ({
     extension,
     mediaDigest,
-    urlDigest: g.Sha256.ofBytes(url),
+    urlDigest: gSchema.Sha256.ofBytes(url),
   })),
   ModulePath: verdicts.configurations.flatMap(({ mediaDigest, paths }) =>
     paths.map(({ module, path }) => ({ configDigest: mediaDigest, module, path })),
@@ -374,7 +374,7 @@ const strict = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
  * A slot of a written text: its octet range and its file's digest.
  */
 interface Placed {
-  readonly digest: g.Sha256;
+  readonly digest: gSchema.Sha256;
   readonly from: number;
   readonly to: number;
 }
@@ -530,18 +530,18 @@ const valueStringsOf = (text: string) => {
  */
 export const storedJsonOf = (
   text: string,
-  addresses: ReadonlyMap<string, g.Sha256>,
+  addresses: ReadonlyMap<string, gSchema.Sha256>,
   rawXml: Option.Option<string>,
 ) => {
   const pieces: string[] = [];
   const slots: {
-    readonly digest: Option.Option<g.Sha256>;
+    readonly digest: Option.Option<gSchema.Sha256>;
     readonly from: number;
     readonly to: number;
   }[] = [];
   let cursor = 0;
   let written = 0;
-  const place = (at: number, end: number, value: string, digest: Option.Option<g.Sha256>) => {
+  const place = (at: number, end: number, value: string, digest: Option.Option<gSchema.Sha256>) => {
     const head = text.slice(cursor, at);
     pieces.push(head, value);
     written += utf8(head).length;
@@ -874,7 +874,7 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
       Effect.fail(PublishRefused.make({ identifier: input.identifier, reason: "slots" })),
     onSome: Effect.succeed,
   });
-  const sourceDigest = g.Sha256.ofBytes(source.bytes);
+  const sourceDigest = gSchema.Sha256.ofBytes(source.bytes);
   /**
    * The bytes the writer sent, which a version whose source has a media slot keeps beside it
    * (`RawXmlBytes`, `VersionRawXml`): the text a list's `rawXml~` reads, its addresses as written,
@@ -911,10 +911,10 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
 
         return {
           body,
-          bodyDigest: g.Sha256.ofBytes(body.bytes),
+          bodyDigest: gSchema.Sha256.ofBytes(body.bytes),
           bodyValue,
           content,
-          contentDigest: g.Sha256.ofBytes(content.bytes),
+          contentDigest: gSchema.Sha256.ofBytes(content.bytes),
         };
       }),
     ),
@@ -1045,7 +1045,7 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
     munged.rubrics.length > 0 && input.kind === "item"
       ? compileItem(
           yield* elementOfText(program.documents[0]?.text ?? munged.text),
-          { sha256: g.Sha256.toHex(document.digest) },
+          { sha256: gSchema.Sha256.toHex(document.digest) },
           rubricsOf(munged.rubrics),
         )
       : undefined;
@@ -1069,11 +1069,11 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
         const extension = mediaPathForm.exec(file.path)?.[2];
 
         return extension === undefined ||
-          mediaPathForm.exec(file.path)?.[1] !== g.Sha256.toHex(file.digest)
+          mediaPathForm.exec(file.path)?.[1] !== gSchema.Sha256.toHex(file.digest)
           ? []
           : [
               [
-                `${g.Sha256.toHex(file.digest)} ${extension}`,
+                `${gSchema.Sha256.toHex(file.digest)} ${extension}`,
                 { extension, mediaDigest: file.digest },
               ] as const,
             ];
@@ -1082,7 +1082,7 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
   ];
   if (
     munged.media.some((file) => !mediaPathForm.test(file.path)) ||
-    new Set(files.map((file) => g.Sha256.toHex(file.mediaDigest))).size !== files.length ||
+    new Set(files.map((file) => gSchema.Sha256.toHex(file.mediaDigest))).size !== files.length ||
     (files.length === 0 && munged.media.length > 0)
   ) {
     return yield* refused("media");
@@ -1105,11 +1105,11 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
     return yield* refused("renames");
   }
   const shifts = munged.responseShifts.flatMap((shift) => {
-    const parsed = g.Decimal.fromText(shift.offset);
+    const parsed = gSchema.Decimal.fromText(shift.offset);
 
     return decimalText.test(shift.offset) &&
       parsed.tag === "Read" &&
-      !g.Decimal.equals(parsed.value, g.Decimal.zero)
+      !gSchema.Decimal.equals(parsed.value, gSchema.Decimal.zero)
       ? [{ offset: parsed.value, response: shift.response }]
       : [];
   });
@@ -1212,7 +1212,7 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
       MediaFile: [
         ...new Map(
           [...files, ...verdictRows.MediaFile].map(
-            (file) => [`${g.Sha256.toHex(file.mediaDigest)} ${file.extension}`, file] as const,
+            (file) => [`${gSchema.Sha256.toHex(file.mediaDigest)} ${file.extension}`, file] as const,
           ),
         ).values(),
       ],
@@ -1272,10 +1272,10 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
         renamedResponses: BigInt(responseRenames.length),
         renames: BigInt(renames.length),
         repairs: BigInt(repairs.length),
-        rootTitleDigest: g.Sha256.ofBytes(named),
+        rootTitleDigest: gSchema.Sha256.ofBytes(named),
         source: sourceDigest,
         sourceIdentifier: munged.sourceRoot,
-        titleDigest: g.Sha256.ofBytes(title),
+        titleDigest: gSchema.Sha256.ofBytes(title),
       },
       gapRenames: munged.gapRenames.flatMap((rename) =>
         rename.gaps.map((copy, place) => ({
@@ -1294,7 +1294,7 @@ export const publishFactsOf = Effect.fn("timeback.publishFactsOf")(function* pub
        * The digest of the bytes the writer sent, where the source has a media slot
        * (`VersionRawXml`): none or one row.
        */
-      rawXml: Option.toArray(sentBytes).map((bytes) => ({ rawXmlDigest: g.Sha256.ofBytes(bytes) })),
+      rawXml: Option.toArray(sentBytes).map((bytes) => ({ rawXmlDigest: gSchema.Sha256.ofBytes(bytes) })),
       renames,
       repairs,
       responseRenames,
@@ -1382,7 +1382,7 @@ export type PublishedFacts = Effect.Success<ReturnType<typeof publishFactsOf>>;
  * @param insert - The package's facts.
  * @returns The facts of the relations it writes.
  */
-const pantryFactsOf = <P extends g.ParamSpecs>(publish: g.Transition<string, P>, insert: Insert) =>
+const pantryFactsOf = <P extends gSchema.ParamSpecs>(publish: gSchema.Transition<string, P>, insert: Insert) =>
   Struct.pick(
     insert,
     Struct.keys(publish.params).filter((name): name is keyof P & keyof Insert => name in insert),

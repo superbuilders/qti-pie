@@ -179,17 +179,25 @@ const figureFrom = (
  * @returns The shape, none for coordinates that hold no point, an area nothing draws and no point
  *   falls in, which its interaction's list alone offers.
  */
-export const shapeOf = (read: ReaderKit, area: SourceElement): Option.Option<AreaShape> => {
-  const geometry = read.listed(
-    area,
-    "shape",
-    read.requiredAttribute(area, "shape"),
-    areaGeometries,
+export const shapeOf = (read: ReaderKit, area: SourceElement): Option.Option<AreaShape> =>
+  shapeFrom(
+    read.listed(area, "shape", read.requiredAttribute(area, "shape"), areaGeometries),
+    coordinatesOf(read, area),
   );
-  const coords = coordinatesOf(read, area);
 
-  return geometry === "default" ? Option.some({ geometry }) : figureFrom(geometry, coords);
-};
+/**
+ * An area's shape ({@link AreaShape}) from its `shape` and `coords` as already read: the one rule
+ * {@link shapeOf} reads by, for a reader (AlphaTest's player) that holds them as values.
+ *
+ * @param geometry The shape.
+ * @param coords Its coordinates, in written order.
+ * @returns The shape, none for coordinates that hold no point.
+ */
+export const shapeFrom = (
+  geometry: AreaGeometry,
+  coords: readonly AreaCoordinate[],
+): Option.Option<AreaShape> =>
+  geometry === "default" ? Option.some({ geometry }) : figureFrom(geometry, coords);
 
 /**
  * Read the `shape` and `coords` of an area whose `shape` is never `default`, a Graphic Gap Match's

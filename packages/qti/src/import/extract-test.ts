@@ -14,7 +14,7 @@
  *
  * @module
  */
-import type * as g from "@bjornpagen/grizzle/schema";
+import type * as gSchema from "@bjornpagen/grizzle/schema";
 import { vocabularyNamespaces } from "#qti/vocab/namespaces.ts";
 import { Option } from "effect";
 import { handleOf } from "#qti/import/handles.ts";
@@ -48,8 +48,8 @@ import type {
   TestRoot,
   Scope,
   UndeliverableTest,
-} from "#qti/qti/tests.ts";
-import { navigationModeValues, submissionModeValues, undeliveredRuleValues } from "#qti/qti/rosters.ts";
+} from "#qti/qti/tests.schema.ts";
+import { navigationModeValues, submissionModeValues, undeliveredRuleValues } from "#qti/qti/rosters.schema.ts";
 
 /**
  * The traits a delivery of a test reads of an item its member names (pantry's old `ItemTrait`,
@@ -79,7 +79,7 @@ export interface ItemSummary {
  */
 export interface TestContext {
   readonly itemOf: (path: string) => Option.Option<ItemSummary>;
-  readonly package: g.Sha256;
+  readonly package: gSchema.Sha256;
   /**
    * The root of an entry a `qti-usagedata-ref` names, as `{namespace}local`
    * (`QtiPackage.usageDataRoots`), none where it is no XML document.
@@ -93,7 +93,7 @@ export interface TestContext {
  * the item's own package, which the caller reads (`itemTraitsOf`) and writes as `ItemRefTrait`.
  */
 export interface ForeignItemRef {
-  readonly itemPackage: g.Sha256;
+  readonly itemPackage: gSchema.Sha256;
   readonly itemPath: string;
   readonly path: string;
   readonly start: bigint;
@@ -102,7 +102,7 @@ export interface ForeignItemRef {
 /**
  * A relation's row as a write inserts it.
  */
-type Row<R> = g.CallerRow<R>;
+type Row<R> = gSchema.CallerRow<R>;
 
 /**
  * A test document's test facts, one array per relation, every row stating its own `package`, and
@@ -226,7 +226,7 @@ interface Member {
   readonly document: string;
   readonly foreign: boolean;
   readonly item: string;
-  readonly itemPackage: g.Sha256;
+  readonly itemPackage: gSchema.Sha256;
   readonly part: bigint;
   readonly section: bigint;
   readonly start: bigint;
@@ -527,10 +527,10 @@ export const testFactsOf = (test: AdmittedDocument, context: TestContext): TestF
   for (const limits of elements.filter(({ kind }) => kind === "qti-time-limits")) {
     const scope = limits.parent;
     Option.map(attributeValueOf(limits.element, "max-time"), (value) =>
-      facts.MaxTime.push({ ...at, scope, seconds: Number(value) }),
+      facts.MaxTime.push({ ...at, scope, seconds: String(Number(value)) }),
     );
     Option.map(attributeValueOf(limits.element, "min-time"), (value) =>
-      facts.MinTime.push({ ...at, scope, seconds: Number(value) }),
+      facts.MinTime.push({ ...at, scope, seconds: String(Number(value)) }),
     );
     if (Option.contains(booleanAt(limits, "allow-late-submission"), true)) {
       facts.LateSubmission.push({ ...at, scope });
@@ -559,7 +559,7 @@ export const testFactsOf = (test: AdmittedDocument, context: TestContext): TestF
       if (Number.isInteger(attempts) && Math.abs(attempts) <= int4Max) {
         attemptsStated.push({ attempts, scope });
         if (attempts >= 1) {
-          facts.MaxAttempts.push({ ...at, attempts, scope });
+          facts.MaxAttempts.push({ ...at, attempts: BigInt(attempts), scope });
         } else if (attempts === 0) {
           facts.UnlimitedAttempts.push({ ...at, scope });
         }
@@ -686,7 +686,7 @@ export const testFactsOf = (test: AdmittedDocument, context: TestContext): TestF
 
     return member !== undefined && submissionOf.get(member.part) === "individual";
   };
-  const minAt = new Map(facts.MinTime.map((row) => [row.scope, row.seconds] as const));
+  const minAt = new Map(facts.MinTime.map((row) => [row.scope, Number(row.seconds)] as const));
   const limits = elements.filter(({ kind }) => kind === "qti-time-limits");
   for (const met of elements) {
     if (undeliveredKinds.has(met.kind)) {
@@ -756,7 +756,7 @@ export const testFactsOf = (test: AdmittedDocument, context: TestContext): TestF
   }
 
   for (const { scope, seconds } of facts.MinTime) {
-    if (timing.has(scope) && seconds > longestMaxTime) {
+    if (timing.has(scope) && Number(seconds) > longestMaxTime) {
       rules.add("test-min-time-bound");
     }
   }
@@ -766,12 +766,12 @@ export const testFactsOf = (test: AdmittedDocument, context: TestContext): TestF
       continue;
     }
 
-    if (seconds <= 0 || seconds > longestMaxTime) {
+    if (Number(seconds) <= 0 || Number(seconds) > longestMaxTime) {
       rules.add("test-max-time-bound");
     }
 
     const minimum = minAt.get(scope);
-    if (minimum !== undefined && minimum > seconds) {
+    if (minimum !== undefined && minimum > Number(seconds)) {
       rules.add("test-min-exceeds-max-time");
     }
   }
@@ -894,9 +894,9 @@ const itemBuiltIns: ReadonlySet<string> = (() => {
 export interface ForeignPrefixedReadRow {
   readonly document: string;
   readonly identifier: string;
-  readonly itemPackage: g.Sha256;
+  readonly itemPackage: gSchema.Sha256;
   readonly member: bigint;
-  readonly package: g.Sha256;
+  readonly package: gSchema.Sha256;
   readonly path: string;
   readonly start: bigint;
 }
@@ -919,12 +919,12 @@ export interface ForeignPrefixedReadRow {
  */
 export const foreignPrefixedReadsOf = (
   test: Pick<AdmittedDocument, "path" | "tree">,
-  pkg: g.Sha256,
+  pkg: gSchema.Sha256,
   members: readonly {
     readonly identifier: string;
     readonly mapped: ReadonlySet<string>;
     readonly document: string;
-    readonly itemPackage: g.Sha256;
+    readonly itemPackage: gSchema.Sha256;
     readonly replaceable: boolean;
     readonly start: bigint;
   }[],

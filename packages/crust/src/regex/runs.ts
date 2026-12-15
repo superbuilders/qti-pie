@@ -21,7 +21,7 @@ type Runs =
       readonly inner: number;
     };
 
-const none: Runs = { kind: "mixed", lead: 0, tail: 0, inner: 0 };
+const none: Runs = { inner: 0, kind: "mixed", lead: 0, tail: 0 };
 
 /**
  * The least run every match holds of a node's runs: its whole length, or its inner run.
@@ -37,10 +37,10 @@ const followedBy = (a: Runs, b: Runs): Runs =>
   a.kind === "fixed" && b.kind === "fixed"
     ? { kind: "fixed", length: a.length + b.length }
     : {
+        inner: Math.max(leastRun(a), leastRun(b), tailOf(a) + leadOf(b)),
         kind: "mixed",
         lead: a.kind === "fixed" ? a.length + leadOf(b) : a.lead,
         tail: b.kind === "fixed" ? tailOf(a) + b.length : b.tail,
-        inner: Math.max(leastRun(a), leastRun(b), tailOf(a) + leadOf(b)),
       };
 
 /**
@@ -55,10 +55,10 @@ const either = (a: Runs, b: Runs): Runs => {
   const lead = Math.min(leadOf(a), leadOf(b));
   const tail = Math.min(tailOf(a), tailOf(b));
   return {
+    inner: Math.max(lead, tail, Math.min(leastRun(a), leastRun(b))),
     kind: "mixed",
     lead,
     tail,
-    inner: Math.max(lead, tail, Math.min(leastRun(a), leastRun(b))),
   };
 };
 
@@ -73,13 +73,13 @@ const repeatedRuns = (body: Runs, min: number, max: number | "unbounded"): Runs 
     const length = body.length * min;
     return max === min
       ? { kind: "fixed", length }
-      : { kind: "mixed", lead: length, tail: length, inner: length };
+      : { inner: length, kind: "mixed", lead: length, tail: length };
   }
   return {
+    inner: Math.max(body.inner, min >= 2 ? body.tail + body.lead : 0),
     kind: "mixed",
     lead: body.lead,
     tail: body.tail,
-    inner: Math.max(body.inner, min >= 2 ? body.tail + body.lead : 0),
   };
 };
 

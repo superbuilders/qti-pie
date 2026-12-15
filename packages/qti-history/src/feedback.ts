@@ -52,7 +52,7 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema";
+import * as gSchema from "@bjornpagen/grizzle/schema";
 import type {
   Feedback,
   FeedbackQuestion,
@@ -175,14 +175,16 @@ export interface TimebackFeedbackRow {
 export const feedbackFactsOf = (
   rows: ReadonlyArray<TimebackFeedbackRow>,
 ): {
-  readonly Feedback: ReadonlyArray<g.CallerRow<typeof Feedback>>;
-  readonly FeedbackQuestion: ReadonlyArray<g.CallerRow<typeof FeedbackQuestion>>;
-  readonly FeedbackQuestionWithdrawn: ReadonlyArray<g.CallerRow<typeof FeedbackQuestionWithdrawn>>;
-  // grizzle's CallerRow types a bytea attribute as its literal's PostgreSQL text (`g.bytea`'s
-  // `Typed<Bytea, string>`), while its runtime encodes a bytea from its bytes (run's kit.ts
-  // `bytea`): the host sends the text's bytes. UNSURE(grizzle): CallerRow of a bytea.
+  readonly Feedback: ReadonlyArray<gSchema.CallerRow<typeof Feedback>>;
+  readonly FeedbackQuestion: ReadonlyArray<gSchema.CallerRow<typeof FeedbackQuestion>>;
+  readonly FeedbackQuestionWithdrawn: ReadonlyArray<gSchema.CallerRow<typeof FeedbackQuestionWithdrawn>>;
+  /**
+   * grizzle's CallerRow types a bytea attribute as its literal's PostgreSQL text (`gSchema.bytea`'s
+   * `Typed<Bytea, string>`), while its runtime encodes a bytea from its bytes (run's kit.ts
+   * `bytea`): the host sends the text's bytes. UNSURE(grizzle): CallerRow of a bytea.
+   */
   readonly FeedbackText: ReadonlyArray<{ readonly text: Uint8Array }>;
-  readonly FeedbackWithdrawn: ReadonlyArray<g.CallerRow<typeof FeedbackWithdrawn>>;
+  readonly FeedbackWithdrawn: ReadonlyArray<gSchema.CallerRow<typeof FeedbackWithdrawn>>;
 } => {
   const encoder = new TextEncoder();
 
@@ -194,7 +196,7 @@ export const feedbackFactsOf = (
       lessonId: row.lessonId,
       ordinal: row.id,
       ordinalFloor: 0n,
-      textDigest: g.Sha256.ofBytes(encoder.encode(row.feedback)),
+      textDigest: gSchema.Sha256.ofBytes(encoder.encode(row.feedback)),
       type: row.type,
       updatedAt: row.updatedAt,
       userId: row.userId,

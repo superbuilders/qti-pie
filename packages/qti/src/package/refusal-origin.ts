@@ -44,15 +44,17 @@ export const RefusalWitness = Schema.Union([
  * or field; or `Database`, a constraint the database refused the write by (grizzle's `R.Refused`),
  * its id as grizzle names it, the law it states, the source of that law where the table holds it,
  * and the rows it names.
+ *
+ * PENDING(N-WRITES B20, Tue 15 Dec 08:00Z): DomainRefused gains its witness row and field; the
+ * `Domain` case gains them as its relation, row key and field.
+ * PENDING(N-EMIT2 typed law, Wed 16 Dec 06:00Z): R.Refused and R.DomainRefused return the law typed
+ * (its declared name, kind and source span) from the generated module, so the `Database` case's
+ * `law` and `sources` read it, never the constraint's name.
  */
 export const RefusalOrigin = Schema.Union([
   Schema.TaggedStruct("Reader", { entry: Schema.String }),
   Schema.TaggedStruct("Judge", { entry: Schema.String, laws: Schema.Array(Schema.String) }),
-  // PENDING(N-WRITES B20, Tue 15 Dec 08:00Z): DomainRefused gains its witness row and field; the
-  // case gains them as its relation, row key and field.
   Schema.TaggedStruct("Domain", { domain: Schema.String, schema: Schema.String }),
-  // PENDING(N-EMIT2 typed law, Wed 16 Dec 06:00Z): R.Refused and R.DomainRefused return the law typed (its declared
-  // name, kind and source span) from the generated module, so `law` and `sources` read it, never the constraint's name.
   Schema.TaggedStruct("Database", {
     constraint: Schema.String,
     law: RefusedLaw,

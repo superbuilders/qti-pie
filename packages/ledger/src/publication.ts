@@ -2,7 +2,7 @@
  * A package published to a delivery: pantry's rows of it and, beside them, the compile's verdict on
  * each of its items and tests (`CompileVerdict`, `#ledger/ledger.ts`), written by the one ChangeSet
  * that founds the package, so each is a fact of the content, sealed with it, which the delivery
- * reads to serve an item for credit (`#ledger/servable.ts`), and never computes again.
+ * reads to serve an item for credit (`#ledger/servable.schema.ts`), and never computes again.
  *
  * The verdict is `@qti-pie/processing`'s, the one compiler every grade runs (`compileItem` and
  * `compileTest`, as `#ledger/grading/programs.ts` compiles a stored document): each document is
@@ -35,11 +35,11 @@
  *
  * @module
  */
-import { Sha256 } from "@bjornpagen/grizzle/run";
+import * as gRun from "@bjornpagen/grizzle/run";
 import { packageNameOf } from "@qti-pie/qti/import/extract.ts";
 import { admitPackage, foreignTraitsOf } from "@qti-pie/qti/import/program.ts";
 import type { QtiPackage } from "@qti-pie/qti/import/admit.ts";
-import { nameHexOf } from "@qti-pie/qti/qti/limits.ts"
+import { nameHexOf } from "@qti-pie/qti/qti/limits.ts";
 
 
 import {
@@ -63,20 +63,15 @@ import { Effect, Option, Result } from "effect";
 import { textInputOf } from "#ledger/grading/programs.ts";
 import { compiledOutcomeOf } from "#ledger/ledger.ts";
 
-import { publishedRubricRowsOf } from "#ledger/rubrics.ts"
+import { publishedRubricRowsOf } from "#ledger/rubrics.ts";
 import type { PublishedRubric } from "#ledger/rubrics.ts";
 import { readAloudOf } from "#ledger/speech.ts";
 import type { SpeechRefused } from "#ledger/speech.ts";
 
-import { RubricApplied } from "#ledger/rubrics.ts"
 
 
 
 
-import { RubricUse } from "#ledger/rubrics.ts"
-
-
-export * from "#ledger/publication.schema.ts"
 
 
 /**
@@ -267,14 +262,14 @@ export const readAloudRefusedOf = Effect.fn("publication.readAloud")(function* r
 export interface ForeignReads<Trait, E, R> {
   /** pantry's `itemTraitsOf`: the traits of the items of the given packages. */
   readonly itemTraitsOf: (input: {
-    readonly packages: readonly { readonly package: Sha256 }[];
+    readonly packages: readonly { readonly package: gRun.Sha256 }[];
   }) => Effect.Effect<
-    Iterable<{ readonly package: Sha256; readonly path: string; readonly trait: Trait }>,
+    Iterable<{ readonly package: gRun.Sha256; readonly path: string; readonly trait: Trait }>,
     E,
     R
   >;
   /** {@link publisherOf}'s `recordedItemsOf`: one package's items that hold an application of a recorded class. */
-  readonly recordedItemsOf: (input: { readonly package: Sha256 }) => Effect.Effect<
+  readonly recordedItemsOf: (input: { readonly package: gRun.Sha256 }) => Effect.Effect<
     Iterable<{ readonly path: string }>,
     E,
     R
@@ -295,7 +290,7 @@ export interface ForeignReads<Trait, E, R> {
  */
 export const foreignRecordedOf = <
   Ref extends {
-    readonly itemPackage: Sha256;
+    readonly itemPackage: gRun.Sha256;
     readonly itemPath: string;
     readonly path: string;
     readonly start: bigint;

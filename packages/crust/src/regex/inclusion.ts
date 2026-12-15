@@ -68,7 +68,7 @@ export const included = (
   }
   const seconds = completedStates(outer);
   const dead = outer.states.length;
-  const pairs: Array<Pair> = [{ a: 0, b: 0, parent: -1, last: -1 }];
+  const pairs: Array<Pair> = [{ a: 0, b: 0, last: -1, parent: -1 }];
   const seen = new Set<string>(["0,0"]);
   let work = 0;
   const witness = (at: number): string => {
@@ -95,7 +95,7 @@ export const included = (
         return { kind: "bounded" };
       }
       seen.add(key);
-      pairs.push({ a: to, b: next, parent: at, last: least[0] });
+      pairs.push({ a: to, b: next, last: least[0], parent: at });
       return undefined;
     };
     for (const edge of first.edges) {

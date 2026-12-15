@@ -1,19 +1,17 @@
-import * as g from "@bjornpagen/grizzle/schema"
-import type { regex } from "arkregex"
+import * as gSchema from "@bjornpagen/grizzle/schema";
 import { CharsPattern } from "#qti/qti/rosters.schema.ts"
-import type { nameBytes, textBoundOf, PackagePath } from "#qti/qti/limits.ts"
 
 /**
  * The byte bound each bounded text field of the schema declares, by its descriptor: what
  * {@link boundedText} registers where a field is declared, so a host reads the bound the database
- * holds the column to from the declaration itself ({@link textBoundOf}), never a copy of it.
+ * holds the column to from the declaration itself (`textBoundOf` of `#qti/qti/limits.ts`), never a copy of it.
  */
 export const textBounds = new WeakMap<object, number>();
 
 /**
  * Declare a text field of at most `bytes` UTF-8 bytes and register its bound: `declare` builds the
  * field from the bound (`g.str.bytes(bytes)` in it), so the bound is written once, where the
- * database's domain CHECK and the host's judgment ({@link textBoundOf}) both read it.
+ * database's domain CHECK and the host's judgment (`textBoundOf` of `#qti/qti/limits.ts`) both read it.
  *
  * @param bytes - The field's bound, in UTF-8 bytes.
  * @param declare - Build the field's descriptor from the bound.
@@ -46,7 +44,7 @@ export const boundedText = <D extends object>(bytes: number, declare: (bytes: nu
  * at 3,474,328 packages (lane PKG-NAMING, 2026-12-11): +30% of the bytes, one more B-tree level on
  * `Package`'s key, about +0.7 microseconds a warm point probe.
  */
-export const PackageName = g.sha256;
+export const PackageName = gSchema.sha256;
 
 /**
  * The most UTF-8 bytes an entry's path holds: what one B-tree entry leaves each path in the widest
@@ -65,7 +63,7 @@ export const PackageName = g.sha256;
  *   2026-11-22), 11% of the bound
  * @derivation grizzle's `keyTextBytes` over `Instance`'s lookup `(package, assemblyKind, assembly,
  *   document, parent, siteDocument, site)`, three paths beside a name of 255 bytes, two naturals
- *   and a code: the most each of the three paths can hold. A name now holds {@link nameBytes}, so
+ *   and a code: the most each of the three paths can hold. A name now holds `nameBytes` (`#qti/qti/limits.ts`), so
  *   the key holds this bound with bytes to spare
  * @from nameBytes
  */
@@ -89,7 +87,7 @@ export const firstSegment =
 
 /**
  * The language of an entry path, one pattern the database holds {@link EntryPath} to and a host
- * parses a {@link PackagePath} by: `/`-separated segments, each nonempty and neither `.` nor `..`,
+ * parses a `PackagePath` (`#qti/qti/limits.ts`) by: `/`-separated segments, each nonempty and neither `.` nor `..`,
  * none holding a backslash, the first beginning with no drive prefix. So a path is relative to the
  * package root, names one file and is the only spelling of it (`a/./b`, `a//b` and `a/b/` are no
  * spellings of `a/b`), and stays inside the folder an export writes it under.
@@ -98,8 +96,8 @@ export const entryPathSource = `^${firstSegment}(?:/${laterSegment})*$`;
 
 /**
  * A package entry's path, relative to the package root, the one form every path of a package takes
- * ({@link entryPathSource}): what the package reader admits as an entry's name ({@link
- * PackagePath}) and every resolved reference names its target by, of at most {@link entryPathBytes}
+ * ({@link entryPathSource}): what the package reader admits as an entry's name (`PackagePath`
+ * of `#qti/qti/limits.ts`) and every resolved reference names its target by, of at most {@link entryPathBytes}
  * UTF-8 bytes, so every key holds it as itself. A row's path that breaks the form is refused, so no
  * stored path leaves the folder an export writes it under (`writePackage` of
  * `#qti/export/package.ts` joins it to that folder). IMS Content Packaging puts no bound on an
@@ -112,7 +110,7 @@ export const entryPathSource = `^${firstSegment}(?:/${laterSegment})*$`;
  * their `path`, and a reference resolved in the package names its target by one.
  */
 export const EntryPath = boundedText(entryPathBytes, (bytes) =>
-  g.str.matchingWithin(g.regex(entryPathSource), bytes),
+  gSchema.str.matchingWithin(gSchema.regex(entryPathSource), bytes),
 );
 
 /**
@@ -133,7 +131,7 @@ export const EntryPath = boundedText(entryPathBytes, (bytes) =>
  * @derivation grizzle's `keyTextBytes` over the primary keys of the ledger's `SnapshotMultiplePair`
  *   and `SnapshotMultipleDirectedPair`, `(child, package, path, n, at, variable, least | source,
  *   greatest | target)`, three identifiers beside a learner of 69 bytes, a name of 255 bytes (a
- *   name now holds {@link nameBytes}, so the keys hold this bound with bytes to spare), a path of
+ *   name now holds `nameBytes` (`#qti/qti/limits.ts`), so the keys hold this bound with bytes to spare), a path of
  *   {@link entryPathBytes} and two naturals, judged in grizzle's
  *   worst column order; the pair and record-identifier keys `(child, stage, package, path, kind,
  *   variable, least, greatest)` and `NumberedReading`'s lookup `(package, variable, assembly, scope,
@@ -147,7 +145,7 @@ export const identifierBytes = 503;
  * declaration's, a choice's, a reference's or an item variable's name.
  */
 export const QtiIdentifier = boundedText(identifierBytes, (bytes) =>
-  g.str.matchingWithin(CharsPattern, bytes),
+  gSchema.str.matchingWithin(CharsPattern, bytes),
 );
 
 /**

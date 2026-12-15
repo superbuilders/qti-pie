@@ -1,12 +1,12 @@
 /**
  * An answer or a skip in an individual part, or of an item stage's item ({@link answerStageItem}),
  * graded in TypeScript (D14): its read
- * (`#ledger/grading/reads.ts` answerInputsOf) as the pure grader's input ({@link answerInputOf}),
+ * (`#ledger/grading/reads.schema.ts` answerInputsOf) as the pure grader's input ({@link answerInputOf}),
  * the grade (`@qti-pie/processing` gradeAnswer), and the parameters of its graded write
- * (`#ledger/grading/writes.ts` answerGradedOf), built from the `Graded<AnswerGrade>` alone
+ * (`#ledger/grading/writes.schema.ts` answerGradedOf), built from the `Graded<AnswerGrade>` alone
  * ({@link answerParamsOf}). A grade that refuses the answer (§7.19.7) writes nothing: the shell
  * answers the refusal and never calls the write. A move on (`next`) into a later part ends every
- * part it leaves, so the answer reads that move too (`#ledger/grading/reads.ts` moveInputsOf), and
+ * part it leaves, so the answer reads that move too (`#ledger/grading/reads.schema.ts` moveInputsOf), and
  * its write carries the grades of those parts' ends (`#ledger/grading/end.ts` endParamsOf), the
  * answered member left out of them, since its answer is its attempt. In a test with an adaptive
  * section a CAT 1.0 step may decide the move instead of the candidate (`#ledger/cat-step.ts`
@@ -16,7 +16,7 @@
  *
  * @module
  */
-import type * as g from "@bjornpagen/grizzle/schema";
+import type * as gSchema from "@bjornpagen/grizzle/schema";
 import { nameHexOf } from "@qti-pie/qti/qti/limits.ts";
 import { gradeAnswer, processingSeed, proofOf } from "@qti-pie/processing";
 import type {
@@ -84,12 +84,12 @@ export interface AnswerRows extends Pick<
    * The answered item's package, the test's or the one a `qti-package:` item ref names (spec
    * reading `package-item-ref`).
    */
-  readonly package: g.Sha256;
+  readonly package: gSchema.Sha256;
   readonly path: string;
   /**
    * The sitting's test's package.
    */
-  readonly testPackage: g.Sha256;
+  readonly testPackage: gSchema.Sha256;
 }
 
 /**
@@ -128,7 +128,7 @@ export interface AnswerParams extends EndParams, CellRows {
 
 /**
  * The write's parameters of an answer whose move a CAT 1.0 step decided
- * (`#ledger/grading/writes.ts` catAnswerGradedOf): the answer's, the step's CAT strata's, the
+ * (`#ledger/grading/writes.schema.ts` catAnswerGradedOf): the answer's, the step's CAT strata's, the
  * member it presents next (`next`), the engine's choice, which stands for the candidate's, and,
  * where the step finished the test, the section past which nothing follows (`finish`) and the
  * answer's own attempt where the finish's grade read it as pending (`finishPending`), the finish's
@@ -141,7 +141,7 @@ export interface CatAnswerParams extends AnswerParams, CatParams {
 }
 
 /**
- * An item stage's answer write's parameters (`#ledger/grading/writes.ts` itemAnswerGradedOf): the
+ * An item stage's answer write's parameters (`#ledger/grading/writes.schema.ts` itemAnswerGradedOf): the
  * grade's of its attempt, the responses it graded as the snapshot's value lists, and the session's
  * item document where it graded its defaults.
  */
@@ -445,10 +445,10 @@ type AnswerBuilt =
 /**
  * An answer graded in TypeScript and written in one statement: read, pure grade, write, once, a
  * stale read answered as its own arm ({@link gradedWrite}, `Stale`). Where its sitting's test has
- * an adaptive section, the answer also reads the sitting's CAT rows (`#ledger/cat-reads.ts`
+ * an adaptive section, the answer also reads the sitting's CAT rows (`#ledger/cat-reads.schema.ts`
  * catInputsOf), and after the grade a CAT 1.0 step may decide the move, calling its engine
  * (`#ledger/cat-step.ts` catAnswerStep): the member the write presents then is the step's, and
- * the write the answer's with the step's strata (`#ledger/grading/writes.ts` catAnswerGradedOf).
+ * the write the answer's with the step's strata (`#ledger/grading/writes.schema.ts` catAnswerGradedOf).
  * The move's read, of the parts it ends, is made at the member the move presents, the step's or
  * the candidate's, once that is decided. Where the step finished the test (`#ledger/cat-step.ts`
  * CatFinish) nothing is presented and no move is read: the write's ends are the finish's, graded
@@ -595,9 +595,9 @@ export const answerItem = <Outcome, E, W extends WriteFailure, RR, WR, PR>(
 
 /**
  * An answer or a skip of an item stage's item, graded in TypeScript and written in one statement:
- * the item-stage answer read (`#ledger/grading/reads.ts` itemAnswerInputsOf), the pure grade of the
+ * the item-stage answer read (`#ledger/grading/reads.schema.ts` itemAnswerInputsOf), the pure grade of the
  * item answered alone (`gradeAnswer`, the sitting's member's one grader), and the item-stage
- * graded write (`#ledger/grading/writes.ts` itemAnswerGradedOf), its grade rows the sitting
+ * graded write (`#ledger/grading/writes.schema.ts` itemAnswerGradedOf), its grade rows the sitting
  * writes' one stratum, once, a stale read answered as its own arm ({@link gradedWrite}). A grade
  * that refuses the answer writes nothing.
  *

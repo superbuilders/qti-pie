@@ -125,7 +125,7 @@ export const partitionOf = (
     }
     return atoms;
   });
-  return { segments, atomOf, atomCount, setAtoms };
+  return { atomCount, atomOf, segments, setAtoms };
 };
 
 /**

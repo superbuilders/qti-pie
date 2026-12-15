@@ -1,4 +1,4 @@
-import * as g from "@bjornpagen/grizzle/schema"
+import * as gSchema from "@bjornpagen/grizzle/schema";
 import { type Declaration, layerName, levelOver } from "#qti/level.schema.ts"
 import { PackageName } from "#qti/qti/limits.schema.ts"
 import type { QtiStoredLevel } from "#qti/qti/stored.schema.ts"
@@ -6,7 +6,7 @@ import { traitsOf } from "#qti/qti/traits.schema.ts"
 
 /**
  * The QTI 3.0.1 schema under the installation's root (`layerName(root, "traits")`, from the one suffix table): every relation of the
- * stored level and the traits level's (`#qti/qti/traits.ts`), each under `relations` by name, and
+ * stored level and the traits level's (`#qti/qti/traits.schema.ts`), each under `relations` by name, and
  * every law over them. Every reader and writer reads its `layer`, the top level of `Qti`.
  *
  * @param root - The installation's root, which names the layer.
@@ -18,7 +18,7 @@ import { traitsOf } from "#qti/qti/traits.schema.ts"
  *   descOf reaches each.
  */
 export const qtiOf = <const Root extends string>(root: Root, base: QtiStoredLevel<Root>) => {
-  const traits = traitsOf(base);
+  const traits = traitsOf();
   const level = levelOver(layerName(root, "traits"), [base], traits.relations, traits.laws);
   const { ItemTrait } = level.relations;
   /**
@@ -31,9 +31,9 @@ export const qtiOf = <const Root extends string>(root: Root, base: QtiStoredLeve
    * (pantry's uploader, the ledger's publisher, Timeback's loader) from the level's record: grizzle
    * refuses two queries of one name in one installation (GZ0104).
    */
-  const itemTraitsOf = g
+  const itemTraitsOf = gSchema
     .query("itemTraitsOf", level.layer)
-    .params({ packages: g.relationParam({ package: PackageName }) })
+    .params({ packages: gSchema.relationParam({ package: PackageName }) })
     .rule((r, p) => {
       const { package: pkg } = r.vars({ asked: p.packages }).asked;
       const { path, trait } = r.vars({ trait: ItemTrait }).trait;
@@ -71,6 +71,6 @@ export type QtiRelations = QtiLevel<string>["relations"];
  * level).
  */
 export interface AtopQti {
-  readonly layer: g.Layer<string>;
+  readonly layer: gSchema.Layer<string>;
   readonly relations: QtiRelations;
 }

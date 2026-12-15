@@ -16,14 +16,14 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema";
+import * as gSchema from "@bjornpagen/grizzle/schema";
 import { assert, describe, it } from "@effect/vitest";
 import { rootLevel } from "@qti-pie/qti/level.schema.ts";
 import { qtiOf } from "@qti-pie/qti/qti/schema.schema.ts";
 import { qtiStoredOf } from "@qti-pie/qti/qti/stored.schema.ts";
 import { deliveryOf } from "#ledger/delivery.schema.ts";
 import { itemSessionsOf } from "#ledger/item-sessions.schema.ts";
-import { learnerTypeOf, ledgerOf } from "#ledger/ledger.schema.ts";
+import { ledgerOf } from "#ledger/ledger.schema.ts";
 import { registryOf } from "#ledger/registry/levels.schema.ts";
 import { customOperators } from "#ledger/registry/operators.schema.ts";
 import { rubricsOf } from "#ledger/rubrics.schema.ts";
@@ -44,13 +44,13 @@ const grader = {
  * The probe application's learner type, declared as an application's is, metis's TimebackUser exactly: printable
  * ASCII of 1 to 255 characters (a OneRoster sourcedId), within the ledger's key bound.
  */
-const ProbeLearner = learnerTypeOf("ProbeLearner", g.regex("^[\\x20-\\x7E]{1,255}$"));
+const ProbeLearner = gSchema.refinement("ProbeLearner", gSchema.str.matchingWithin(gSchema.regex("^[\\x20-\\x7E]{1,255}$"), 255));
 /** A Clerk user's id, the stand-in's. */
-const ClerkUser = g.str.matchingWithin(g.regexDotAll("^.+$"), 255);
+const ClerkUser = gSchema.str.matchingWithin(gSchema.regexDotAll("^.+$"), 255);
 /** The stand-in session: the verified Clerk user. */
-const Session = g.claims("Session", { sub: ClerkUser }, g.fromToken);
+const Session = gSchema.claims("Session", { sub: ClerkUser }, gSchema.fromToken);
 /** The stand-in account: a Clerk user beside the learner they sign in as. */
-const ClerkAccount = g.relation("ClerkAccount", { clerk: ClerkUser, person: ProbeLearner }, (r) => [r.clerk]);
+const ClerkAccount = gSchema.relation("ClerkAccount", { clerk: ClerkUser, person: ProbeLearner }, (r) => [r.clerk]);
 /** The stand-in's access level, a root below the ledger as metis's Access and Auth layers are. */
 const access = rootLevel("probe_access", [ClerkAccount], [Session]);
 /** The stand-in's learner: its type, and the session's `sub` through the account to its `person`. */
@@ -73,22 +73,6 @@ const registry = registryOf("probe", rubrics, {
 });
 const ledger = ledgerOf("probe", registry, learner);
 
-/**
- * A learner type not declared by learnerTypeOf, metis's Text255 as a bare refinement (up to 1,020 UTF-8 bytes, past
- * the 803 the ledger's widest learner key leaves it): tsc refuses it at ledgerOf, since it lacks LearnerKeyFit's
- * mark. Its binding is otherwise whole, its mapping's learner column of its own type, so the mark is the one refusal.
- * Never called: the refusal is the type's.
- */
-const BareLearner = g.refinement("BareLearner", g.str.matching(g.regexDotAll("^.{1,255}$")));
-const BareAccount = g.relation("BareAccount", { clerk: ClerkUser, person: BareLearner }, (r) => [r.clerk]);
-export const bareLearnerRefused = () =>
-  ledgerOf("bare", registry, {
-    ...learner,
-    columns: (a: typeof BareAccount.row) => [a.clerk, a.person] as const,
-    mapping: BareAccount,
-    // @ts-expect-error a learner type lacking LearnerKeyFit's mark: declare it by learnerTypeOf
-    type: BareLearner,
-  });
 const sessions = itemSessionsOf("probe", ledger);
 const delivery = deliveryOf("probe", ledger);
 

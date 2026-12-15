@@ -287,7 +287,7 @@ const mergeSafe = (node: LiveNode): boolean => {
     const children = inputs(o).map(of);
     switch (n.kind) {
       case "set": {
-        const position: Position = { space: has(n.set, space), run: o.run };
+        const position: Position = { run: o.run, space: has(n.set, space) };
         sets.set(o, { first: [position], last: [position], nullable: false, unmerged: false });
         break;
       }
@@ -369,7 +369,7 @@ const spacesToRuns = (node: LiveNode): RegexNode => {
     if (known !== undefined) {
       return known;
     }
-    const made: Placed = { node: n, inRun };
+    const made: Placed = { inRun, node: n };
     byRun.set(inRun, made);
     return made;
   };

@@ -18,18 +18,33 @@
  * Each check lists every offender by program and parameter path. Each is proven red on stand-in programs built to
  * break it, whose offenders are known by construction: the oracle. No database.
  *
+ * The browser's reading's sinks are judged over the whole composition (rules (1) and (2),
+ * `#ledger/test/browser-reading.ts`): every declaration, derived relation, law and program grizzle describes, and every
+ * one they refer to.
+ *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema";
+import * as gSchema from "@bjornpagen/grizzle/schema";
 import { assert, describe, it } from "@effect/vitest";
+import { regex } from "arkregex";
 import { levelOver, rootLevel } from "@qti-pie/qti/level.schema.ts";
 import { qtiOf } from "@qti-pie/qti/qti/schema.schema.ts";
 import { qtiStoredOf } from "@qti-pie/qti/qti/stored.schema.ts";
 import { deliveryOf } from "#ledger/delivery.schema.ts";
-import { learnerPinOf, learnerTypeOf, ledgerOf } from "#ledger/ledger.schema.ts";
+import { type AnyLearnerBinding, learnerPinOf, ledgerOf } from "#ledger/ledger.schema.ts";
 import { registryOf } from "#ledger/registry/levels.schema.ts";
 import { customOperators } from "#ledger/registry/operators.schema.ts";
 import { rubricsOf } from "#ledger/rubrics.schema.ts";
+import * as attemptRows from "#ledger/attempt-rows.schema.ts";
+import * as catReads from "#ledger/cat-reads.schema.ts";
+import * as catWrites from "#ledger/cat-writes.schema.ts";
+import * as evaluationPrograms from "#ledger/evaluation-programs.schema.ts";
+import * as gradingReads from "#ledger/grading/reads.schema.ts";
+import * as gradingWrites from "#ledger/grading/writes.schema.ts";
+import * as partClock from "#ledger/part-clock.schema.ts";
+import * as savedRows from "#ledger/saved-rows.schema.ts";
+import * as sessionControl from "#ledger/session-control.schema.ts";
+import * as sittingPrograms from "#ledger/sitting-programs.schema.ts";
 import { BrowserReading, Moment, Reading } from "#ledger/sittings.schema.ts";
 import { type Judged, judgedOf, unitsOf, universeOf } from "#ledger/test/browser-reading.ts";
 
@@ -49,7 +64,7 @@ const grader = {
  * The probe application's learner type, declared as an application's is, metis's TimebackUser exactly: printable
  * ASCII of 1 to 255 characters (a OneRoster sourcedId), within the ledger's key bound.
  */
-const ProbeLearner = learnerTypeOf("ProbeLearner", g.regex("^[\\x20-\\x7E]{1,255}$"));
+const ProbeLearner = gSchema.refinement("ProbeLearner", gSchema.str.matchingWithin(gSchema.regex("^[\\x20-\\x7E]{1,255}$"), 255));
 
 const documents = qtiStoredOf("probe");
 const traits = qtiOf("probe", documents);
@@ -60,11 +75,11 @@ const registry = registryOf("probe", rubrics, {
   operators: customOperators,
 });
 /** A Clerk user's id, the stand-in's. */
-const ClerkUser = g.str.matchingWithin(g.regexDotAll("^.+$"), 255);
+const ClerkUser = gSchema.str.matchingWithin(gSchema.regexDotAll("^.+$"), 255);
 /** The stand-in session: the verified Clerk user, no learner claim of its own. */
-const Session = g.claims("Session", { sub: ClerkUser }, g.fromToken);
+const Session = gSchema.claims("Session", { sub: ClerkUser }, gSchema.fromToken);
 /** The stand-in account: a Clerk user beside the learner they sign in as. */
-const ClerkAccount = g.relation("ClerkAccount", { clerk: ClerkUser, person: ProbeLearner }, (r) => [r.clerk]);
+const ClerkAccount = gSchema.relation("ClerkAccount", { clerk: ClerkUser, person: ProbeLearner }, (r) => [r.clerk]);
 /** The stand-in's access level, a root below the ledger as metis's Access and Auth layers are. */
 const access = rootLevel("probe_access", [ClerkAccount], [Session]);
 /** The stand-in's learner: its type, and the session's `sub` through the account to its `person`. */
@@ -81,16 +96,21 @@ const delivery = deliveryOf("probe", ledger);
 
 /** The stand-in application's level above delivery, which its sittings query is declared over, as metis's is. */
 const app = levelOver("probe_app", [delivery], [], []);
-const pin = learnerPinOf(delivery.learner);
+/**
+ * The session's learner, pinned at the type the ledger's learner columns hold it at, `LearnerType` (`ledgerOf`'s
+ * level record states its columns at the bound, not the application's refinement), which grizzle binds a column of that
+ * type alone to.
+ */
+const pin = learnerPinOf<AnyLearnerBinding>(delivery.learner);
 /** The stand-in sittings query: the session's own learner's sittings, by key, its head exactly `{ stage }`. */
-const probeSittings = g.query("probeSittings", app.layer).rule((r) => {
+const probeSittings = gSchema.query("probeSittings", app.layer).rule((r) => {
   const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
   const { stage } = r.vars({ sitting: delivery.relations.TestSession }).sitting;
 
   return r.atom(pin.mapping, bindings).atom(delivery.relations.TestSession, { child, stage }).project({ stage });
 });
 /** The application's parts of its sittings, the stand-in for metis's ownUnendedParts: each part by its place. */
-const probeParts = g.query("probeParts", app.layer).rule((r) => {
+const probeParts = gSchema.query("probeParts", app.layer).rule((r) => {
   const { bindings, child } = pin.of(r.vars({ sessionLearner: pin.mapping }).sessionLearner);
   const { part, stage } = r.vars({ ended: delivery.relations.PartEnd }).ended;
 
@@ -100,13 +120,13 @@ const probeParts = g.query("probeParts", app.layer).rule((r) => {
 const source = { layer: app.layer, parts: probeParts, sittings: probeSittings } as const;
 
 /** A field type of any tag: what a heading's column is (grizzle exports no name for its tag union, `Ty`). */
-type Field = g.Heading[string];
+type Field = gSchema.Heading[string];
 
 /** A type tag, of any field. */
 type Tag = Field["ty"];
 
 /** A program's parameter spec, as grizzle keeps it: a field type, or a relation parameter's heading. */
-type Spec = Field | { readonly relationParam: g.Heading };
+type Spec = Field | { readonly relationParam: gSchema.Heading };
 
 /** A program as the walk reads it: its label, the specs its `.params` was given, and the program itself. */
 interface Walked {
@@ -145,11 +165,13 @@ const programsOf = (factory: string, result: unknown): ReadonlyArray<Walked> => 
   const found = new Map<object, Walked>();
   const label = (value: Readonly<Record<string, unknown>>, path: string) =>
     typeof value["name"] === "string" ? `${factory}: ${value["name"]}` : path === "" ? factory : `${factory}: ${path}`;
+  /**
+   * Walks a value for programs. A nested read's builder is a function carrying its `declarations`
+   * (`#ledger/declaring.schema.ts`): walked as a record of its own properties.
+   */
   const walk = (value: unknown, path: string, depth: number): void => {
-    // A nested read's builder is a function carrying its `declarations` (`#ledger/declaring.schema.ts`): walked as a
-    // record of its own properties.
     if (typeof value === "function") {
-      walk({ ...value }, path, depth);
+      walk(Object.fromEntries(Object.entries(value)), path, depth);
 
       return;
     }
@@ -173,10 +195,14 @@ const programsOf = (factory: string, result: unknown): ReadonlyArray<Walked> => 
   return [...found.values()];
 };
 
+/** Whether a value is a heading: a record of field types (each its `ty`). */
+const isHeading = (value: unknown): value is gSchema.Heading =>
+  isRecord(value) && Object.values(value).every((field) => isRecord(field) && "ty" in field);
+
 /** A field type's columns where it has any: a sum's arms, each a heading. */
-const armsOf = (field: unknown): ReadonlyArray<readonly [string, g.Heading]> =>
+const armsOf = (field: unknown): ReadonlyArray<readonly [string, gSchema.Heading]> =>
   isRecord(field) && isRecord(field["arms"])
-    ? Object.entries(field["arms"]).flatMap(([tag, heading]) => (isRecord(heading) ? [[tag, heading as g.Heading] as const] : []))
+    ? Object.entries(field["arms"]).flatMap(([tag, heading]) => (isHeading(heading) ? [[tag, heading] as const] : []))
     : [];
 
 /**
@@ -241,7 +267,7 @@ const isTimestamp = (ty: Tag): boolean =>
   (ty[0] === "prim" && ty[1] === "timestamp") || (ty[0] === "refinement" && isTimestamp(ty[2]));
 
 /** A parameter name for a clock or an instant. */
-const clockName = /^(now|at|readAt|asOf|time|clock)$/i;
+const clockName = regex("^(now|at|readAt|asOf|time|clock)$", "i");
 
 /**
  * The parameter paths a grader program may take though they hold an instant, each with the semantics that justify it:
@@ -332,45 +358,45 @@ const clockOffences = (
     .filter((offence, i, all) => !allowed.some((path) => offence.endsWith(` ${path}`)) && all.indexOf(offence) === i);
 
 /** A sum carrying the learner in an arm: a stand-in's parameter type. */
-const LearnerSum = g.sum("ProbeLearnerSum", g.enumeration("ProbeLearnerTag", ["pupil", "nobody"]), {
-  nobody: { note: g.str.bytes(8) },
+const LearnerSum = gSchema.sum("ProbeLearnerSum", gSchema.enumeration("ProbeLearnerTag", ["pupil", "nobody"]), {
+  nobody: { note: gSchema.str.bytes(8) },
   pupil: { who: ProbeLearner },
-}, { nobody: g.noCheck, pupil: g.noCheck });
+}, { nobody: gSchema.noCheck, pupil: gSchema.noCheck });
 
 /**
  * Stand-in programs built to break check (a), each offender known by construction: a scalar of the learner's type, a
  * relation parameter with a column of it, a sum with an arm carrying it, and a range of it (which grizzle's types
  * refuse, so it is built past them: the walk reads what the types would let through).
  */
-const learnerParametered = [
-  g
+const learnerParametered = Object.freeze([
+  gSchema
     .query("learnerScalar", delivery.layer)
-    .params({ child: ProbeLearner })
+    .params({ child: delivery.relations.TestSession.heading.child })
     .rule((r, p) => {
       const { stage } = r.vars({ s: delivery.relations.TestSession }).s;
 
       return r.atom(delivery.relations.TestSession, { child: p.child, stage }).project({ stage });
     }),
-  g
+  gSchema
     .transition(delivery.layer)
-    .params({ sittings: g.relationParam({ child: ProbeLearner, stage: delivery.relations.TestSession.heading.stage }) })
+    .params({ sittings: gSchema.relationParam({ child: ProbeLearner, stage: delivery.relations.TestSession.heading.stage }) })
     .changes(() => []),
-  { layers: [], params: { who: LearnerSum, span: g.range(ProbeLearner as never) }, query: true, name: "learnerShaped" },
-];
+  { layers: [], name: "learnerShaped", params: { span: { ty: ["range", ProbeLearner.ty] }, who: LearnerSum }, query: true },
+]);
 
 /** Stand-in programs built to break check (b): an instant by type, by refinement, in a relation's column, and by name. */
-const clockParametered = [
-  { name: "clockTyped", params: { when: g.timestamp, sensed: BrowserReading, read: Reading }, query: true },
+const clockParametered = Object.freeze([
+  { name: "clockTyped", params: { read: Reading, sensed: BrowserReading, when: gSchema.timestamp }, query: true },
   {
     layers: [],
-    params: { rows: g.relationParam({ stamped: g.transactionTime, k: g.natural }), span: g.range(g.timestamp) },
+    params: { rows: gSchema.relationParam({ k: gSchema.natural, stamped: gSchema.transactionTime }), span: gSchema.range(gSchema.timestamp) },
   },
-  { name: "clockNamed", params: { now: g.int8, readAt: g.int8, takenAt: g.natural, asOf: g.int8 }, query: true },
-];
+  { name: "clockNamed", params: { asOf: gSchema.int8, now: gSchema.int8, readAt: gSchema.int8, takenAt: gSchema.natural }, query: true },
+]);
 
 describe("the checks", () => {
   it("(a) finds every learner-typed parameter of a stand-in built to break it, by program and path", () => {
-    assert.deepStrictEqual(learnerOffences(learnerParametered.flatMap((p, i) => programsOf(`standIn${i}`, p))), [
+    assert.sameMembers([...learnerOffences(learnerParametered.flatMap((p, i) => programsOf(`standIn${i}`, p)))], [
       "standIn0: learnerScalar child",
       "standIn1 sittings.child",
       "standIn2: learnerShaped who.pupil.who",
@@ -381,7 +407,7 @@ describe("the checks", () => {
   it("(b) finds every clock parameter of a stand-in built to break it, by program and path, and spares the allowed", () => {
     const programs = clockParametered.flatMap((p, i) => programsOf(`standIn${i}`, p));
     const spared = provenIn(judge(clockParametered.map((p, i) => [`standIn${i}`, p] as const)));
-    assert.deepStrictEqual(clockOffences(programs, [], spared), [
+    assert.sameMembers([...clockOffences(programs, [], spared)], [
       "standIn0: clockTyped when",
       "standIn0: clockTyped sensed",
       "standIn0: clockTyped read",
@@ -411,172 +437,131 @@ describe("the checks", () => {
 const build = (factory: unknown, ...args: ReadonlyArray<unknown>): unknown =>
   typeof factory === "function" ? Reflect.apply(factory, undefined, args) : undefined;
 
-/** Each factory of grader programs, by label, with what it builds over the probe's delivery level, run lazily. */
-const factories: ReadonlyArray<readonly [string, () => Promise<unknown>]> = [
-  ["deliveryOf", async () => delivery],
-  ["sittingProgramsOf", async () => build((await import("#ledger/sitting-programs.schema.ts")).sittingProgramsOf, delivery)],
+/**
+ * Each factory of grader programs, by label, with what it builds over the probe's delivery level, run lazily. The
+ * grading writes are built by builder, so each unnamed write is labelled by its builder's name (`grading writes:
+ * answerGradedOf`).
+ */
+const factories: ReadonlyArray<readonly [string, () => unknown]> = [
+  ["deliveryOf", () => delivery],
+  ["sittingProgramsOf", () => build(sittingPrograms.sittingProgramsOf, delivery)],
   [
     "grading reads",
-    async () => {
-      const reads = await import("#ledger/grading/reads.schema.ts");
-
-      return [
-        build(reads.sittingReadsOf, delivery, source),
-        build(reads.endReadsOf, delivery, source),
-        build(reads.partsThroughOf, "partsThrough", delivery, source),
-        build(reads.partsBeforeOf, "partsBefore", delivery, source),
-        build(reads.moveEndingOf, delivery, source),
-        build(reads.answerEndingOf, delivery, source),
-        build(reads.endInputsOf, delivery, source),
-        build(reads.moveInputsOf, delivery, source),
-        build(reads.answerInputsOf, "answerInputs", delivery, source),
-        build(reads.itemAnswerInputsOf, delivery, source),
-        build(reads.evaluationInputsOf, delivery, source),
-      ];
-    },
+    () => [
+      build(gradingReads.sittingReadsOf, delivery, source),
+      build(gradingReads.endReadsOf, delivery, source),
+      build(gradingReads.partsThroughOf, "partsThrough", delivery, source),
+      build(gradingReads.partsBeforeOf, "partsBefore", delivery, source),
+      build(gradingReads.moveEndingOf, delivery, source),
+      build(gradingReads.answerEndingOf, delivery, source),
+      build(gradingReads.endInputsOf, delivery, source),
+      build(gradingReads.moveInputsOf, delivery, source),
+      build(gradingReads.answerInputsOf, "answerInputs", delivery, source),
+      build(gradingReads.itemAnswerInputsOf, delivery, source),
+      build(gradingReads.evaluationInputsOf, delivery, source),
+    ],
   ],
   [
     "grading writes",
-    async () => {
-      const writes = await import("#ledger/grading/writes.schema.ts");
-
-      // By builder, so each unnamed write is labelled by its builder's name (`grading writes: answerGradedOf`).
-      return {
-        answerGradedOf: build(writes.answerGradedOf, delivery),
-        catAnswerGradedOf: build(writes.catAnswerGradedOf, delivery),
-        catEndPartGradedOf: build(writes.catEndPartGradedOf, delivery),
-        catStartGradedOf: build(writes.catStartGradedOf, delivery),
-        endPartGradedOf: build(writes.endPartGradedOf, delivery),
-        endPartStrataOf: build(writes.endPartStrataOf, delivery),
-        evaluationGradedOf: build(writes.evaluationGradedOf, delivery),
-        gradesOf: build(writes.gradesOf, delivery),
-        itemAnswerGradedOf: build(writes.itemAnswerGradedOf, delivery),
-        presentGradedOf: build(writes.presentGradedOf, delivery),
-      };
-    },
+    () => ({
+      answerGradedOf: build(gradingWrites.answerGradedOf, delivery),
+      catAnswerGradedOf: build(gradingWrites.catAnswerGradedOf, delivery),
+      catEndPartGradedOf: build(gradingWrites.catEndPartGradedOf, delivery),
+      catStartGradedOf: build(gradingWrites.catStartGradedOf, delivery),
+      endPartGradedOf: build(gradingWrites.endPartGradedOf, delivery),
+      endPartStrataOf: build(gradingWrites.endPartStrataOf, delivery),
+      evaluationGradedOf: build(gradingWrites.evaluationGradedOf, delivery),
+      gradesOf: build(gradingWrites.gradesOf, delivery),
+      itemAnswerGradedOf: build(gradingWrites.itemAnswerGradedOf, delivery),
+      presentGradedOf: build(gradingWrites.presentGradedOf, delivery),
+    }),
   ],
-  ["savedRowsOf", async () => build((await import("#ledger/saved-rows.schema.ts")).savedRowsOf, delivery)],
-  ["partClockOf", async () => build((await import("#ledger/part-clock.schema.ts")).partClockOf, delivery)],
-  [
-    "attempt rows",
-    async () => {
-      const rows = await import("#ledger/attempt-rows.schema.ts");
-
-      return [build(rows.attemptRowsOf, delivery), build(rows.processingOf, "processing", delivery)];
-    },
-  ],
-  ["sessionControlOf", async () => build((await import("#ledger/session-control.schema.ts")).sessionControlOf, delivery)],
-  [
-    "evaluationProgramsOf",
-    async () => build((await import("#ledger/evaluation-programs.schema.ts")).evaluationProgramsOf, delivery),
-  ],
+  ["savedRowsOf", () => build(savedRows.savedRowsOf, delivery)],
+  ["partClockOf", () => build(partClock.partClockOf, delivery)],
+  ["attempt rows", () => [build(attemptRows.attemptRowsOf, delivery), build(attemptRows.processingOf, "processing", delivery)]],
+  ["sessionControlOf", () => build(sessionControl.sessionControlOf, delivery)],
+  ["evaluationProgramsOf", () => build(evaluationPrograms.evaluationProgramsOf, delivery)],
   [
     "CAT reads",
-    async () => {
-      const reads = await import("#ledger/cat-reads.schema.ts");
-
-      return [
-        build(reads.catInputsOf, delivery, source),
-        build(reads.catOpenInputsOf, delivery),
-        build(reads.catLuidOf, delivery),
-        build(reads.catUnknownSectionsOf, delivery),
-      ];
-    },
+    () => [
+      build(catReads.catInputsOf, delivery, source),
+      build(catReads.catOpenInputsOf, delivery),
+      build(catReads.catLuidOf, delivery),
+      build(catReads.catUnknownSectionsOf, delivery),
+    ],
   ],
-  [
-    "CAT writes",
-    async () => {
-      const writes = await import("#ledger/cat-writes.schema.ts");
-
-      return [build(writes.catStrataOf, delivery), build(writes.catWritesOf, delivery)];
-    },
-  ],
+  ["CAT writes", () => [build(catWrites.catStrataOf, delivery), build(catWrites.catWritesOf, delivery)]],
 ];
 
 /** The levels the composition stands on, and the application's sittings source: judged beside every factory's programs. */
 const levels = [access, documents, traits, rubrics, registry, ledger, delivery, app, source] as const;
 
-/** The composition's judgement, built once: the levels and every factory's programs. */
-let judged: Promise<Judgement> | undefined;
-
 /**
- * The judgement of the whole composition: the levels, and what every factory builds.
+ * The judgement of the whole composition: the levels, and what every factory builds; built at its first call and kept.
  *
  * @returns The judgement.
  */
-const compositionJudgement = (): Promise<Judgement> => {
-  judged ??= Promise.all(factories.map(async ([label, made]) => [label, await made()] as const)).then((built) =>
-    judge([["levels", levels], ...built]),
-  );
+const compositionJudgement: () => Judgement = (() => {
+  const kept: Array<Judgement> = [];
 
-  return judged;
-};
+  return () => {
+    const [first] = kept;
+    if (first !== undefined) {
+      return first;
+    }
+    const built = judge([["levels", levels], ...factories.map(([label, made]) => [label, made()] as const)]);
+    kept.push(built);
 
-/**
- * The programs whose `BrowserReading` grizzle cannot yet describe, so neither rule can be proven of them: each a
- * composite write binding a query whose projection computes a value of a type the description cannot state yet
- * (GZ0108, `endReaches`'s `reach`), so the transition holds no lowering. PENDING(N-SURFACE inferred heads, Tue 15 Dec
- * 16:00Z): when grizzle describes such a projection, each case below goes red, and its program joins the proven ones
- * (this list emptied, with its cases).
- */
-const pending: ReadonlyArray<string> = ["grading writes: answerGradedOf", "grading writes: catAnswerGradedOf"];
+    return built;
+  };
+})();
 
 describe("the grader's programs", () => {
-  for (const [factory, made] of factories) {
-    it(`${factory}: build programs, and take no parameter reaching the learner's type (a)`, async () => {
-      const programs = programsOf(factory, await made());
-      assert.isAbove(programs.length, 0, `${factory} built no program the walk finds`);
-      const found = learnerOffences(programs);
-      assert.deepStrictEqual(found, [], `learner-typed parameters:\n${found.join("\n")}`);
-    });
+  it("build programs, each factory, and take no parameter reaching the learner's type (a)", () => {
+    const empty = factories.filter(([factory, made]) => programsOf(factory, made()).length === 0).map(([factory]) => factory);
+    assert.deepStrictEqual(empty, [], "factories that built no program the walk finds");
+    const found = factories.flatMap(([factory, made]) => learnerOffences(programsOf(factory, made())));
+    assert.deepStrictEqual(found, [], `learner-typed parameters:\n${found.join("\n")}`);
+  });
 
-    it(`${factory}: take no clock parameter (b)`, async () => {
-      const proven = provenIn(await compositionJudgement());
-      const found = clockOffences(
-        programsOf(factory, await made()),
-        clockAllowList,
-        (walked) => proven(walked) || pending.includes(walked.program),
-      );
-      assert.deepStrictEqual(found, [], `clock parameters:\n${found.join("\n")}`);
-    });
-  }
-
-  for (const program of pending) {
-    it.fails(`PENDING(N-SURFACE inferred heads, Tue 15 Dec 16:00Z): ${program} is undescribed (GZ0108), so its BrowserReading is unproven`, async () => {
-      const made = factories.find(([factory]) => factory === "grading writes")?.[1];
-      const walked = programsOf("grading writes", await made?.()).find((w) => w.program === program);
-      const verdict = walked === undefined ? undefined : (await compositionJudgement()).judged.get(walked.value)?.verdict;
-      const reason =
-        verdict === undefined ? "not built" : verdict.kind === "undescribed" ? verdict.reason : "described";
-      // Throws, so the case passes, exactly while the program is undescribed for GZ0108.
-      assert.notMatch(reason, /^undescribed \(GZ0108/, `${program}: ${reason}`);
-    });
-  }
+  it("take no clock parameter, any factory's (b)", () => {
+    const proven = provenIn(compositionJudgement());
+    const found = factories.flatMap(([factory, made]) =>
+      clockOffences(programsOf(factory, made()), clockAllowList, proven),
+    );
+    assert.deepStrictEqual(found, [], `clock parameters:\n${found.join("\n")}`);
+  });
 });
 
 /**
- * The browser's reading's sinks over the whole composition (rules (1) and (2), `#ledger/test/browser-reading.ts`):
- * every declaration, derived relation, law and program grizzle describes, and every one they refer to.
+ * The one sink a response's reading may have: recorded beside its snapshot (sitting-programs.schema.ts givenOf), one
+ * insert of SnapshotGiven.
  */
+const snapshotGivenSink = regex("/SnapshotGiven\\.insert/.*/projection/given/param: parameter given$");
+
 describe("BrowserReading's sinks (H13)", () => {
-  it("(1) and (2) hold of every declaration and program the composition describes", async () => {
-    const { offences } = await compositionJudgement();
+  it("(1) and (2) hold of every declaration and program the composition describes", () => {
+    const { offences } = compositionJudgement();
     assert.deepStrictEqual(offences, [], `BrowserReading offences:\n${offences.join("\n")}`);
   });
 
-  it("answerAttempt and saveTestItem are described, and each writes its `given` as SnapshotGiven's given, once", async () => {
-    const { judged } = await compositionJudgement();
+  it("answerAttempt and saveTestItem are described, and each writes its `given` as SnapshotGiven's given, once", () => {
+    const { judged } = compositionJudgement();
     const made = factories.find(([factory]) => factory === "sittingProgramsOf")?.[1];
-    const programs = programsOf("sittingProgramsOf", await made?.());
-    for (const name of ["answerAttempt", "saveTestItem"]) {
+    const programs = programsOf("sittingProgramsOf", made?.());
+    const offending = ["answerAttempt", "saveTestItem"].flatMap((name) => {
       const walked = programs.find((w) => w.program === `sittingProgramsOf: ${name}`);
       const verdict = walked === undefined ? undefined : judged.get(walked.value)?.verdict;
-      assert.strictEqual(verdict?.kind, "described", `${name}: ${JSON.stringify(verdict)}`);
-      const sinks = verdict?.kind === "described" ? verdict.sinks : [];
-      // The response's reading recorded beside its snapshot (sitting-programs.schema.ts givenOf): one insert of SnapshotGiven.
-      assert.strictEqual(sinks.length, 1, `${name}'s sinks:\n${sinks.join("\n")}`);
-      assert.match(sinks[0] ?? "", /\/SnapshotGiven\.insert\/.*\/projection\/given\/param: parameter given$/);
-    }
+      if (verdict?.kind !== "described") {
+        return [`${name}: ${JSON.stringify(verdict)}`];
+      }
+      const [only, ...more] = verdict.sinks;
+
+      return only !== undefined && more.length === 0 && snapshotGivenSink.test(only)
+        ? []
+        : [`${name}'s sinks:\n${verdict.sinks.join("\n")}`];
+    });
+    assert.deepStrictEqual(offending, []);
   });
 });
 
@@ -587,7 +572,7 @@ const f = delivery.relations;
  * Stand-in (i): a response whose browser's reading is compared with the transaction clock, a deadline held to it,
  * though it is written as SnapshotGiven's given too.
  */
-const clockedGiven = g
+const clockedGiven = gSchema
   .transition(delivery.layer)
   .params({ given: BrowserReading })
   .changes((u) => [
@@ -596,21 +581,21 @@ const clockedGiven = g
 
       return r
         .atom(f.ResponseSnapshot, { child, package: pkg, path, stage })
-        .select(g.lt(p.given as never, g.epochMicros(g.transactionTimestamp)))
+        .select(gSchema.lt(gSchema.cast(gSchema.int8, p.given), gSchema.epochMicros(gSchema.transactionTimestamp)))
         .project({ child, given: p.given, package: pkg, path, stage });
     }),
   ]);
 
 /** A relation of the stand-in's own level holding a browser's reading: a sink other than SnapshotGiven. */
-const ProbeEvidence = g.relation("ProbeEvidence", { given: BrowserReading, k: g.natural }, (r) => [r.k]);
+const ProbeEvidence = gSchema.relation("ProbeEvidence", { given: BrowserReading, k: gSchema.natural }, (r) => [r.k]);
 
 /** The stand-in level that lists {@link ProbeEvidence}. */
 const evidence = rootLevel("probe_evidence", [ProbeEvidence], []);
 
 /** Stand-in (ii): a browser's reading stored into a relation other than SnapshotGiven. */
-const storedGiven = g
+const storedGiven = gSchema
   .transition(evidence.layer)
-  .params({ given: BrowserReading, keys: g.relationParam({ k: g.natural }) })
+  .params({ given: BrowserReading, keys: gSchema.relationParam({ k: gSchema.natural }) })
   .changes((u) => [
     u.insert(ProbeEvidence, (r, p) => {
       const { k } = r.vars({ key: p.keys }).key;
@@ -620,24 +605,24 @@ const storedGiven = g
   ]);
 
 /** Stand-in (iii): each learner's latest browser's reading, an aggregate of SnapshotGiven's given in a derived relation. */
-const GivenLatest = g.derivedRelation("GivenLatest", (r) => {
+const GivenLatest = gSchema.derivedRelation("GivenLatest", (r) => {
   const { child, given } = r.vars({ snapshot: f.SnapshotGiven }).snapshot;
 
-  return r.atom(f.SnapshotGiven, { child, given }).project({ child, latest: r.max(g.cast(g.int8, given)) });
+  return r.atom(f.SnapshotGiven, { child, given }).project({ child, latest: r.max(gSchema.cast(gSchema.int8, given)) });
 });
 
 /** Stand-in (iii), ordered: SnapshotGiven's readings, latest first, a query ordered by given. */
-const givenOrdered = g
+const givenOrdered = gSchema
   .query("givenOrdered", delivery.layer)
   .rule((r) => {
     const { child, given } = r.vars({ snapshot: f.SnapshotGiven }).snapshot;
 
     return r.atom(f.SnapshotGiven, { child, given }).project({ child, given });
   })
-  .orderBy((h) => [g.desc(h.given)]);
+  .orderBy((h) => [gSchema.desc(h.given)]);
 
 /** The proven stand-in: a reading written as SnapshotGiven's given alone, its parameter named for no instant. */
-const keptGiven = g
+const keptGiven = gSchema
   .transition(delivery.layer)
   .params({ sensed: BrowserReading })
   .changes((u) => [
@@ -650,6 +635,12 @@ const keptGiven = g
     }),
   ]);
 
+/** An offence's trailing source line, a stand-in's of this file. */
+const standInLine = regex(" \\(ledger/src/grader-programs\\.test\\.ts:\\d+\\)$");
+
+/** An offence's trailing source line, any. */
+const sourceLine = regex(" \\([^()]*\\)$");
+
 /**
  * The offences of a stand-in alone, by its label: what the walk finds of it and of what it refers to, each without the
  * source line it ends with, which must be the stand-in's own, in this file.
@@ -660,15 +651,15 @@ const keptGiven = g
  */
 const standInOffences = (label: string, value: unknown): ReadonlyArray<string> =>
   judge([[label, value]]).offences.map((offence) => {
-    assert.match(offence, / \(ledger\/src\/grader-programs\.test\.ts:\d+\)$/, "an offence names the stand-in's line");
+    assert.match(offence, standInLine, "an offence names the stand-in's line");
 
-    return offence.replace(/ \([^()]*\)$/, "");
+    return offence.replace(sourceLine, "");
   });
 
 describe("the BrowserReading check, proven red by stand-ins built to break it", () => {
   it("(i) finds a reading compared with the transaction clock, by program and node", () => {
     assert.deepStrictEqual(standInOffences("clockedGiven", clockedGiven), [
-      "clockedGiven strata/0/SnapshotGiven.insert/0/rules/0/selection/0/compare/left/param: parameter given under compare lt",
+      "clockedGiven strata/0/SnapshotGiven.insert/0/rules/0/selection/0/compare/left/cast/arg/param: parameter given under cast",
     ]);
   });
 

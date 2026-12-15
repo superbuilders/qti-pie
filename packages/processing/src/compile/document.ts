@@ -47,11 +47,11 @@ import {
   maximumOf,
   rubricBlockMisfit,
   rubricBlockMismatch,
-  rubricForms,
   noRubrics,
   rubricKey,
   rubricMisfit,
 } from "#processing/rubric.ts";
+import { rubricForms } from "#processing/rubric.schema.ts";
 import type { Rubric, RubricBlock, RubricNode, Rubrics } from "#processing/rubric.ts";
 import { publishedTemplates } from "#processing/templates.generated.ts";
 import { optionalName } from "#processing/operators/attributes.ts";

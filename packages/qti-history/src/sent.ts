@@ -20,7 +20,7 @@
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema";
+import * as gSchema from "@bjornpagen/grizzle/schema";
 import { readXml } from "@qti-pie/crust/read.ts";
 import type { Child, Element } from "@qti-pie/crust/tree.ts";
 import { regex } from "arkregex";
@@ -256,8 +256,8 @@ export const sentKeyOf = (sent: string): string =>
  * @param sent - The document as its writer sent it.
  * @returns Its digest.
  */
-export const sentDigestOf = (sent: string): g.Sha256 =>
-  g.Sha256.ofBytes(new TextEncoder().encode(comparisonTextOf(sent)));
+export const sentDigestOf = (sent: string): gSchema.Sha256 =>
+  gSchema.Sha256.ofBytes(new TextEncoder().encode(comparisonTextOf(sent)));
 
 /**
  * Each opener the markup pass acts on, in the order it tries them where several start at one place

@@ -1,5 +1,5 @@
 /**
- * A sitting's end's read ({@link SubmitRows}, `#ledger/grading/reads.ts` endInputsOf and
+ * A sitting's end's read ({@link SubmitRows}, `#ledger/grading/reads.schema.ts` endInputsOf and
  * moveInputsOf) as the pure grader's input (`@qti-pie/processing` SittingInput): every member of
  * the sitting's test once, as a member an end closes now (`closing`), one processed before
  * (`carried`), one whose answer is pending (`pending`) or one never presented (`unpresented`), but
@@ -13,9 +13,8 @@
  *
  * @module
  */
-import type * as g from "@bjornpagen/grizzle/schema";
+import type * as gSchema from "@bjornpagen/grizzle/schema";
 import { nameHexOf } from "@qti-pie/qti/qti/limits.ts";
-import type { SittingKeyValue } from "#ledger/keys.ts";
 import {
   declaredAs,
   gradeAnswer,
@@ -55,7 +54,7 @@ import { itemKeyOf, sameItem } from "#ledger/item-of.ts";
 import type { ItemOf } from "#ledger/item-of.ts";
 
 /**
- * What an attempt submitted (`#ledger/grading/reads.ts` submissionOf): its `submission`, a save, a
+ * What an attempt submitted (`#ledger/grading/reads.schema.ts` submissionOf): its `submission`, a save, a
  * default submission or the values posted with it, and the submitted save's values by cardinality,
  * empty where it submitted no save.
  */
@@ -81,7 +80,7 @@ const savedRowsOf = (rows: SubmissionRows): ValueRows => ({
 });
 
 /**
- * A variable a CAT 1.0 engine fed, as a sitting's read attaches it (`#ledger/grading/reads.ts`
+ * A variable a CAT 1.0 engine fed, as a sitting's read attaches it (`#ledger/grading/reads.schema.ts`
  * fedTestOf, fedItemsOf): its identifier (`target`) and its latest feed's values, each by its place
  * `v` from 0, with the field of each a record holds.
  */
@@ -99,7 +98,7 @@ export interface SubmitRows {
   readonly attempts: readonly (ValueRows &
     SubmissionRows & {
       readonly at: bigint;
-      readonly package: g.Sha256;
+      readonly package: gSchema.Sha256;
       readonly path: string;
       readonly processing: AttemptProcessingValue;
     })[];
@@ -126,7 +125,7 @@ export interface SubmitRows {
   })[];
   readonly parts: readonly { readonly part: string; readonly start: bigint }[];
   readonly pending: readonly PendingRows[];
-  readonly package: g.Sha256;
+  readonly package: gSchema.Sha256;
   /**
    * The read's instant in microseconds: the database's clock at the read, its transaction's (H13),
    * never a caller's.
@@ -134,7 +133,7 @@ export interface SubmitRows {
   readonly readAt: bigint;
   readonly saves: readonly (ValueRows & ItemOf & { readonly at: bigint })[];
   readonly seed: string;
-  readonly stage: SittingKeyValue;
+  readonly stage: bigint;
   readonly started: bigint;
   readonly test: string;
   /**
@@ -145,7 +144,7 @@ export interface SubmitRows {
 }
 
 /**
- * An attempt a rebuild of a pending grade reads, as the read gives it (`#ledger/grading/reads.ts`
+ * An attempt a rebuild of a pending grade reads, as the read gives it (`#ledger/grading/reads.schema.ts`
  * pendingRowsOf): its key, its own values, the end of its own part at its instant (`ends`), the
  * ends that read it as pending (`pendingIn`), its processing, and what a rebuild of its grade
  * reads.
@@ -172,7 +171,7 @@ export interface PendingRows extends ValueRows, SubmissionRows {
     readonly feedback: string;
     readonly operator: bigint;
   }[];
-  readonly package: g.Sha256;
+  readonly package: gSchema.Sha256;
   readonly path: string;
   readonly pendingIn: readonly { readonly part: bigint }[];
   readonly prior: PriorGradeValue;

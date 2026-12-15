@@ -51,7 +51,8 @@ import { Array as Arr, Duration, Effect, Formatter, Predicate } from "effect";
 
 import { readValue } from "@qti-pie/processing/lexical.ts";
 
-import { baseTypeTerms, catOperationTerms } from "#ledger/cat/seam.ts";
+import { baseTypeTerms } from "#ledger/cat/seam.ts";
+import { catOperationTerms } from "#ledger/cat/seam.schema.ts";
 import type { BaseTypeTerm, CatOperationTerm, GetSectionOut } from "#ledger/cat/seam.ts";
 import { effectiveStage, stageCount } from "#ledger/cat/stage.ts";
 import {

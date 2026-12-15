@@ -27,7 +27,7 @@ export const postorder = <V>(
     }
     seen.add(root);
     const stack: Array<{ readonly vertex: V; readonly inputs: ReadonlyArray<V>; next: number }> = [
-      { vertex: root, inputs: inputs(root), next: 0 },
+      { inputs: inputs(root), next: 0, vertex: root },
     ];
     for (let frame = stack.at(-1); frame !== undefined; frame = stack.at(-1)) {
       const input = frame.inputs[frame.next];
@@ -39,7 +39,7 @@ export const postorder = <V>(
       frame.next++;
       if (!seen.has(input)) {
         seen.add(input);
-        stack.push({ vertex: input, inputs: inputs(input), next: 0 });
+        stack.push({ inputs: inputs(input), next: 0, vertex: input });
       }
     }
   }
@@ -177,12 +177,12 @@ export const stronglyConnected = <V>(
     entered.add(vertex);
     open.set(vertex, index);
     const frame = {
-      vertex,
-      successors: next(vertex),
-      next: 0,
+      depth: stack.length,
       index,
       low: index,
-      depth: stack.length,
+      next: 0,
+      successors: next(vertex),
+      vertex,
     };
     stack.push(vertex);
     return frame;

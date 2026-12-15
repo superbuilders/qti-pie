@@ -1,9 +1,9 @@
 /**
  * What a CAT 1.0 engine's calls write of a sitting's candidate session (docs/cat/resources.md,
  * "ledger: candidate sessions"), two strata of the graded write that made the calls
- * ({@link catStrataOf}): an answer's (`#ledger/grading/writes.ts` catAnswerGradedOf), its facts in
+ * ({@link catStrataOf}): an answer's (`#ledger/grading/writes.schema.ts` catAnswerGradedOf), its facts in
  * the answer's first stratum and its reports after its grades, so they read the attempts and
- * processing the write's earlier strata stored, or a start's (`#ledger/grading/writes.ts`
+ * processing the write's earlier strata stored, or a start's (`#ledger/grading/writes.schema.ts`
  * catStartGradedOf), its facts in the start's stratum. The engine answers in process, a pure
  * synchronous function (`#ledger/cat/seam.ts`), so the shell around the grade calls it between the
  * write's read and the write itself (`#ledger/cat-step.ts`), and every claim, its call and its
@@ -34,12 +34,12 @@
  *   feed each variable, put as its latest feed (`CatTestOutcomeLatest`, `CatItemOutcomeLatest`).
  * - A pool item presented, and the static members past a session's end, take their places
  *   (`MemberPlace`, each with the place before it), and a shuffling section's members among them
- *   their ranks (`ShuffleRank`, drawn as the take draws them: `#ledger/ordering.ts` orderingRank of
+ *   their ranks (`ShuffleRank`, drawn as the take draws them: `#ledger/ordering.schema.ts` orderingRank of
  *   the sitting's seed).
  *
  * @module
  */
-import * as g from "@bjornpagen/grizzle/schema";
+import * as gSchema from "@bjornpagen/grizzle/schema";
 import { declaring, perLevel } from "#ledger/declaring.schema.ts";
 import { orderingRank } from "#ledger/ordering.schema.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.schema.ts";
@@ -95,7 +95,7 @@ export const catClaims = [
 
 /**
  * The sitting's relations the CAT strata claim as a sitting program does
- * (`#ledger/sitting-programs.ts` sittingWrites names them): a member the step presents takes its
+ * (`#ledger/sitting-programs.schema.ts` sittingWrites names them): a member the step presents takes its
  * place, the one after the place before it, and a shuffling section's member its rank, each at a
  * key two writes graded on one read both find free.
  */
@@ -106,7 +106,7 @@ export const sittingClaims = ["MemberPlace", "ShuffleRank"] as const;
  * one key, so neither claims anything there: each is keyed by the write's own instant, which its
  * clock reads at the write and no other write shares (every clock of a call shares its instant).
  * `CatSessionCall`, the call each session's claims are at, and `TestMoment`, the sitting's moment
- * at it (`#ledger/sitting-programs.ts` sittingWrites names it).
+ * at it (`#ledger/sitting-programs.schema.ts` sittingWrites names it).
  */
 export const catUnclaimed = ["CatSessionCall", "TestMoment"] as const;
 
@@ -133,7 +133,7 @@ export const catStrataWrites = [
 
 /**
  * The relations the CAT strata write beside the sitting programs' (`MemberPlace`, `ShuffleRank`,
- * `TestMoment`: `#ledger/sitting-programs.ts` sittingWrites), by the change a principal makes to
+ * `TestMoment`: `#ledger/sitting-programs.schema.ts` sittingWrites), by the change a principal makes to
  * each, the lists its policies are built from: `inserted`, the claims ({@link catClaims}) and each
  * call's own row (`CatSessionCall`), each inserted; `put`, the latest feeds ({@link catPuts}), each
  * inserted and updated.
@@ -305,45 +305,45 @@ export const catStrataOf = perLevel((delivery: DeliveryLevel) => {
     testOutcomeLatest: { o, s, section, target: f.CatTestOutcomeLatest.heading.target },
   } as const;
 
-  const facts = g
+  const facts = gSchema
     .transition(delivery.layer)
     .params({
-      sittings: g.relationParam(sittingHeading),
-      catCalls: g.relationParam(headings.calls),
-      catEnds: g.relationParam(headings.ends),
-      catRequests: g.relationParam(headings.requests),
-      catPnps: g.relationParam(headings.pnps),
-      catPriorData: g.relationParam(headings.priorData),
-      catSessions: g.relationParam(headings.sessions),
-      catStages: g.relationParam(headings.stages),
-      catStageItems: g.relationParam(headings.stageItems),
-      catStageLengths: g.relationParam(headings.stageLengths),
-      catStates: g.relationParam(headings.states),
-      catSubmissions: g.relationParam(headings.submissions),
-      catClosings: g.relationParam(headings.closings),
-      catAnswers: g.relationParam(headings.answers),
-      catOutcomes: g.relationParam(headings.outcomes),
-      catOutcomeItems: g.relationParam(headings.outcomeItems),
-      catOutcomeBaseTypes: g.relationParam(headings.outcomeBaseTypes),
-      catOutcomeViews: g.relationParam(headings.outcomeViews),
-      catOutcomeInterpretations: g.relationParam(headings.outcomeInterpretations),
-      catOutcomeLongInterpretations: g.relationParam(headings.outcomeLongInterpretations),
-      catOutcomeNormalMaximums: g.relationParam(headings.outcomeNormalMaximums),
-      catOutcomeNormalMinimums: g.relationParam(headings.outcomeNormalMinimums),
-      catOutcomeMasteryValues: g.relationParam(headings.outcomeMasteryValues),
-      catOutcomeValues: g.relationParam(headings.outcomeValues),
-      catOutcomeValueFields: g.relationParam(headings.outcomeValueFields),
-      catContexts: g.relationParam(headings.contexts),
-      catOutcomeFeeds: g.relationParam(headings.outcomeFeeds),
-      catOutcomeIgnored: g.relationParam(headings.outcomeIgnored),
-      catAborts: g.relationParam(headings.aborts),
-      catIncidents: g.relationParam(headings.incidents),
-      catIncidentStatuses: g.relationParam(headings.incidentStatuses),
-      catIncidentMinors: g.relationParam(headings.incidentMinors),
-      catIncidentDescriptions: g.relationParam(headings.incidentDescriptions),
-      catIncidentInvalids: g.relationParam(headings.incidentInvalids),
-      catPlaces: g.relationParam(headings.places),
-      catRanks: g.relationParam(headings.ranks),
+      catAborts: gSchema.relationParam(headings.aborts),
+      catAnswers: gSchema.relationParam(headings.answers),
+      catCalls: gSchema.relationParam(headings.calls),
+      catClosings: gSchema.relationParam(headings.closings),
+      catContexts: gSchema.relationParam(headings.contexts),
+      catEnds: gSchema.relationParam(headings.ends),
+      catIncidentDescriptions: gSchema.relationParam(headings.incidentDescriptions),
+      catIncidentInvalids: gSchema.relationParam(headings.incidentInvalids),
+      catIncidentMinors: gSchema.relationParam(headings.incidentMinors),
+      catIncidentStatuses: gSchema.relationParam(headings.incidentStatuses),
+      catIncidents: gSchema.relationParam(headings.incidents),
+      catOutcomeBaseTypes: gSchema.relationParam(headings.outcomeBaseTypes),
+      catOutcomeFeeds: gSchema.relationParam(headings.outcomeFeeds),
+      catOutcomeIgnored: gSchema.relationParam(headings.outcomeIgnored),
+      catOutcomeInterpretations: gSchema.relationParam(headings.outcomeInterpretations),
+      catOutcomeItems: gSchema.relationParam(headings.outcomeItems),
+      catOutcomeLongInterpretations: gSchema.relationParam(headings.outcomeLongInterpretations),
+      catOutcomeMasteryValues: gSchema.relationParam(headings.outcomeMasteryValues),
+      catOutcomeNormalMaximums: gSchema.relationParam(headings.outcomeNormalMaximums),
+      catOutcomeNormalMinimums: gSchema.relationParam(headings.outcomeNormalMinimums),
+      catOutcomeValueFields: gSchema.relationParam(headings.outcomeValueFields),
+      catOutcomeValues: gSchema.relationParam(headings.outcomeValues),
+      catOutcomeViews: gSchema.relationParam(headings.outcomeViews),
+      catOutcomes: gSchema.relationParam(headings.outcomes),
+      catPlaces: gSchema.relationParam(headings.places),
+      catPnps: gSchema.relationParam(headings.pnps),
+      catPriorData: gSchema.relationParam(headings.priorData),
+      catRanks: gSchema.relationParam(headings.ranks),
+      catRequests: gSchema.relationParam(headings.requests),
+      catSessions: gSchema.relationParam(headings.sessions),
+      catStageItems: gSchema.relationParam(headings.stageItems),
+      catStageLengths: gSchema.relationParam(headings.stageLengths),
+      catStages: gSchema.relationParam(headings.stages),
+      catStates: gSchema.relationParam(headings.states),
+      catSubmissions: gSchema.relationParam(headings.submissions),
+      sittings: gSchema.relationParam(sittingHeading),
     })
     .changes((u) => [
       u.insert(
@@ -1169,7 +1169,7 @@ export const catStrataOf = perLevel((delivery: DeliveryLevel) => {
       },
       ),
     ]);
-  const reports = g.transition(delivery.layer).params({ sittings: g.relationParam(sittingHeading), catReported: g.relationParam(headings.reported), catTestOutcomeLatest: g.relationParam(headings.testOutcomeLatest), catItemOutcomeLatest: g.relationParam(headings.itemOutcomeLatest) }).changes((u, p) => [u.insert(f.CatSubmissionAttempt,
+  const reports = gSchema.transition(delivery.layer).params({ catItemOutcomeLatest: gSchema.relationParam(headings.itemOutcomeLatest), catReported: gSchema.relationParam(headings.reported), catTestOutcomeLatest: gSchema.relationParam(headings.testOutcomeLatest), sittings: gSchema.relationParam(sittingHeading) }).changes((u) => [u.insert(f.CatSubmissionAttempt,
       (r, p) => {
         const sittings = p.sittings;
         const reported = p.catReported;

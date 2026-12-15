@@ -19,7 +19,7 @@
  * hexadecimal digits only where it names a file outside the program, its key, and an error writes
  * it so in its message.
  */
-import { Sha256 } from "@bjornpagen/grizzle/run";
+import * as gRun from "@bjornpagen/grizzle/run";
 import { Config, Context, Effect, FileSystem, Layer, Option, Path, Schema } from "effect";
 import type { PlatformError } from "effect";
 
@@ -65,9 +65,9 @@ export class MediaStore extends Context.Service<
   MediaStore,
   {
     readonly get: (
-      digest: Sha256,
+      digest: gRun.Sha256,
     ) => Effect.Effect<Uint8Array, MediaMissing | PlatformError.PlatformError>;
-    readonly put: (bytes: Uint8Array) => Effect.Effect<Sha256, MediaUnstored>;
+    readonly put: (bytes: Uint8Array) => Effect.Effect<gRun.Sha256, MediaUnstored>;
   }
 >()("pantry/package/MediaStore") {}
 
@@ -78,7 +78,7 @@ export class MediaStore extends Context.Service<
  * @param bytes - The file's bytes.
  * @returns Their SHA-256.
  */
-export const digestOf = (bytes: Uint8Array): Sha256 => Sha256.ofBytes(bytes);
+export const digestOf = (bytes: Uint8Array): gRun.Sha256 => gRun.Sha256.ofBytes(bytes);
 
 /**
  * A store held in memory, empty when the layer is built: a test's, which reads back what its own

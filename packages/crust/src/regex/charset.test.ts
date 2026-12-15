@@ -201,12 +201,12 @@ describe("the set algebra of admitted code points", () => {
               const join = union([a, b]);
               const all = union(sets);
               const outside = complement(a);
-              for (const [name, result] of [
-                ["intersection", meet],
-                ["union", join],
-                ["union of all", all],
-                ["complement", outside],
-              ] as const) {
+              for (const [name, result] of Object.entries({
+                complement: outside,
+                intersection: meet,
+                union: join,
+                "union of all": all,
+              })) {
                 assert.deepStrictEqual(
                   charSet(result),
                   result,
