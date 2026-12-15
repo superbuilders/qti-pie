@@ -19,7 +19,7 @@
  * (`#ledger/test/compile.ts`), no database.
  *
  * PENDING(grizzle engine ICE, LEDGER-NEXT to route to grizzle): at grizzle c34f4be5 (its built
- * engine, `QTI_PIE_GRIZZLE_ENGINE`) the probe chain compiles to an internal compiler error at the
+ * engine) the probe chain compiles to an internal compiler error at the
  * delivery level's derived relation ClockReach ("Compile.Pipeline: a refusal outside the node that
  * refused"), a relation no write here touches. The compile case fails until the engine answers,
  * then holds the composed writes to grizzle's compiler.

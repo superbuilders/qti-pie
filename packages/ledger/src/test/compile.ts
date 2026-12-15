@@ -1,17 +1,18 @@
 /**
  * Compiles schema values with grizzle's compiler, as `grizzle generate` does, and answers its
  * refusals: descOf over the values, then a fresh `generate` request to the built engine, with no
- * database. The engine is the one built at the grizzle the harness pins (`QTI_PIE_GRIZZLE_ENGINE`,
- * by default grizzle's read-only build at de552d84); its request and answer lines are
+ * database. The engine is the one built at the grizzle the repository vendors (`engineOf`): the
+ * imported grizzle must be the `vendor/grizzle` gitlink and the engine is the one built there, so
+ * no engine can be named apart from the pin and a repin moves it; its request and answer lines are
  * grizzle-engine's protocol (`requestLine`, `readAnswer`), the ones grizzle's command line
  * exchanges with it.
  *
  * @module
  */
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join } from "node:path";
 import {
   type At,
   type Installed,
@@ -22,11 +23,80 @@ import { descOf, type ModuleExport } from "@bjornpagen/grizzle-schema/desc-of";
 import { encodeInput } from "@bjornpagen/grizzle-schema/wire";
 
 /**
- * The built grizzle-compile the cases run.
+ * Runs git with `args` from this file's folder, and answers its trimmed output.
+ *
+ * @param args - The git arguments.
+ * @returns What git printed.
+ * @throws Error Git failed.
  */
-export const engine: string =
-  process.env["QTI_PIE_GRIZZLE_ENGINE"] ??
-  join(homedir(), ".cache/grizzle-reset/engines/de552d84/grizzle-compile");
+const git = (args: ReadonlyArray<string>): string => {
+  const out = spawnSync("git", ["-C", import.meta.dirname, ...args], { encoding: "utf8" });
+  if (out.status !== 0) {
+    throw new Error(`git ${args.join(" ")} failed: ${out.stderr.trim()}`);
+  }
+
+  return out.stdout.trim();
+};
+
+/**
+ * The folder the `@bjornpagen/grizzle-schema` link nearest `from` resolves to, found as Node finds
+ * a bare specifier's package: in `node_modules` of `from` and then of each folder above it.
+ *
+ * @param from - The folder to search from.
+ * @returns The linked package's real folder.
+ * @throws Error No folder from `from` up links the package.
+ */
+const linkedSchemaOf = (from: string): string => {
+  const link = join(from, "node_modules/@bjornpagen/grizzle-schema");
+  if (existsSync(link)) {
+    return realpathSync(link);
+  }
+  const up = dirname(from);
+  if (up === from) {
+    throw new Error("No node_modules links @bjornpagen/grizzle-schema: install the workspace");
+  }
+
+  return linkedSchemaOf(up);
+};
+
+/**
+ * The built grizzle-compile the cases run, by construction the one built at the grizzle this file's
+ * descOf comes from: the grizzle the nearest `@bjornpagen/grizzle-schema` link resolves to
+ * (`linkedSchemaOf`) must be the repository's `vendor/grizzle` gitlink (in git's index), and the
+ * engine is the one under `~/.cache/grizzle-reset/engines/<first 8 hex digits of the pin>`, whose
+ * `SHA` file names that whole commit.
+ *
+ * @returns The engine's path.
+ * @throws Error The imported grizzle is another commit than the vendored pin, no engine is built at
+ *   the pin, or the engine there was built at another commit.
+ */
+export const engineOf = (): string => {
+  const top = git(["rev-parse", "--show-toplevel"]);
+  const pin = git(["-C", top, "rev-parse", ":vendor/grizzle"]);
+  const source = linkedSchemaOf(import.meta.dirname);
+  const imported = git(["-C", source, "rev-parse", "HEAD"]);
+  if (imported !== pin) {
+    throw new Error(
+      `descOf is imported from grizzle ${imported} (${source}), not the vendored pin ${pin}: install the workspace from vendor/grizzle at its gitlink`,
+    );
+  }
+  const folder = join(homedir(), ".cache/grizzle-reset/engines", pin.slice(0, 8));
+  const engine = join(folder, "grizzle-compile");
+  const built = join(folder, "SHA");
+  if (!existsSync(engine) || !existsSync(built)) {
+    throw new Error(
+      `No grizzle-compile built at the vendored grizzle ${pin} (${folder}): build its engine there`,
+    );
+  }
+  const builtAt = readFileSync(built, "utf8").trim();
+  if (builtAt !== pin) {
+    throw new Error(
+      `The engine at ${folder} was built at ${builtAt}, not the vendored grizzle ${pin}: rebuild it`,
+    );
+  }
+
+  return engine;
+};
 
 /**
  * Where a described node was built: its file (a path from the repository's root), and a 1-based
@@ -103,7 +173,7 @@ export const describeValues = (values: Readonly<Record<string, unknown>>): Descr
   /**
    * The repository's root, which every span's file is a path from.
    */
-  const root = resolve(import.meta.dirname, "../../../..");
+  const root = git(["rev-parse", "--show-toplevel"]);
   const exports: Array<ModuleExport> = Object.entries(values).map(([name, value]) => ({
     export: name,
     module: "probe.schema.ts",
@@ -118,15 +188,11 @@ export const describeValues = (values: Readonly<Record<string, unknown>>): Descr
  *
  * @param values - The exports.
  * @returns Generated, or the refusals of descOf or of the engine.
- * @throws Error The engine is absent, answered nothing, or answered what is neither generated nor
- *   refused.
+ * @throws Error No engine is built at the vendored grizzle (`engineOf`), the engine answered
+ *   nothing, or answered what is neither generated nor refused.
  */
 export const compile = async (values: Readonly<Record<string, unknown>>): Promise<Compiled> => {
-  if (!existsSync(engine)) {
-    throw new Error(
-      `No grizzle-compile at ${engine}: build one at the harness's grizzle, or set QTI_PIE_GRIZZLE_ENGINE`,
-    );
-  }
+  const engine = engineOf();
   const described = describeValues(values);
   if (described.kind === "refused") {
     return {
