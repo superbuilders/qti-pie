@@ -47,10 +47,8 @@
 		"./test/admission.ts": "./src/test/admission.ts",
 		"./test/alignment.ts": "./src/test/alignment.ts",
 		"./test/deadline.ts": "./src/test/deadline.ts",
-		"./test/file-database.ts": "./src/test/file-database.ts",
 		"./test/fixtures.ts": "./src/test/fixtures.ts",
 		"./test/live-readings.ts": "./src/test/live-readings.ts",
-		"./test/run-database.ts": "./src/test/run-database.ts",
 		"./vocab/laws.ts": "./src/vocab/laws.ts",
 		"./qti/limits.schema.ts": "./src/qti/limits.schema.ts",
 		"./qti/limits.schema.g.js": {

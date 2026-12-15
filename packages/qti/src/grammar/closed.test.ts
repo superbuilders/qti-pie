@@ -8,7 +8,7 @@ import type { Gen } from "@bjornpagen/testing/gen";
 import { notesOnly } from "@bjornpagen/testing/sense";
 import { completeShrink } from "@bjornpagen/testing/shrink";
 import { searched } from "@bjornpagen/testing/vitest";
-import { Array as Arr, Duration, Effect, Formatter, Option, Result } from "effect";
+import { Array as Arr, Duration, Effect, Formatter, Option } from "effect";
 import {
   closed,
   dependentField,
@@ -21,7 +21,6 @@ import {
   valueField,
 } from "#qti/grammar/closed.ts";
 import type { AnyField, AnyKeyField } from "#qti/grammar/closed.ts";
-import { declaredRoster } from "#qti/test/declared.ts";
 
 /**
  * The search budget of every exploration here; each states its own coverage.
@@ -498,7 +497,7 @@ describe("closed relations against a naive tuple-set model", () => {
             floor: 150,
             oracle: {
               kind: "second-implementation",
-              name: "a naive tuple-set model of the relation (built), which judges no lookup of a relation with a broken row: closed checks no row, grizzle does when it declares the relation (#qti/test/declared.ts)",
+              name: "a naive tuple-set model of the relation (built), which judges no lookup of a relation with a broken row: closed checks no row, the database does when it stores one",
             },
             suite: "grammar/closed/model",
           },
@@ -676,11 +675,6 @@ describe("rosters and value fields", () => {
                 c.note(distinct ? "distinct" : "repeated");
               }
 
-              assert.strictEqual(
-                Result.isSuccess(declaredRoster(result)),
-                distinct,
-                "a roster checks nothing when it is built; grizzle refuses a repeated handle when it declares the roster (#qti/test/declared.ts)",
-              );
               if (distinct) {
                 const absent = ["a", "b", "c", "d", "z", ""].filter(
                   (value) => !handles.some((handle) => handle === value),
