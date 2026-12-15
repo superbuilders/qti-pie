@@ -62,13 +62,13 @@
  * as it runs is its location's failure, set aside once that location's load is decided. Once the
  * load is answered, an error answers nothing again, as one after `getInstance` has given the PCI
  * is the PCI's own and leaves it running. The island's `instantiate` is answered by the PCI's
- * `ready`, once it has handed an instance, or by a `failed` (`no-instance`): a `getInstance`
+ * `ready`, once it has handed an instance, or by a `failed` (`no-instance`): a type no module
+ * registered, which asks no factory and leaves the island free to choose again; a `getInstance`
  * that returns a value which is no instance, with no instance handed to `onready` inside it, or an
  * `onready` with no instance handed by it or by `getInstance`; or by the factory's own error. A
  * `getInstance` that returns nothing is QTI 3's, whose instance comes by `onready`, maybe later; a
  * PCI that never calls it leaves the island waiting, as a script that never answers does: no clock
- * judges it. Once the PCI is
- * completed, its `onready` and `ondone` are relayed no more. A `load`
+ * judges it. Once the PCI is completed, its `onready` and `ondone` are relayed no more. A `load`
  * for another frame page is refused as `stale`, and not taken.
  *
  * It names the DOM's lib itself (`/// <reference lib="dom" />`), so a program that reaches it
@@ -128,12 +128,13 @@ interface PciInstance {
 
 /**
  * Where the frame's PCI stands, one state for what the frame may do with it: `unasked` before the
- * island's `instantiate`; `asked` once the factory's `getInstance` was called and no instance has
- * been handed yet (a QTI 3 PCI's `getInstance` returns nothing and hands its instance to `onready`,
- * maybe later); `running`, its instance handed, by `getInstance`'s return or by `onready`,
- * whichever came first; `refused` once the frame answered the island's `instantiate` with `failed`
- * (`no-instance`), after which an `onready` answers nothing again; `completed` once the frame
- * completed it, after which the frame relays nothing of it.
+ * island's `instantiate` of a type a module registered (one of a type none registered is answered
+ * `failed` and asks nothing); `asked` once the factory's `getInstance` was called and no instance
+ * has been handed yet (a QTI 3 PCI's `getInstance` returns nothing and hands its instance to
+ * `onready`, maybe later); `running`, its instance handed, by `getInstance`'s return or by
+ * `onready`, whichever came first; `refused` once the frame answered the island's `instantiate`
+ * with `failed` (`no-instance`), after which an `onready` answers nothing again; `completed` once
+ * the frame completed it, after which the frame relays nothing of it.
  */
 type PciPhase =
   | { readonly kind: "asked" }
@@ -1956,17 +1957,29 @@ export const bootFrame = (
      */
     let early: { readonly state: unknown } | undefined;
     /**
-     * Tell the island the PCI handed no instance (`no-instance`), once: the PCI is `refused`, so an
-     * `onready` after it answers nothing again.
+     * Tell the island no instance came of its choice (`no-instance`).
      */
-    const refuse = (): void => {
-      pci = { kind: "refused" };
+    const noInstance = (): void => {
       post({
         failure: { cause: "no-instance", typeIdentifier: message.typeIdentifier },
         kind: "failed",
         nonce,
       });
     };
+    /**
+     * Tell the island the PCI handed no instance ({@link noInstance}), once: the PCI is `refused`,
+     * so an `onready` after it answers nothing again.
+     */
+    const refuse = (): void => {
+      pci = { kind: "refused" };
+      noInstance();
+    };
+
+    if (!factories.some((factory) => factory.typeIdentifier === message.typeIdentifier)) {
+      noInstance();
+
+      return;
+    }
     /**
      * Tell the island the PCI is ready, with the state `onready` gave, or, where no instance was
      * handed, that it gave none ({@link refuse}).
