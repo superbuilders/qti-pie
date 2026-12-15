@@ -194,19 +194,10 @@ const createChanges = g
 const changeFacts = g.parallel(versionFacts, mediaFileFacts);
 
 /**
- * A create (v1 createWrite): {@link createChanges} and every fact the change states.
+ * A create's changes: {@link createChanges} and every fact the change states, which each
+ * `create<Kind>Published` runs beside its package's insert.
  */
 const createWriteChanges = g.parallel(createChanges, versionFacts, mediaFileFacts);
-
-export const createWrite = g.updateProgram(
-  "createWrite",
-  qti,
-  g.call,
-  createWriteChanges,
-  [],
-  [],
-  () => [],
-);
 
 /**
  * What a continued change and a revival read and state beside the key: the change they follow and
@@ -383,19 +374,10 @@ const reviveChanges = g
   ]);
 
 /**
- * A revival (v1 reviveWrite): {@link reviveChanges} and every fact the change states.
+ * A revival's changes: {@link reviveChanges} and every fact the change states, which each
+ * `revive<Kind>Published` runs beside its package's insert.
  */
 const reviveWriteChanges = g.parallel(reviveChanges, versionFacts, mediaFileFacts);
-
-export const reviveWrite = g.updateProgram(
-  "reviveWrite",
-  qti,
-  g.call,
-  reviveWriteChanges,
-  [],
-  [],
-  () => [],
-);
 
 /**
  * A batch of TimeBack's history as it was, for the bulk load: each row of `DocumentChange` a change
@@ -1038,7 +1020,6 @@ export const writerUpdates = [
   createItemPublished,
   createStimulusPublished,
   createTestPublished,
-  createWrite,
   feedbackCreate,
   feedbackWithdraw,
   feedbackWithdrawClearing,
@@ -1053,7 +1034,6 @@ export const writerUpdates = [
   reviveItemPublished,
   reviveStimulusPublished,
   reviveTestPublished,
-  reviveWrite,
 ] as const;
 
 /**
