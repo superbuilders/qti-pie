@@ -4,14 +4,21 @@
  * are written as `row_to_json` writes them (each column by its name, a `timestamptz(3)` as
  * PostgreSQL prints it, its fraction cut to its significant digits, `+00:00`), gzipped one object a
  * line, and {@link shardRowsOf} must read back every row exactly; a time's microseconds are held to
- * the calendar's own arithmetic, and a shard the load cannot read is refused naming its line.
+ * the calendar's own arithmetic, and a shard the load cannot read is refused naming its line. Every
+ * row read is one call of the loader's `feedbackLoad` as its generated module encodes it (the
+ * committed `#qti-history/writes-feedback.schema.g.js`, whose codec states each column's wire form
+ * and bound), so no shard the dump writes is refused by its call's input.
  *
  * @module
  */
 import { gzipSync } from "node:zlib";
 import { assert, describe, it } from "@effect/vitest";
+import * as gRun from "@bjornpagen/grizzle/run";
 import { Result } from "effect";
+import { feedbackFactsOf } from "#qti-history/feedback.ts";
 import { microsOf, shardRowsOf } from "#qti-history/feedback-load.ts";
+import { loader_app } from "#qti-history/logins.schema.g.js";
+import { feedbackLoad } from "#qti-history/writes-feedback.schema.g.js";
 import { generatedRows, shardOf } from "#qti-history/test/feedback-shards.ts";
 
 describe("a feedback shard", () => {
@@ -21,6 +28,19 @@ describe("a feedback shard", () => {
       shardRowsOf("generated", shardOf(rows)),
       Result.succeed(rows),
       "every row, its times to the microsecond",
+    );
+  });
+
+  it("encodes every row it reads as one call of the loader's feedbackLoad", () => {
+    const rows = shardRowsOf("generated", shardOf(generatedRows(500)));
+    const loader = gRun.principal(loader_app.roles.loader, {});
+    const encoded = Result.isSuccess(rows)
+      ? feedbackLoad.calls[loader.role].encode(feedbackFactsOf(rows.success))
+      : undefined;
+    assert.deepStrictEqual(
+      encoded?.tag === "InputRefused" ? encoded.fault : encoded?.tag,
+      "Encoded",
+      "the shard's rows, as the call's input",
     );
   });
 
