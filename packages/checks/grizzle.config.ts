@@ -25,6 +25,10 @@ const config = g.defineConfig({
    * lane's or test run's database's name (pantry's `leaseNameBytes`) and the suffix after it.
    */
   rolePrefixBytes: leaseNameBytes + checksSuffix.length,
+  /**
+   * No installation declares a retirement of its committed generation: every advance serves beside it.
+   */
+  retirements: [],
 });
 
 export default config;
