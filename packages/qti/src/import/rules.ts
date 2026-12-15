@@ -29,6 +29,7 @@ const codecRules = [
   "href-path",
   "package-budget",
   "media-policy-type",
+  "media-digest-name",
   "digital-material-mime-type",
   "pci-entry-module",
   "pci-module-location",
@@ -59,6 +60,7 @@ type CodecRule =
   | "href-path"
   | "manifest-root"
   | "media-external"
+  | "media-digest-name"
   | "media-policy-type"
   | "package-budget"
   | "pci-configuration-location"

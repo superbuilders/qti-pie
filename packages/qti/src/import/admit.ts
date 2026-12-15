@@ -1575,6 +1575,12 @@ const extensionOf = (path: string): string => {
 };
 
 /**
+ * An entry path in the content-addressed form, `media/<64 lowercase hex>.<extension>`, in any
+ * folder of the package: the hex its name states as the SHA-256 of its bytes.
+ */
+const digestNamed = regex("(?:^|/)media/(?<digest>[0-9a-f]{64})\\.[^/]+$", "u");
+
+/**
  * The types a kinded extension's files are served as, by the kind of the element that plays them.
  */
 const kindedByElement: ReadonlyMap<string, MediaType> = new Map([
@@ -1586,8 +1592,12 @@ const kindedByElement: ReadonlyMap<string, MediaType> = new Map([
  * Build every media entry: each entry that is neither the manifest nor a stored document, with its
  * digest and the type it is served as, refusing a referenced entry the policy does not serve
  * (`media-policy-type`) and a referenced kinded entry whose references fix no one kind
- * (`media-kind`). An entry no document references is `withheld` where the policy serves no type
- * of its extension alone, a kinded one (`.webm`) among them: no player loads it.
+ * (`media-kind`), and an entry whose path names a digest, `media/<64 hex>.<ext>`, the one
+ * content-addressed form, that is not the SHA-256 of its bytes, as the store took them
+ * (`media-digest-name`: the digest the entry carries, which `heldEntriesOf` had the store compute
+ * as it put the bytes, so no second read). An entry no document references is `withheld` where the
+ * policy serves no type of its extension alone, a kinded one (`.webm`) among them: no player loads
+ * it.
  *
  * @param entries - The package's entries.
  * @param named - The manifest's and the stored documents' paths.
@@ -1615,6 +1625,17 @@ const mediaOf = (
     if (entry.kind !== "media") {
       held.push(entry.path);
       continue;
+    }
+
+    const stated = digestNamed.exec(entry.path)?.groups?.digest;
+    if (stated !== undefined && stated !== entry.digest.toHex()) {
+      problems.push(
+        ruled(
+          entry.path,
+          "media-digest-name",
+          `its name says its bytes' SHA-256 is ${stated}, and they hash to ${entry.digest.toHex()}. Name the file by the SHA-256 of its bytes, or put the bytes its name says`,
+        ),
+      );
     }
 
     const extension = extensionOf(entry.path);

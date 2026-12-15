@@ -5,6 +5,7 @@
  *
  * @module
  */
+import { createHash } from "node:crypto";
 import type { HeldFile } from "#qti/package/read.ts";
 import { PackagePath } from "#qti/qti/limits.ts";
 
@@ -93,7 +94,12 @@ export interface AdmissionCase {
 /**
  * A hosted module's package path, `media/<sha256>.js`.
  */
-const hostedModule = `media/${"ab".repeat(32)}.js`;
+const hostedModule = `media/${createHash("sha256").update(moduleText, "utf8").digest("hex")}.js`;
+
+/**
+ * A path in the content-addressed form whose digest is not the SHA-256 of the bytes put there.
+ */
+const misnamedModule = `media/${"ab".repeat(32)}.js`;
 
 /**
  * The cases.
@@ -362,5 +368,20 @@ export const pciAdmissionCases: readonly AdmissionCase[] = [
     },
     rules: [],
     source: "information model §7.17.2, §7.17.3",
+  },
+  {
+    name: "a hosted module whose name is not the SHA-256 of its bytes is refused",
+    pkg: {
+      files: { [misnamedModule]: moduleText },
+      itemPath: "item.xml",
+      pci: pciOf(
+        "",
+        `<qti-interaction-module id="entry" primary-path="${misnamedModule.slice(0, -3)}"/>`,
+        presentMarkup,
+      ),
+    },
+    rules: ["media-digest-name"],
+    source:
+      "the one content-addressed media form, media/<sha256>.<ext>: its name is its bytes' digest",
   },
 ];
