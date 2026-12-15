@@ -1269,7 +1269,7 @@ against it. A reading that is not an information-model-over-XSD case says which 
   `boolean-lexical`), and `max-attempts` as the limit it writes, 1 or more, or as no limit where it writes 0 (`SessionControl`,
   `MaxAttempts` and `UnlimitedAttempts`, `#qti/qti/tests.ts`), and the ledger takes, for each member of a delivered test, the setting of
   the nearest scope that writes it, else QTI's default: `max-attempts` 1 for a non-adaptive item and `show-feedback`
-  and `show-solution` false (Tables 7.19.1, 7.19.2 and 7.19.4; `#ledger/member-controls.ts`), which a served item and
+  and `show-solution` false (Tables 7.19.1, 7.19.2 and 7.19.4; `#ledger/member-controls.schema.ts`), which a served item and
   the delivery's laws read. This binds pantry, which stores the settings, and the ledger, which resolves them. This is
   not a case of documents in conflict. (Re-enacted 2026-12-08: withdrawn 2026-11-17 when plate's test-delivery engine
   was deleted and pantry stored no test, a premise reading `tests-stored-as-defined` reversed on 2026-11-20.)
