@@ -31,7 +31,7 @@ import { levelOver, rootLevel } from "@qti-pie/qti/level.schema.ts";
 import { qtiOf } from "@qti-pie/qti/qti/schema.schema.ts";
 import { qtiStoredOf } from "@qti-pie/qti/qti/stored.schema.ts";
 import { deliveryOf } from "#ledger/delivery.schema.ts";
-import { type AnyLearnerBinding, learnerPinOf, learnerTypeOf, ledgerOf } from "#ledger/ledger.schema.ts";
+import { type AnyLearnerBinding, learnerPinOf, ledgerOf } from "#ledger/ledger.schema.ts";
 import { registryOf } from "#ledger/registry/levels.schema.ts";
 import { customOperators } from "#ledger/registry/operators.schema.ts";
 import { rubricsOf } from "#ledger/rubrics.schema.ts";
@@ -64,7 +64,7 @@ const grader = {
  * The probe application's learner type, declared as an application's is, metis's TimebackUser exactly: printable
  * ASCII of 1 to 255 characters (a OneRoster sourcedId), within the ledger's key bound.
  */
-const ProbeLearner = learnerTypeOf("ProbeLearner", gSchema.regex("^[\\x20-\\x7E]{1,255}$"));
+const ProbeLearner = gSchema.refinement("ProbeLearner", gSchema.str.matchingWithin(gSchema.regex("^[\\x20-\\x7E]{1,255}$"), 255));
 
 const documents = qtiStoredOf("probe");
 const traits = qtiOf("probe", documents);

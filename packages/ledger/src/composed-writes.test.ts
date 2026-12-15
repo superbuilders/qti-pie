@@ -33,7 +33,7 @@ import { qtiOf } from "@qti-pie/qti/qti/schema.schema.ts";
 import { qtiStoredOf } from "@qti-pie/qti/qti/stored.schema.ts";
 import { deliveryOf } from "#ledger/delivery.schema.ts";
 import { endPartGradedOf, showGradedOf } from "#ledger/grading/writes.schema.ts";
-import { type AnyLearnerBinding, learnerPinOf, learnerTypeOf, ledgerOf } from "#ledger/ledger.schema.ts";
+import { type AnyLearnerBinding, learnerPinOf, ledgerOf } from "#ledger/ledger.schema.ts";
 import { registryOf } from "#ledger/registry/levels.schema.ts";
 import { customOperators } from "#ledger/registry/operators.schema.ts";
 import { rubricsOf } from "#ledger/rubrics.schema.ts";
@@ -58,7 +58,7 @@ const grader = {
 /**
  * The probe application's learner type, metis's TimebackUser exactly.
  */
-const ProbeLearner = learnerTypeOf("ProbeLearner", gSchema.regex("^[\\x20-\\x7E]{1,255}$"));
+const ProbeLearner = gSchema.refinement("ProbeLearner", gSchema.str.matchingWithin(gSchema.regex("^[\\x20-\\x7E]{1,255}$"), 255));
 /**
  * A Clerk user's id, the stand-in's.
  */
