@@ -9,6 +9,7 @@
 		"#migrations/*": "./migrations/*"
 	},
 	"exports": {
+		"./admission-check.ts": "./src/admission-check.ts",
 		"./db/connection.ts": "./src/db/connection.ts",
 		"./db/deadline.ts": "./src/db/deadline.ts",
 		"./export/text.ts": "./src/export/text.ts",
