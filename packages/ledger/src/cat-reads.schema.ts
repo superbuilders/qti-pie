@@ -890,19 +890,14 @@ const catAttachmentsOf = perLevel((delivery: DeliveryLevel) => {
 type SittingTags = { readonly stage: (typeof SittingKey)["ty"] };
 
 /**
- * The CAT step's read of each sitting the application's sittings query gives, its learner the
- * session's ({@link catInputsOf} in the module's terms), once per sittings source.
- */
-const catInputsBuilt = new WeakMap<DeliveryLevel, WeakMap<object, unknown>>();
-
-/**
  * The CAT step's read of a sitting taken ({@link catInputsOf} in the module's terms): each sitting
  * the application's sittings query gives (metis's claim-pinned `sessionOpenSitting`), matched at
  * the session's own learner (`#ledger/ledger.schema.ts` learnerPinOf), where its test has an
  * adaptive section. No parameter names the learner or the sitting: its served parameters are the
  * sittings query's, followed by its own, the prior data ({@link catPriorDataParams}). It is built at
  * the source's layer, the application's, which stands above the delivery level and reaches both
- * the sittings query and every relation the read joins. One read per delivery level and source.
+ * the sittings query and every relation the read joins. Built again over the same level and source, it is
+ * the same declaration (grizzle's identity by content), so no caller holds a build to reuse.
  *
  * @param delivery - The Delivery level.
  * @param source - The application's sittings: its layer, and its served sittings query, whose head
@@ -911,26 +906,6 @@ const catInputsBuilt = new WeakMap<DeliveryLevel, WeakMap<object, unknown>>();
  *   It carries its `declarations` (`#ledger/declaring.schema.ts`).
  */
 export const catInputsOf = <N extends string, S extends g.AnyQueryProgram & g.Bindable<never, SittingTags>>(
-  delivery: DeliveryLevel,
-  source: SittingsSource<N, S>,
-) => {
-  const memo = catInputsBuilt.get(delivery) ?? new WeakMap<object, unknown>();
-  catInputsBuilt.set(delivery, memo);
-  const held = memo.get(source);
-  const made = held === undefined ? buildCatInputs(delivery, source) : (held as ReturnType<typeof buildCatInputs<N, S>>);
-  memo.set(source, made);
-
-  return made;
-};
-
-/**
- * {@link catInputsOf}'s build, once per delivery level and source.
- *
- * @param delivery - The Delivery level.
- * @param source - The application's sittings.
- * @returns The read.
- */
-const buildCatInputs = <N extends string, S extends g.AnyQueryProgram & g.Bindable<never, SittingTags>>(
   delivery: DeliveryLevel,
   source: SittingsSource<N, S>,
 ) => {

@@ -49,7 +49,7 @@ import { savedRowsOf } from "#ledger/saved-rows.schema.ts";
 import type { SittingTerms } from "#ledger/saved-rows.schema.ts";
 import { responseTargetOf } from "#ledger/sitting-programs.schema.ts";
 import type { DeliveryLevel, DeliveryRead } from "#ledger/sitting-programs.schema.ts";
-import { closeReadsOf, onceFor, servedLayer } from "#ledger/sitting-queries.schema.ts";
+import { closeReadsOf, servedLayer } from "#ledger/sitting-queries.schema.ts";
 import { partRowsAt, rowsAt, sittingRowsAt } from "#ledger/sittings-query.schema.ts";
 import type { SittingPartsSource, SittingsSource } from "#ledger/sittings-query.schema.ts";
 import { QtiIdentifier } from "@qti-pie/qti/qti/limits.schema.ts";
@@ -1146,42 +1146,37 @@ export const partsThroughOf = <
   queryName: string,
   delivery: DeliveryLevel,
   source: SittingPartsSource<N, S, P>,
-) =>
-  onceFor(
-    [partsThroughOf, delivery, source.layer, source.sittings, source.parts],
-    queryName,
-    () => {
-      const { PartEnd, TestPart, TestSession } = delivery.relations;
+) => {
+  const { PartEnd, TestPart, TestSession } = delivery.relations;
 
-      const built = g
-        .query(queryName, servedLayer(source))
-        .params({ ...openParams(source), through: QtiIdentifier })
-        .rule((r, p) => {
-          const { bindings, child, mapping } = learnerOf(
-            delivery,
-            (m) => r.vars({ throughLearner: m }).throughLearner,
-          );
-          const sittings = sittingRowsAt(source.sittings, p);
-          const parts = partRowsAt(source.parts, p);
-          const { stage } = r.vars({ throughSitting: sittings }).throughSitting;
-          const { part } = r.vars({ endingPart: parts }).endingPart;
-          const { package: pkg, path: test } = r.vars({ endingTest: TestSession }).endingTest;
-          const { start: through } = r.vars({ endingThrough: TestPart }).endingThrough;
+  const built = g
+    .query(queryName, servedLayer(source))
+    .params({ ...openParams(source), through: QtiIdentifier })
+    .rule((r, p) => {
+      const { bindings, child, mapping } = learnerOf(
+        delivery,
+        (m) => r.vars({ throughLearner: m }).throughLearner,
+      );
+      const sittings = sittingRowsAt(source.sittings, p);
+      const parts = partRowsAt(source.parts, p);
+      const { stage } = r.vars({ throughSitting: sittings }).throughSitting;
+      const { part } = r.vars({ endingPart: parts }).endingPart;
+      const { package: pkg, path: test } = r.vars({ endingTest: TestSession }).endingTest;
+      const { start: through } = r.vars({ endingThrough: TestPart }).endingThrough;
 
-          return r
-            .atom(mapping, bindings)
-            .atom(sittings, { stage })
-            .atom(parts, { part, stage })
-            .atom(TestSession, { child, package: pkg, path: test, stage })
-            .atom(TestPart, { package: pkg, part: p.through, path: test, start: through })
-            .atom(TestPart, { package: pkg, path: test, start: part })
-            .select(g.and(g.le(part, through), r.antijoin(PartEnd, { child, part, stage })))
-            .project({ part, stage });
-        });
+      return r
+        .atom(mapping, bindings)
+        .atom(sittings, { stage })
+        .atom(parts, { part, stage })
+        .atom(TestSession, { child, package: pkg, path: test, stage })
+        .atom(TestPart, { package: pkg, part: p.through, path: test, start: through })
+        .atom(TestPart, { package: pkg, path: test, start: part })
+        .select(g.and(g.le(part, through), r.antijoin(PartEnd, { child, part, stage })))
+        .project({ part, stage });
+    });
 
-      return declaring(built as Over<SittingPartsSource<N, S, P>, typeof built>, [built]);
-    },
-  );
+  return declaring(built as Over<SittingPartsSource<N, S, P>, typeof built>, [built]);
+};
 
 /**
  * The parts a move to the member whose item ref `next` names would end in a sitting of the
@@ -1203,38 +1198,37 @@ export const partsBeforeOf = <
   queryName: string,
   delivery: DeliveryLevel,
   source: SittingPartsSource<N, S, P>,
-) =>
-  onceFor([partsBeforeOf, delivery, source.layer, source.sittings, source.parts], queryName, () => {
-    const { PartEnd, TestMember, TestPart, TestSession } = delivery.relations;
+) => {
+  const { PartEnd, TestMember, TestPart, TestSession } = delivery.relations;
 
-    const built = g
-      .query(queryName, servedLayer(source))
-      .params({ ...openParams(source), next: QtiIdentifier })
-      .rule((r, p) => {
-        const { bindings, child, mapping } = learnerOf(
-          delivery,
-          (m) => r.vars({ beforeLearner: m }).beforeLearner,
-        );
-        const sittings = sittingRowsAt(source.sittings, p);
-        const parts = partRowsAt(source.parts, p);
-        const { stage } = r.vars({ crossingSitting: sittings }).crossingSitting;
-        const { part } = r.vars({ crossedPart: parts }).crossedPart;
-        const { package: pkg, path: test } = r.vars({ crossingTest: TestSession }).crossingTest;
-        const { part: to } = r.vars({ crossingTo: TestMember }).crossingTo;
+  const built = g
+    .query(queryName, servedLayer(source))
+    .params({ ...openParams(source), next: QtiIdentifier })
+    .rule((r, p) => {
+      const { bindings, child, mapping } = learnerOf(
+        delivery,
+        (m) => r.vars({ beforeLearner: m }).beforeLearner,
+      );
+      const sittings = sittingRowsAt(source.sittings, p);
+      const parts = partRowsAt(source.parts, p);
+      const { stage } = r.vars({ crossingSitting: sittings }).crossingSitting;
+      const { part } = r.vars({ crossedPart: parts }).crossedPart;
+      const { package: pkg, path: test } = r.vars({ crossingTest: TestSession }).crossingTest;
+      const { part: to } = r.vars({ crossingTo: TestMember }).crossingTo;
 
-        return r
-          .atom(mapping, bindings)
-          .atom(sittings, { stage })
-          .atom(parts, { part, stage })
-          .atom(TestSession, { child, package: pkg, path: test, stage })
-          .atom(TestMember, { item: p.next, package: pkg, part: to, path: test })
-          .atom(TestPart, { package: pkg, path: test, start: part })
-          .select(g.and(g.lt(part, to), r.antijoin(PartEnd, { child, part, stage })))
-          .project({ part, stage });
-      });
+      return r
+        .atom(mapping, bindings)
+        .atom(sittings, { stage })
+        .atom(parts, { part, stage })
+        .atom(TestSession, { child, package: pkg, path: test, stage })
+        .atom(TestMember, { item: p.next, package: pkg, part: to, path: test })
+        .atom(TestPart, { package: pkg, path: test, start: part })
+        .select(g.and(g.lt(part, to), r.antijoin(PartEnd, { child, part, stage })))
+        .project({ part, stage });
+    });
 
-    return declaring(built as Over<SittingPartsSource<N, S, P>, typeof built>, [built]);
-  });
+  return declaring(built as Over<SittingPartsSource<N, S, P>, typeof built>, [built]);
+};
 
 /**
  * Whether a move to the member whose item ref the call's `item` names ends a part in a sitting of
@@ -1256,26 +1250,21 @@ export const moveEndingOf = <
 >(
   delivery: DeliveryLevel,
   source: SittingPartsSource<N, S, P>,
-) =>
-  onceFor(
-    [moveEndingOf, delivery, source.layer, source.sittings, source.parts],
-    "moveEnding",
-    () => {
-      const before = partsBeforeOf("before", delivery, source);
+) => {
+  const before = partsBeforeOf("before", delivery, source);
 
-      const built = g
-        .query("moveEnding", servedLayer(source))
-        .params({ ...openParams(source), item: QtiIdentifier })
-        .rule((r, p) => {
-          const ending = rowsAt(before, { ...p, next: p.item });
-          const { part, stage } = r.vars({ crossing: ending }).crossing;
+  const built = g
+    .query("moveEnding", servedLayer(source))
+    .params({ ...openParams(source), item: QtiIdentifier })
+    .rule((r, p) => {
+      const ending = rowsAt(before, { ...p, next: p.item });
+      const { part, stage } = r.vars({ crossing: ending }).crossing;
 
-          return r.atom(ending, { part, stage }).project({ part });
-        });
+      return r.atom(ending, { part, stage }).project({ part });
+    });
 
-      return declaring(built as Over<SittingPartsSource<N, S, P>, typeof built>, [built, before]);
-    },
-  );
+  return declaring(built as Over<SittingPartsSource<N, S, P>, typeof built>, [built, before]);
+};
 
 /**
  * Whether an answer or a skip of the member whose item ref the call's `item` names, moving on to
@@ -1297,44 +1286,39 @@ export const answerEndingOf = <
 >(
   delivery: DeliveryLevel,
   source: SittingPartsSource<N, S, P>,
-) =>
-  onceFor(
-    [answerEndingOf, delivery, source.layer, source.sittings, source.parts],
-    "answerEnding",
-    () => {
-      const { TestMember, TestPart, TestSession } = delivery.relations;
-      const before = partsBeforeOf("before", delivery, source);
+) => {
+  const { TestMember, TestPart, TestSession } = delivery.relations;
+  const before = partsBeforeOf("before", delivery, source);
 
-      const built = g
-        .query("answerEnding", servedLayer(source))
-        .params({ ...openParams(source), item: QtiIdentifier, next: QtiIdentifier })
-        .rule((r, p) => {
-          const { bindings, child, mapping } = learnerOf(
-            delivery,
-            (m) => r.vars({ answerLearner: m }).answerLearner,
-          );
-          const ending = rowsAt(before, p);
-          const { part, stage } = r.vars({ crossing: ending }).crossing;
-          const { package: pkg, path: test } = r.vars({ answeredTest: TestSession }).answeredTest;
-          const { part: answered } = r.vars({ answeredMember: TestMember }).answeredMember;
+  const built = g
+    .query("answerEnding", servedLayer(source))
+    .params({ ...openParams(source), item: QtiIdentifier, next: QtiIdentifier })
+    .rule((r, p) => {
+      const { bindings, child, mapping } = learnerOf(
+        delivery,
+        (m) => r.vars({ answerLearner: m }).answerLearner,
+      );
+      const ending = rowsAt(before, p);
+      const { part, stage } = r.vars({ crossing: ending }).crossing;
+      const { package: pkg, path: test } = r.vars({ answeredTest: TestSession }).answeredTest;
+      const { part: answered } = r.vars({ answeredMember: TestMember }).answeredMember;
 
-          return r
-            .atom(mapping, bindings)
-            .atom(ending, { part, stage })
-            .atom(TestSession, { child, package: pkg, path: test, stage })
-            .atom(TestMember, { item: p.item, package: pkg, part: answered, path: test })
-            .atom(TestPart, {
-              package: pkg,
-              path: test,
-              start: answered,
-              submission: SubmissionMode.value.individual,
-            })
-            .project({ part });
-        });
+      return r
+        .atom(mapping, bindings)
+        .atom(ending, { part, stage })
+        .atom(TestSession, { child, package: pkg, path: test, stage })
+        .atom(TestMember, { item: p.item, package: pkg, part: answered, path: test })
+        .atom(TestPart, {
+          package: pkg,
+          path: test,
+          start: answered,
+          submission: SubmissionMode.value.individual,
+        })
+        .project({ part });
+    });
 
-      return declaring(built as Over<SittingPartsSource<N, S, P>, typeof built>, [built, before]);
-    },
-  );
+  return declaring(built as Over<SittingPartsSource<N, S, P>, typeof built>, [built, before]);
+};
 
 /**
  * An end's read over a Delivery level: a sitting of the source's as the grade of an end through the
@@ -1361,92 +1345,92 @@ export const endInputsOf = <
 >(
   delivery: DeliveryLevel,
   source: SittingPartsSource<N, S, P>,
-) =>
-  onceFor([endInputsOf, delivery, source.layer, source.sittings, source.parts], "endInputs", () => {
-    const { TestMember, TestSession, TestVisit } = delivery.relations;
-    const reads = endReadsOf(delivery);
-    const through = partsThroughOf("through", delivery, source);
-    const { closing } = closeReadsOf(delivery, source);
+) => {
+  const { TestMember, TestSession, TestVisit } = delivery.relations;
+  const reads = endReadsOf(delivery);
+  const through = partsThroughOf("through", delivery, source);
+  const close = closeReadsOf(delivery, source);
+  const { closing } = close;
 
-    const built = g
-      .query("endInputs", servedLayer(source))
-      .params({ ...openParams(source), part: QtiIdentifier })
-      .rule((r, p) => {
-        const { bindings, child, mapping } = learnerOf(
-          delivery,
-          (m) => r.vars({ endLearner: m }).endLearner,
-        );
-        const sittings = sittingRowsAt(source.sittings, p);
-        const { stage } = r.vars({ endSitting: sittings }).endSitting;
-        const { package: pkg, path: test, seed } = r.vars({ endTest: TestSession }).endTest;
-        const { at: started } = r.vars({ firstVisit: TestVisit }).firstVisit;
-
-        return r
-          .atom(mapping, bindings)
-          .atom(sittings, { stage })
-          .atom(TestSession, { child, package: pkg, path: test, seed, stage })
-          .atom(TestVisit, { at: started, child, k: 0n, stage })
-          .project({
-            child,
-            package: pkg,
-            readAt: g.epochMicros(g.transactionTimestamp),
-            seed,
-            stage,
-            started,
-            test,
-            through: p.part,
-          });
-      })
-      .nest(
-        {
-          attempts: reads.attempts,
-          closing: (c, sitting) =>
-            c.rule((r, p) => {
-              const now = rowsAt(closing, p);
-              const ending = rowsAt(through, { ...p, through: sitting.through });
-              const { package: pkg, path } = r.vars({ closing: now }).closing;
-              const { part } = r.vars({ closingEnd: ending }).closingEnd;
-
-              return r
-                .atom(now, { package: pkg, path, stage: sitting.stage })
-                .atom(ending, { part, stage: sitting.stage })
-                .atom(TestMember, {
-                  document: path,
-                  itemPackage: pkg,
-                  package: sitting.package,
-                  part,
-                  path: sitting.test,
-                })
-                .project({ package: pkg, path });
-            }),
-          contexts: reads.contextsOf,
-          counts: reads.countsOf,
-          durations: reads.durationsOf,
-          ending: (c, sitting) =>
-            c.rule((r, p) => {
-              const ending = rowsAt(through, { ...p, through: sitting.through });
-              const { part } = r.vars({ ending }).ending;
-
-              return r.atom(ending, { part, stage: sitting.stage }).project({ part });
-            }),
-          fedItems: reads.fedItemsOf,
-          fedTest: reads.fedTestOf,
-          members: reads.membersOf,
-          parts: reads.partsOf,
-          pending: reads.pending,
-          saves: reads.saved,
-          unselected: reads.unselectedOf,
-        },
-        g.many,
+  const built = g
+    .query("endInputs", servedLayer(source))
+    .params({ ...openParams(source), part: QtiIdentifier })
+    .rule((r, p) => {
+      const { bindings, child, mapping } = learnerOf(
+        delivery,
+        (m) => r.vars({ endLearner: m }).endLearner,
       );
+      const sittings = sittingRowsAt(source.sittings, p);
+      const { stage } = r.vars({ endSitting: sittings }).endSitting;
+      const { package: pkg, path: test, seed } = r.vars({ endTest: TestSession }).endTest;
+      const { at: started } = r.vars({ firstVisit: TestVisit }).firstVisit;
 
-    return declaring(built as Over<SittingPartsSource<N, S, P>, typeof built>, [
-      built,
-      reads,
-      through,
-      closeReadsOf(delivery, source),
-    ]);
-  });
+      return r
+        .atom(mapping, bindings)
+        .atom(sittings, { stage })
+        .atom(TestSession, { child, package: pkg, path: test, seed, stage })
+        .atom(TestVisit, { at: started, child, k: 0n, stage })
+        .project({
+          child,
+          package: pkg,
+          readAt: g.epochMicros(g.transactionTimestamp),
+          seed,
+          stage,
+          started,
+          test,
+          through: p.part,
+        });
+    })
+    .nest(
+      {
+        attempts: reads.attempts,
+        closing: (c, sitting) =>
+          c.rule((r, p) => {
+            const now = rowsAt(closing, p);
+            const ending = rowsAt(through, { ...p, through: sitting.through });
+            const { package: pkg, path } = r.vars({ closing: now }).closing;
+            const { part } = r.vars({ closingEnd: ending }).closingEnd;
+
+            return r
+              .atom(now, { package: pkg, path, stage: sitting.stage })
+              .atom(ending, { part, stage: sitting.stage })
+              .atom(TestMember, {
+                document: path,
+                itemPackage: pkg,
+                package: sitting.package,
+                part,
+                path: sitting.test,
+              })
+              .project({ package: pkg, path });
+          }),
+        contexts: reads.contextsOf,
+        counts: reads.countsOf,
+        durations: reads.durationsOf,
+        ending: (c, sitting) =>
+          c.rule((r, p) => {
+            const ending = rowsAt(through, { ...p, through: sitting.through });
+            const { part } = r.vars({ ending }).ending;
+
+            return r.atom(ending, { part, stage: sitting.stage }).project({ part });
+          }),
+        fedItems: reads.fedItemsOf,
+        fedTest: reads.fedTestOf,
+        members: reads.membersOf,
+        parts: reads.partsOf,
+        pending: reads.pending,
+        saves: reads.saved,
+        unselected: reads.unselectedOf,
+      },
+      g.many,
+    );
+
+  return declaring(built as Over<SittingPartsSource<N, S, P>, typeof built>, [
+    built,
+    reads,
+    through,
+    close,
+  ]);
+};
 
 /**
  * A move's read over a Delivery level: a sitting of the source's as the grade of a move to the
@@ -1469,96 +1453,92 @@ export const moveInputsOf = <
 >(
   delivery: DeliveryLevel,
   source: SittingPartsSource<N, S, P>,
-) =>
-  onceFor(
-    [moveInputsOf, delivery, source.layer, source.sittings, source.parts],
-    "moveInputs",
-    () => {
-      const { TestMember, TestSession, TestVisit } = delivery.relations;
-      const reads = endReadsOf(delivery);
-      const before = partsBeforeOf("before", delivery, source);
-      const { closing } = closeReadsOf(delivery, source);
+) => {
+  const { TestMember, TestSession, TestVisit } = delivery.relations;
+  const reads = endReadsOf(delivery);
+  const before = partsBeforeOf("before", delivery, source);
+  const close = closeReadsOf(delivery, source);
+  const { closing } = close;
 
-      const built = g
-        .query("moveInputs", servedLayer(source))
-        .params({ ...openParams(source), item: QtiIdentifier })
-        .rule((r, p) => {
-          const { bindings, child, mapping } = learnerOf(
-            delivery,
-            (m) => r.vars({ moveLearner: m }).moveLearner,
-          );
-          const sittings = sittingRowsAt(source.sittings, p);
-          const { stage } = r.vars({ moveSitting: sittings }).moveSitting;
-          const { package: pkg, path: test, seed } = r.vars({ moveTest: TestSession }).moveTest;
-          const { at: started } = r.vars({ moveVisit: TestVisit }).moveVisit;
+  const built = g
+    .query("moveInputs", servedLayer(source))
+    .params({ ...openParams(source), item: QtiIdentifier })
+    .rule((r, p) => {
+      const { bindings, child, mapping } = learnerOf(
+        delivery,
+        (m) => r.vars({ moveLearner: m }).moveLearner,
+      );
+      const sittings = sittingRowsAt(source.sittings, p);
+      const { stage } = r.vars({ moveSitting: sittings }).moveSitting;
+      const { package: pkg, path: test, seed } = r.vars({ moveTest: TestSession }).moveTest;
+      const { at: started } = r.vars({ moveVisit: TestVisit }).moveVisit;
 
-          return r
-            .atom(mapping, bindings)
-            .atom(sittings, { stage })
-            .atom(TestSession, { child, package: pkg, path: test, seed, stage })
-            .atom(TestVisit, { at: started, child, k: 0n, stage })
-            .project({
-              child,
-              next: p.item,
-              package: pkg,
-              readAt: g.epochMicros(g.transactionTimestamp),
-              seed,
-              stage,
-              started,
-              test,
-            });
-        })
-        .nest(
-          {
-            attempts: reads.attempts,
-            closing: (c, sitting) =>
-              c.rule((r, p) => {
-                const now = rowsAt(closing, p);
-                const ending = rowsAt(before, { ...p, next: sitting.next });
-                const { package: pkg, path } = r.vars({ closing: now }).closing;
-                const { part } = r.vars({ closingEnd: ending }).closingEnd;
+      return r
+        .atom(mapping, bindings)
+        .atom(sittings, { stage })
+        .atom(TestSession, { child, package: pkg, path: test, seed, stage })
+        .atom(TestVisit, { at: started, child, k: 0n, stage })
+        .project({
+          child,
+          next: p.item,
+          package: pkg,
+          readAt: g.epochMicros(g.transactionTimestamp),
+          seed,
+          stage,
+          started,
+          test,
+        });
+    })
+    .nest(
+      {
+        attempts: reads.attempts,
+        closing: (c, sitting) =>
+          c.rule((r, p) => {
+            const now = rowsAt(closing, p);
+            const ending = rowsAt(before, { ...p, next: sitting.next });
+            const { package: pkg, path } = r.vars({ closing: now }).closing;
+            const { part } = r.vars({ closingEnd: ending }).closingEnd;
 
-                return r
-                  .atom(now, { package: pkg, path, stage: sitting.stage })
-                  .atom(ending, { part, stage: sitting.stage })
-                  .atom(TestMember, {
-                    document: path,
-                    itemPackage: pkg,
-                    package: sitting.package,
-                    part,
-                    path: sitting.test,
-                  })
-                  .project({ package: pkg, path });
-              }),
-            contexts: reads.contextsOf,
-            counts: reads.countsOf,
-            durations: reads.durationsOf,
-            ending: (c, sitting) =>
-              c.rule((r, p) => {
-                const ending = rowsAt(before, { ...p, next: sitting.next });
-                const { part } = r.vars({ ending }).ending;
+            return r
+              .atom(now, { package: pkg, path, stage: sitting.stage })
+              .atom(ending, { part, stage: sitting.stage })
+              .atom(TestMember, {
+                document: path,
+                itemPackage: pkg,
+                package: sitting.package,
+                part,
+                path: sitting.test,
+              })
+              .project({ package: pkg, path });
+          }),
+        contexts: reads.contextsOf,
+        counts: reads.countsOf,
+        durations: reads.durationsOf,
+        ending: (c, sitting) =>
+          c.rule((r, p) => {
+            const ending = rowsAt(before, { ...p, next: sitting.next });
+            const { part } = r.vars({ ending }).ending;
 
-                return r.atom(ending, { part, stage: sitting.stage }).project({ part });
-              }),
-            fedItems: reads.fedItemsOf,
-            fedTest: reads.fedTestOf,
-            members: reads.membersOf,
-            parts: reads.partsOf,
-            pending: reads.pending,
-            saves: reads.saved,
-            unselected: reads.unselectedOf,
-          },
-          g.many,
-        );
+            return r.atom(ending, { part, stage: sitting.stage }).project({ part });
+          }),
+        fedItems: reads.fedItemsOf,
+        fedTest: reads.fedTestOf,
+        members: reads.membersOf,
+        parts: reads.partsOf,
+        pending: reads.pending,
+        saves: reads.saved,
+        unselected: reads.unselectedOf,
+      },
+      g.many,
+    );
 
-      return declaring(built as Over<SittingPartsSource<N, S, P>, typeof built>, [
-        built,
-        reads,
-        before,
-        closeReadsOf(delivery, source),
-      ]);
-    },
-  );
+  return declaring(built as Over<SittingPartsSource<N, S, P>, typeof built>, [
+    built,
+    reads,
+    before,
+    close,
+  ]);
+};
 
 /**
  * The reads an answer read attaches under an item session's row, by its key: its attempts
@@ -1630,69 +1610,68 @@ export const answerInputsOf = <N extends string, S extends g.AnyQueryProgram>(
   queryName: string,
   delivery: DeliveryLevel,
   source: Parameters<typeof responseTargetOf<N, S>>[1],
-) =>
-  onceFor([answerInputsOf, delivery, source.layer, source.sittings], queryName, () => {
-    const { TestMember, TestSession } = delivery.relations;
-    const attempts = attemptRowsOf(delivery);
-    const session = sessionReadsOf(delivery);
-    const responseTarget = responseTargetOf(delivery, source);
-    const { contextsOf, membersOf } = sittingReadsOf(delivery);
+) => {
+  const { TestMember, TestSession } = delivery.relations;
+  const attempts = attemptRowsOf(delivery);
+  const session = sessionReadsOf(delivery);
+  const responseTarget = responseTargetOf(delivery, source);
+  const { contextsOf, membersOf } = sittingReadsOf(delivery);
 
-    const built = g
-      .query(queryName, servedLayer(source))
-      .params({ ...openParams({ sittings: source.sittings }), item: QtiIdentifier })
-      .rule((r, p) => {
-        const { bindings, child, mapping } = learnerOf(
-          delivery,
-          (m) => r.vars({ answerLearner: m }).answerLearner,
-        );
-        const target = rowsAt(responseTarget, p);
-        const { stage, package: pkg, path } = r.vars({ answered: target }).answered;
-        const {
+  const built = g
+    .query(queryName, servedLayer(source))
+    .params({ ...openParams({ sittings: source.sittings }), item: QtiIdentifier })
+    .rule((r, p) => {
+      const { bindings, child, mapping } = learnerOf(
+        delivery,
+        (m) => r.vars({ answerLearner: m }).answerLearner,
+      );
+      const target = rowsAt(responseTarget, p);
+      const { stage, package: pkg, path } = r.vars({ answered: target }).answered;
+      const {
+        package: testPackage,
+        path: test,
+        seed,
+      } = r.vars({ answerTest: TestSession }).answerTest;
+      const { item, start } = r.vars({ answeredMember: TestMember }).answeredMember;
+
+      return r
+        .atom(mapping, bindings)
+        .atom(target, { package: pkg, path, stage })
+        .atom(TestSession, { child, package: testPackage, path: test, seed, stage })
+        .atom(TestMember, {
+          document: path,
+          item,
+          itemPackage: pkg,
           package: testPackage,
           path: test,
+          start,
+        })
+        .select(g.eq(item, p.item))
+        .project({
+          child,
+          item,
+          package: pkg,
+          path,
+          readAt: g.epochMicros(g.transactionTimestamp),
           seed,
-        } = r.vars({ answerTest: TestSession }).answerTest;
-        const { item, start } = r.vars({ answeredMember: TestMember }).answeredMember;
+          stage,
+          start,
+          test,
+          testPackage,
+        });
+    })
+    .nest({ attempts: attempts.session, members: membersOf }, g.many)
+    .nest({ count: session.countOf }, g.one)
+    .nest({ contexts: contextsOf, duration: session.durationOf }, g.many);
 
-        return r
-          .atom(mapping, bindings)
-          .atom(target, { package: pkg, path, stage })
-          .atom(TestSession, { child, package: testPackage, path: test, seed, stage })
-          .atom(TestMember, {
-            document: path,
-            item,
-            itemPackage: pkg,
-            package: testPackage,
-            path: test,
-            start,
-          })
-          .select(g.eq(item, p.item))
-          .project({
-            child,
-            item,
-            package: pkg,
-            path,
-            readAt: g.epochMicros(g.transactionTimestamp),
-            seed,
-            stage,
-            start,
-            test,
-            testPackage,
-          });
-      })
-      .nest({ attempts: attempts.session, members: membersOf }, g.many)
-      .nest({ count: session.countOf }, g.one)
-      .nest({ contexts: contextsOf, duration: session.durationOf }, g.many);
-
-    return declaring(built as Over<SittingsSource<N, S>, typeof built>, [
-      built,
-      attempts,
-      session,
-      responseTarget,
-      sittingReadsOf(delivery),
-    ]);
-  });
+  return declaring(built as Over<SittingsSource<N, S>, typeof built>, [
+    built,
+    attempts,
+    session,
+    responseTarget,
+    sittingReadsOf(delivery),
+  ]);
+};
 
 /**
  * The item-stage answer read over a Delivery level: the item session of the call's `package` and
@@ -1714,56 +1693,55 @@ export const answerInputsOf = <N extends string, S extends g.AnyQueryProgram>(
 export const itemAnswerInputsOf = <N extends string, S extends g.AnyQueryProgram>(
   delivery: DeliveryLevel,
   source: SittingsSource<N, S>,
-) =>
-  onceFor([itemAnswerInputsOf, delivery, source.layer, source.sittings], "itemAnswerInputs", () => {
-    const { ItemSessionOpen, ItemStage } = delivery.relations;
-    const attempts = attemptRowsOf(delivery);
-    const session = sessionReadsOf(delivery);
-    const { contextsOf } = sittingReadsOf(delivery);
+) => {
+  const { ItemSessionOpen, ItemStage } = delivery.relations;
+  const attempts = attemptRowsOf(delivery);
+  const session = sessionReadsOf(delivery);
+  const { contextsOf } = sittingReadsOf(delivery);
 
-    const built = g
-      .query("itemAnswerInputs", servedLayer(source))
-      .params({
-        ...openParams({ sittings: source.sittings }),
-        package: ItemStage.heading.package,
-        path: ItemStage.heading.path,
-      })
-      .rule((r, p) => {
-        const { bindings, child, mapping } = learnerOf(
-          delivery,
-          (m) => r.vars({ stageLearner: m }).stageLearner,
-        );
-        const sittings = sittingRowsAt(source.sittings, p);
-        const { stage } = r.vars({ answeredSitting: sittings }).answeredSitting;
-        const pkg = p.package;
-        const path = p.path;
-        const { seed } = r.vars({ answeredStage: ItemStage }).answeredStage;
+  const built = g
+    .query("itemAnswerInputs", servedLayer(source))
+    .params({
+      ...openParams({ sittings: source.sittings }),
+      package: ItemStage.heading.package,
+      path: ItemStage.heading.path,
+    })
+    .rule((r, p) => {
+      const { bindings, child, mapping } = learnerOf(
+        delivery,
+        (m) => r.vars({ stageLearner: m }).stageLearner,
+      );
+      const sittings = sittingRowsAt(source.sittings, p);
+      const { stage } = r.vars({ answeredSitting: sittings }).answeredSitting;
+      const pkg = p.package;
+      const path = p.path;
+      const { seed } = r.vars({ answeredStage: ItemStage }).answeredStage;
 
-        return r
-          .atom(mapping, bindings)
-          .atom(sittings, { stage })
-          .atom(ItemStage, { child, package: pkg, path, seed, stage })
-          .atom(ItemSessionOpen, { child, package: pkg, path, stage })
-          .project({
-            child,
-            package: pkg,
-            path,
-            readAt: g.epochMicros(g.transactionTimestamp),
-            seed,
-            stage,
-          });
-      })
-      .nest({ attempts: attempts.session }, g.many)
-      .nest({ count: session.countOf }, g.one)
-      .nest({ contexts: contextsOf, duration: session.durationOf }, g.many);
+      return r
+        .atom(mapping, bindings)
+        .atom(sittings, { stage })
+        .atom(ItemStage, { child, package: pkg, path, seed, stage })
+        .atom(ItemSessionOpen, { child, package: pkg, path, stage })
+        .project({
+          child,
+          package: pkg,
+          path,
+          readAt: g.epochMicros(g.transactionTimestamp),
+          seed,
+          stage,
+        });
+    })
+    .nest({ attempts: attempts.session }, g.many)
+    .nest({ count: session.countOf }, g.one)
+    .nest({ contexts: contextsOf, duration: session.durationOf }, g.many);
 
-    return declaring(built as Over<SittingsSource<N, S>, typeof built>, [
-      built,
-      attempts,
-      session,
-      sittingReadsOf(delivery),
-    ]);
-  });
+  return declaring(built as Over<SittingsSource<N, S>, typeof built>, [
+    built,
+    attempts,
+    session,
+    sittingReadsOf(delivery),
+  ]);
+};
 
 /**
  * The completion read over a Delivery level: a sitting whose recorded replies may complete a
@@ -1787,178 +1765,177 @@ export const itemAnswerInputsOf = <N extends string, S extends g.AnyQueryProgram
 export const evaluationInputsOf = <N extends string, S extends g.AnyQueryProgram>(
   delivery: DeliveryLevel,
   source: SittingsSource<N, S>,
-) =>
-  onceFor([evaluationInputsOf, delivery, source.layer, source.sittings], "evaluationInputs", () => {
-    const {
-      CountedAttempt,
-      EndDuration,
-      EndRead,
-      LatestProcessed,
-      PartEnd,
-      ProcessedAttempt,
-      TestSession,
-      TestVisit,
-    } = delivery.relations;
-    const { attempt } = attemptRowsOf(delivery);
-    const submission = submissionOf(delivery);
-    const { contextsOf, fedItemsOf, fedTestOf, membersOf, partsOf, unselectedOf } =
-      sittingReadsOf(delivery);
+) => {
+  const {
+    CountedAttempt,
+    EndDuration,
+    EndRead,
+    LatestProcessed,
+    PartEnd,
+    ProcessedAttempt,
+    TestSession,
+    TestVisit,
+  } = delivery.relations;
+  const { attempt } = attemptRowsOf(delivery);
+  const submission = submissionOf(delivery);
+  const { contextsOf, fedItemsOf, fedTestOf, membersOf, partsOf, unselectedOf } =
+    sittingReadsOf(delivery);
 
-    const built = g
-      .query("evaluationInputs", servedLayer(source))
-      .params(openParams({ sittings: source.sittings }))
-      .rule((r, p) => {
-        const { bindings, child, mapping } = learnerOf(
-          delivery,
-          (m) => r.vars({ completedLearner: m }).completedLearner,
-        );
-        const sittings = sittingRowsAt(source.sittings, p);
-        const { stage } = r.vars({ completedSitting: sittings }).completedSitting;
-        const {
-          package: pkg,
-          path: test,
-          seed,
-        } = r.vars({ completedTest: TestSession }).completedTest;
-        const { at: started } = r.vars({ completedVisit: TestVisit }).completedVisit;
+  const built = g
+    .query("evaluationInputs", servedLayer(source))
+    .params(openParams({ sittings: source.sittings }))
+    .rule((r, p) => {
+      const { bindings, child, mapping } = learnerOf(
+        delivery,
+        (m) => r.vars({ completedLearner: m }).completedLearner,
+      );
+      const sittings = sittingRowsAt(source.sittings, p);
+      const { stage } = r.vars({ completedSitting: sittings }).completedSitting;
+      const {
+        package: pkg,
+        path: test,
+        seed,
+      } = r.vars({ completedTest: TestSession }).completedTest;
+      const { at: started } = r.vars({ completedVisit: TestVisit }).completedVisit;
 
-        return r
-          .atom(mapping, bindings)
-          .atom(sittings, { stage })
-          .atom(TestSession, { child, package: pkg, path: test, seed, stage })
-          .atom(TestVisit, { at: started, child, k: 0n, stage })
-          .project({ child, package: pkg, seed, stage, started, test });
-      })
-      .nest(
-        {
-          carried: (c, sitting) =>
-            c
-              .rule((r) => {
-                const {
+      return r
+        .atom(mapping, bindings)
+        .atom(sittings, { stage })
+        .atom(TestSession, { child, package: pkg, path: test, seed, stage })
+        .atom(TestVisit, { at: started, child, k: 0n, stage })
+        .project({ child, package: pkg, seed, stage, started, test });
+    })
+    .nest(
+      {
+        carried: (c, sitting) =>
+          c
+            .rule((r) => {
+              const {
+                at,
+                child,
+                package: pkg,
+                path,
+                stage,
+              } = r.vars({ carried: LatestProcessed }).carried;
+              const { completionStatus } = r.vars({
+                carriedProcessed: ProcessedAttempt,
+              }).carriedProcessed;
+              const { state: submitted } = r.vars({
+                carriedSubmission: submission.state.bind({}),
+              }).carriedSubmission;
+
+              return r
+                .atom(LatestProcessed, { at, child, package: pkg, path, stage })
+                .atom(ProcessedAttempt, {
+                  at,
+                  child,
+                  completionStatus,
+                  package: pkg,
+                  path,
+                  stage,
+                })
+                .atom(submission.state.bind({}), {
                   at,
                   child,
                   package: pkg,
                   path,
                   stage,
-                } = r.vars({ carried: LatestProcessed }).carried;
-                const { completionStatus } = r.vars({
-                  carriedProcessed: ProcessedAttempt,
-                }).carriedProcessed;
-                const { state: submitted } = r.vars({
-                  carriedSubmission: submission.state.bind({}),
-                }).carriedSubmission;
+                  state: submitted,
+                })
+                .select(g.and(g.eq(child, sitting.child), g.eq(stage, sitting.stage)))
+                .project({
+                  at,
+                  child,
+                  completionStatus,
+                  package: pkg,
+                  path,
+                  stage,
+                  submission: submitted,
+                });
+            })
+            .nest(
+              {
+                multiple: attempt.multiple,
+                ordered: attempt.ordered,
+                record: attempt.record,
+                savedMultiple: submission.saved.multiple,
+                savedOrdered: submission.saved.ordered,
+                savedRecord: submission.saved.record,
+                savedSingle: submission.saved.single,
+                single: attempt.single,
+              },
+              g.many,
+            )
+            .nest(
+              {
+                count: (nested, carried) =>
+                  nested.rule((r) => {
+                    const { at } = r.vars({ countedCarried: CountedAttempt }).countedCarried;
 
-                return r
-                  .atom(LatestProcessed, { at, child, package: pkg, path, stage })
-                  .atom(ProcessedAttempt, {
-                    at,
-                    child,
-                    completionStatus,
-                    package: pkg,
-                    path,
-                    stage,
-                  })
-                  .atom(submission.state.bind({}), {
-                    at,
-                    child,
-                    package: pkg,
-                    path,
-                    stage,
-                    state: submitted,
-                  })
-                  .select(g.and(g.eq(child, sitting.child), g.eq(stage, sitting.stage)))
-                  .project({
-                    at,
-                    child,
-                    completionStatus,
-                    package: pkg,
-                    path,
-                    stage,
-                    submission: submitted,
-                  });
-              })
-              .nest(
-                {
-                  multiple: attempt.multiple,
-                  ordered: attempt.ordered,
-                  record: attempt.record,
-                  savedMultiple: submission.saved.multiple,
-                  savedOrdered: submission.saved.ordered,
-                  savedRecord: submission.saved.record,
-                  savedSingle: submission.saved.single,
-                  single: attempt.single,
-                },
-                g.many,
-              )
-              .nest(
-                {
-                  count: (nested, carried) =>
-                    nested.rule((r) => {
-                      const { at } = r.vars({ countedCarried: CountedAttempt }).countedCarried;
+                    return r
+                      .atom(CountedAttempt, {
+                        at,
+                        child: carried.child,
+                        package: carried.package,
+                        path: carried.path,
+                        stage: carried.stage,
+                      })
+                      .select(g.le(at, carried.at))
+                      .project({ count: r.count() });
+                  }),
+              },
+              g.one,
+            ),
+        contexts: contextsOf,
+        endDurations: (c, sitting) =>
+          c.rule((r) => {
+            const {
+              micros,
+              package: pkg,
+              path,
+            } = r.vars({ endDuration: EndDuration }).endDuration;
 
-                      return r
-                        .atom(CountedAttempt, {
-                          at,
-                          child: carried.child,
-                          package: carried.package,
-                          path: carried.path,
-                          stage: carried.stage,
-                        })
-                        .select(g.le(at, carried.at))
-                        .project({ count: r.count() });
-                    }),
-                },
-                g.one,
-              ),
-          contexts: contextsOf,
-          endDurations: (c, sitting) =>
-            c.rule((r) => {
-              const {
+            return r
+              .atom(EndDuration, {
+                child: sitting.child,
                 micros,
                 package: pkg,
                 path,
-              } = r.vars({ endDuration: EndDuration }).endDuration;
+                stage: sitting.stage,
+              })
+              .project({ micros, package: pkg, path });
+          }),
+        ends: (c, sitting) =>
+          c.rule((r) => {
+            const { inputDigest, part, readAt } = r.vars({ endRead: EndRead }).endRead;
+            const { at } = r.vars({ readEnd: PartEnd }).readEnd;
 
-              return r
-                .atom(EndDuration, {
-                  child: sitting.child,
-                  micros,
-                  package: pkg,
-                  path,
-                  stage: sitting.stage,
-                })
-                .project({ micros, package: pkg, path });
-            }),
-          ends: (c, sitting) =>
-            c.rule((r) => {
-              const { inputDigest, part, readAt } = r.vars({ endRead: EndRead }).endRead;
-              const { at } = r.vars({ readEnd: PartEnd }).readEnd;
+            return r
+              .atom(EndRead, {
+                child: sitting.child,
+                inputDigest,
+                part,
+                readAt,
+                stage: sitting.stage,
+              })
+              .atom(PartEnd, { at, child: sitting.child, part, stage: sitting.stage })
+              .project({ at, inputDigest, part, readAt });
+          }),
+        fedItems: fedItemsOf,
+        fedTest: fedTestOf,
+        members: membersOf,
+        parts: partsOf,
+        pending: pendingRowsOf(delivery),
+        unselected: unselectedOf,
+      },
+      g.many,
+    );
 
-              return r
-                .atom(EndRead, {
-                  child: sitting.child,
-                  inputDigest,
-                  part,
-                  readAt,
-                  stage: sitting.stage,
-                })
-                .atom(PartEnd, { at, child: sitting.child, part, stage: sitting.stage })
-                .project({ at, inputDigest, part, readAt });
-            }),
-          fedItems: fedItemsOf,
-          fedTest: fedTestOf,
-          members: membersOf,
-          parts: partsOf,
-          pending: pendingRowsOf(delivery),
-          unselected: unselectedOf,
-        },
-        g.many,
-      );
-
-    return declaring(built as Over<SittingsSource<N, S>, typeof built>, [
-      built,
-      attemptRowsOf(delivery),
-      submission,
-      sittingReadsOf(delivery),
-      pendingRowsOf(delivery),
-    ]);
-  });
+  return declaring(built as Over<SittingsSource<N, S>, typeof built>, [
+    built,
+    attemptRowsOf(delivery),
+    submission,
+    sittingReadsOf(delivery),
+    pendingRowsOf(delivery),
+  ]);
+};
