@@ -1351,10 +1351,12 @@ const rubricNodeOf = (
  *   module defined in the module resolution configuration" (§3.7.12.4) (`pci-entry-module`). Each
  *   module it names, lists or its configurations map has a location (`moduleLocationsOf`: its own
  *   `primary-path` and `fallback-path` where it writes either, else its configurations' `paths`),
- *   and one of its locations names a file of the package the media policy serves (`moduleFileOf`),
- *   never an address outside it, an `https` one among them, since every executable comes from the
- *   package (`pci-module-location`). A PCI that names no entry loads every module it lists, as
- *   plate's frame does (`#plate/ui/portable-custom/frame-boot.ts`).
+ *   and every location it may select (each `primary-path` and `fallback-path` it writes, and every
+ *   value its configurations' `paths` map) names a file of the package the media policy serves
+ *   (`moduleFileOf`), not merely one, never an address outside it, an `https` one among them, since
+ *   every executable comes from the package (`pci-module-location`). A PCI that names no entry
+ *   loads every module it lists, as plate's frame does
+ *   (`#plate/ui/portable-custom/frame-boot.ts`).
  * - `rubric-text-block`: a `qti-rubric-block` whose `use` is a rubric text's (`ext:criteria`,
  *   `ext:grading-prompt`) that shows more than its text or stands elsewhere than directly in an
  *   item's `qti-item-body` (`@qti-pie/processing`'s `rubricBlockMisfit`, the one law, which the
@@ -1473,6 +1475,25 @@ const strictSubset = (
           onSome: ({ paths }) => Object.keys(paths ?? {}),
         }),
       );
+      for (const configuration of [primary, secondary]) {
+        for (const [id, value] of Object.entries(
+          Option.getOrElse(
+            Option.flatMap(configuration, ({ paths }) => Option.fromUndefinedOr(paths)),
+            () => ({}),
+          ),
+        )) {
+          if (!located("module", value)) {
+            refusals.push(
+              ruled(
+                document.path,
+                "pci-module-location",
+                `${path}'s configuration maps module ${id} to ${value}, which names no file of the package the player serves. Put that .js file in the package, or map the module to one`,
+              ),
+            );
+          }
+        }
+      }
+
       if (
         Option.isSome(entry) &&
         !listedIds.includes(entry.value) &&
@@ -1497,14 +1518,29 @@ const strictSubset = (
           ...Option.toArray(locations.primary),
           ...Option.toArray(locations.fallback),
         ];
-        if (!written.some((value) => located("module", value))) {
+        if (written.length === 0) {
           refusals.push(
             ruled(
               document.path,
               "pci-module-location",
-              written.length === 0
-                ? `${path}'s module ${id} has no location: neither its qti-interaction-module nor its configurations' paths name one. Name its .js file in the package by primary-path or fallback-path, or map it in a configuration's paths`
-                : `${path}'s module ${id} has no location in the package whose file the player serves. Put the module's .js file in the package and name it by primary-path, fallback-path or a configuration's paths, a module hosted in the media store by its package path media/<sha256>.js`,
+              `${path}'s module ${id} has no location: neither its qti-interaction-module nor its configurations' paths name one. Name its .js file in the package by primary-path or fallback-path, or map it in a configuration's paths`,
+            ),
+          );
+        }
+
+        const ownWritten = Option.match(own, {
+          onNone: () => [],
+          onSome: ({ fallbackPath, primaryPath }) => [
+            ...Option.toArray(primaryPath),
+            ...Option.toArray(fallbackPath),
+          ],
+        });
+        for (const value of ownWritten.filter((each) => !located("module", each))) {
+          refusals.push(
+            ruled(
+              document.path,
+              "pci-module-location",
+              `${path}'s module ${id} may load from ${value}, which names no file of the package the player serves. Put that .js file in the package, a module hosted in the media store as its package path media/<sha256>.js, or remove the location`,
             ),
           );
         }

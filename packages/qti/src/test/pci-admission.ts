@@ -335,4 +335,32 @@ export const pciAdmissionCases: readonly AdmissionCase[] = [
     rules: ["pci-entry-module", "pci-module-location"],
     source: "information model §5.106.2, §5.77.1, §5.77.3; guide §3.7.12.4",
   },
+  {
+    name: "a module whose primary-path names a package file and whose fallback-path names none is refused: every location it may select must be a file",
+    pkg: {
+      files: { "modules/entry.js": moduleText },
+      itemPath: "item.xml",
+      pci: pciOf(
+        "",
+        '<qti-interaction-module id="entry" primary-path="modules/entry" fallback-path="modules/entry-fallback"/>',
+        presentMarkup,
+      ),
+    },
+    rules: ["file-exists", "pci-module-location"],
+    source: "information model §7.17.3: the fallback location is loaded if the primary can't be",
+  },
+  {
+    name: "a module whose primary-path and fallback-path both name package files is admitted",
+    pkg: {
+      files: { "modules/entry-fallback.js": moduleText, "modules/entry.js": moduleText },
+      itemPath: "item.xml",
+      pci: pciOf(
+        "",
+        '<qti-interaction-module id="entry" primary-path="modules/entry" fallback-path="modules/entry-fallback"/>',
+        presentMarkup,
+      ),
+    },
+    rules: [],
+    source: "information model §7.17.2, §7.17.3",
+  },
 ];
