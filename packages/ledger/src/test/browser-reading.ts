@@ -307,7 +307,7 @@ export const universeOf = (
       if (decl.kind === "relation") {
         add(decl.name, browserColumns(name, fields["heading"]));
       } else if (decl.kind === "query" && typeof fields["bind"] === "function") {
-        // A query's heading is the one its `bind` hands a reader's atom; bound with no argument, it is built all the same.
+        /** A query's heading is the one its `bind` hands a reader's atom; bound with no argument, it is built all the same. */
         const bound: unknown = Reflect.apply(fields["bind"], value, [{}]);
         add(decl.name, browserColumns(name, isRecord(bound) ? bound["heading"] : undefined));
       } else if (
@@ -559,7 +559,25 @@ const browserTerm = (w: Walk, e: D.Expr, scope: Scope): string | undefined => {
       return sumAttributes.has(`${e.tag}.${e.attribute}`)
         ? `sum attribute ${e.tag}.${e.attribute}`
         : undefined;
-    default:
+    case "and":
+    case "antijoin":
+    case "between":
+    case "call":
+    case "claim":
+    case "compare":
+    case "compute":
+    case "constantHas":
+    case "element":
+    case "elementAttribute":
+    case "in":
+    case "input":
+    case "not":
+    case "or":
+    case "output":
+    case "semijoin":
+    case "sumMake":
+    case "sumTag":
+    case "transactionTime":
       return undefined;
   }
 };
@@ -647,7 +665,19 @@ const walkExpr = (
       sub(e.subject, "subject", "cases");
       e.arms.forEach((arm) => sub(arm.value, arm.tag, "cases"));
       break;
-    default:
+    case "attribute":
+    case "claim":
+    case "element":
+    case "elementAttribute":
+    case "field":
+    case "input":
+    case "literal":
+    case "outer":
+    case "output":
+    case "param":
+    case "row":
+    case "transactionTime":
+    case "value":
       break;
   }
 };
@@ -749,6 +779,17 @@ const walkSource = (w: Walk, source: D.Source, scope: Scope, at: At): Read => {
       walkExpr(w, source.text, scope, here, source.kind, false);
 
       return { columns: new Set(), source: source.kind };
+    case "sumArm": {
+      walkExpr(w, source.cell, scope, here, `sum arm ${source.tag}`, false);
+      const prefix = `${source.tag}.`;
+
+      return {
+        columns: new Set(
+          [...w.universe.sumAttributes].filter((a) => a.startsWith(prefix)).map((a) => a.slice(prefix.length)),
+        ),
+        source: `sum arm ${source.tag}`,
+      };
+    }
   }
 };
 
@@ -1061,7 +1102,9 @@ const walkStrata = (
 };
 
 /**
- * Walks a declaration's lowered node.
+ * Walks a declaration's lowered node. A function's body is the author's trusted SQL: a call passing it a
+ * BrowserReading offends at the call, so its declaration is not walked; nor is a declaration that holds no expression
+ * over rows (an enumeration, a lock group, claims, a principal, a login, an endpoint, a flow, a watch).
  */
 const walkLowered = (w: Walk, lowered: Lowered, at: At): void => {
   const { browser, sink, sources } = w.universe;
@@ -1132,24 +1175,17 @@ const walkLowered = (w: Walk, lowered: Lowered, at: At): void => {
       break;
     }
     case "policy": {
-      const { relation, rule } = lowered.node;
-      const scope = { ...noScope, fields: sources.get(relation) ?? new Set<string>() };
-      const tuples = [
-        ...("using" in rule ? [rule.using] : []),
-        ...("check" in rule ? [rule.check] : []),
-      ];
-      tuples.forEach((t) => {
-        if (t.kind === "where") {
-          walkExpr(
-            w,
-            t.predicate,
-            scope,
-            into(w, at, lowered.node, `policy ${relation}`),
-            "policy",
-            false,
-          );
-        }
-      });
+      const { relation, rows } = lowered.node;
+      if (rows.kind === "where") {
+        walkExpr(
+          w,
+          rows.predicate,
+          { ...noScope, fields: sources.get(relation) ?? new Set<string>() },
+          into(w, at, lowered.node, `policy ${relation}`),
+          "policy",
+          false,
+        );
+      }
       break;
     }
     case "refinement":
@@ -1192,9 +1228,15 @@ const walkLowered = (w: Walk, lowered: Lowered, at: At): void => {
       break;
     }
     case "function":
-      // A function's body is the author's trusted SQL: a call passing it a BrowserReading offends at the call.
-      break;
-    default:
+    case "claims":
+    case "endpoint":
+    case "enumeration":
+    case "flow":
+    case "lockGroup":
+    case "loginRole":
+    case "principal":
+    case "psqlLogin":
+    case "watch":
       break;
   }
 };
@@ -1265,7 +1307,7 @@ export const unitsOf = (roots: ReadonlyArray<readonly [string, unknown]>): Reado
     }
     if (typeof value === "function") {
       seen.add(value);
-      walk({ ...value }, root, path, depth);
+      walk(Object.fromEntries(Object.entries(value)), root, path, depth);
 
       return;
     }
@@ -1281,7 +1323,7 @@ export const unitsOf = (roots: ReadonlyArray<readonly [string, unknown]>): Reado
     if (isDeclValue(value) && value.decl.kind !== "schema") {
       found.set(value, { label: `${value.decl.kind} ${value.decl.name}`, value });
     }
-    // A layer's schema record (its members and its bases) is walked afresh: every level below is reached through it.
+    /** A layer's schema record (its members and its bases) is walked afresh: every level below is reached through it. */
     const below = Array.isArray(value["members"]) && Array.isArray(value["bases"]) ? 0 : depth + 1;
     for (const [key, inner] of Object.entries(value)) {
       walk(inner, root, path === "" ? key : `${path}.${key}`, below);
@@ -1303,7 +1345,8 @@ export interface Judged {
 /**
  * Every unit's verdict, and every declaration's a lowering refers to that no unit is (a query a
  * factory builds inside a program and binds there, never exporting it): each judged once, by
- * identity, so nothing a described program reads goes unwalked.
+ * identity, so nothing a described program reads goes unwalked. The universe's learnt declarations grow as each
+ * verdict lowers what its unit refers to: walked by index until no new one is learnt.
  *
  * @param universe - The universe.
  * @param units - The units.
@@ -1320,7 +1363,6 @@ export const judgedOf = (
     }
   };
   units.forEach(judge);
-  // Learnt grows as each verdict lowers what its unit refers to: walked by index until no new one is learnt.
   for (let i = 0; i < universe.learnt.length; i += 1) {
     const value = universe.learnt[i];
     if (value !== undefined && value.decl.kind !== "schema") {
