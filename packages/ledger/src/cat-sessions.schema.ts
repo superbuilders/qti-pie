@@ -227,7 +227,7 @@ export const OutcomeMasteryValue = g.sum("OutcomeMasteryValue", OutcomeMasteryVa
  *
  * Every relation is keyed leading with the child and declared under the learner's lock group
  * (`#ledger/ledger.ts` learnerUnit), as every sitting fact is, so a session's facts and its
- * sitting's take turns and every `at`, stamped by its write (`g.transactionTime`), is on the
+ * sitting's take turns and every `at`, stamped by its write (`g.transactionTime(g.timestamp)`), is on the
  * group's clock with the sitting's `TestMoment`. The two latest-report relations are mutable
  * within it (`g.mutable`).
  *
@@ -275,7 +275,7 @@ export const catSessionsOf = <const Root extends string>(
     g.relationUnder(
       unit,
       "CatSessionRequest",
-      { ...session, at: g.transactionTime, n: CatSectionRequest.heading.n },
+      { ...session, at: g.transactionTime(g.timestamp), n: CatSectionRequest.heading.n },
       (r) => [r.child, r.stage, r.section],
     ),
   );
@@ -337,7 +337,7 @@ export const catSessionsOf = <const Root extends string>(
     g.relationUnder(
       unit,
       "CatSubmission",
-      { ...staged, at: g.transactionTime, takenAt: g.natural },
+      { ...staged, at: g.transactionTime(g.timestamp), takenAt: g.natural },
       (r) => [r.child, r.stage, r.section, r.s],
     ),
   );
@@ -537,7 +537,7 @@ export const catSessionsOf = <const Root extends string>(
     g.relationUnder(
       unit,
       "CatSessionEnd",
-      { ...session, at: g.transactionTime, by: CatSessionEndBy.one, s: g.natural },
+      { ...session, at: g.transactionTime(g.timestamp), by: CatSessionEndBy.one, s: g.natural },
       (r) => [r.child, r.stage, r.section],
     ),
   );
@@ -550,7 +550,7 @@ export const catSessionsOf = <const Root extends string>(
     g.relationUnder(
       unit,
       "CatSessionCall",
-      { ...session, at: g.transactionTime, n: CatSectionRequest.heading.n },
+      { ...session, at: g.transactionTime(g.timestamp), n: CatSectionRequest.heading.n },
       (r) => [r.child, r.stage, r.section, r.at],
     ),
   );
@@ -561,7 +561,7 @@ export const catSessionsOf = <const Root extends string>(
       "CatSessionIncident",
       {
         ...incident,
-        at: g.transactionTime,
+        at: g.transactionTime(g.timestamp),
         kind: CatIncidentKind.one,
         operation: CatOperation.one,
       },

@@ -234,7 +234,7 @@ export const catRegistrationsOf = <const Root extends string>(qti: RegistryLevel
     "Every moment the registration's",
     g.relation(
       "CatSectionMoment",
-      { ...section, at: g.transactionTime, ends: g.bool, n: g.natural, w: g.natural },
+      { ...section, at: g.transactionTime(g.timestamp), ends: g.bool, n: g.natural, w: g.natural },
       (r) => [r.path, r.section, r.testPackage, r.at],
     ),
   );
@@ -242,7 +242,7 @@ export const catRegistrationsOf = <const Root extends string>(qti: RegistryLevel
     "Registrations in turn",
     g.relationUnder(CatRegistration, 
       "CatSectionRequest",
-      { ...registered, at: g.transactionTime, configuration: g.sha256, created: g.bool, engine },
+      { ...registered, at: g.transactionTime(g.timestamp), configuration: g.sha256, created: g.bool, engine },
       (r) => [r.path, r.section, r.testPackage, r.n],
     ),
   );
@@ -260,7 +260,7 @@ export const catRegistrationsOf = <const Root extends string>(qti: RegistryLevel
   );
   const CatSectionRead = named(
     "Read after registration",
-    g.relationUnder(CatRegistration, "CatSectionRead", { ...registered, at: g.transactionTime, r: g.natural }, (r) => [r.path, r.section, r.testPackage, r.n, r.r]),
+    g.relationUnder(CatRegistration, "CatSectionRead", { ...registered, at: g.transactionTime(g.timestamp), r: g.natural }, (r) => [r.path, r.section, r.testPackage, r.n, r.r]),
   );
   const CatSectionReadItem = named(
     "Read after registration",
@@ -282,7 +282,7 @@ export const catRegistrationsOf = <const Root extends string>(qti: RegistryLevel
     "Registration ended once",
     g.relationUnder(CatRegistration, 
       "CatSectionEnd",
-      { ...registered, at: g.transactionTime, by: CatSectionEndBy.one },
+      { ...registered, at: g.transactionTime(g.timestamp), by: CatSectionEndBy.one },
       (r) => [r.path, r.section, r.testPackage, r.n],
     ),
   );
@@ -292,7 +292,7 @@ export const catRegistrationsOf = <const Root extends string>(qti: RegistryLevel
       "CatSectionIncident",
       {
         ...registered,
-        at: g.transactionTime,
+        at: g.transactionTime(g.timestamp),
         i: g.natural,
         kind: CatIncidentKind.one,
         operation: CatOperation.one,
