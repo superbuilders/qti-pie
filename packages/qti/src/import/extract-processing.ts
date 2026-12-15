@@ -61,8 +61,9 @@ import type {
   ValueBase,
   ValueCardinality,
 } from "#qti/grammar/expression.ts";
-import { attributeValueOf, isElement, ownTextOf, walk } from "#qti/grammar/judge.ts";
-import type { Visited } from "#qti/grammar/judge.ts";
+import { attributeValueOf, ownTextOf, walk } from "#qti/grammar/judge.ts";
+import type { Visited } from "#qti/grammar/judge-terms.ts";
+import { isElement } from "#qti/grammar/xdm-nodes.ts";
 import { grammar } from "#qti/grammar/production.ts";
 import type { AdmittedDocument } from "#qti/import/admit.ts";
 import type { Composed } from "#qti/model/composed.ts";

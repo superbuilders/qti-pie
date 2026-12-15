@@ -28,7 +28,6 @@ import { Option } from "effect";
 import { collapsed } from "@qti-pie/crust/text.ts";
 import { rowOf, step as enter } from "#qti/grammar/ancestry.ts";
 import type { Ancestry } from "#qti/grammar/ancestry.ts";
-import type { ValueDomain } from "#qti/grammar/attributes.ts";
 import type { ComposedGrammar } from "#qti/grammar/compose.ts";
 import { contentModelOf, placementOf, placedStep } from "#qti/grammar/content.ts";
 import type { Placement } from "#qti/grammar/content.ts";
@@ -39,41 +38,11 @@ import { isForeignKind } from "#qti/grammar/kinds.ts";
 import { grammar as production } from "#qti/grammar/production.ts";
 import { admissionOf, requiredOf, textDomainOf } from "#qti/grammar/views.ts";
 import type { Composed } from "#qti/model/composed.ts";
-import type {
-  XdmAttribute,
-  XdmChild,
-  XdmDocument,
-  XdmDocumentChild,
-  XdmElement,
-} from "#qti/model/xdm.ts";
+import type { XdmChild, XdmDocument, XdmDocumentChild, XdmElement } from "#qti/model/xdm.ts";
 import { documentRules, elementRules } from "#qti/grammar/judge-rules.ts";
-import { lawTable } from "#qti/vocab/laws.ts";
+import type { Breach, Compiled, Judgment, LawName, Visited } from "#qti/grammar/judge-terms.ts";
+import { attributeNameOf, isElement } from "#qti/grammar/xdm-nodes.ts";
 import { dataName } from "#qti/vocab/open.ts";
-
-/**
- * A law of the law table.
- */
-export type LawName = keyof typeof lawTable;
-
-/**
- * One breach of a law: the law, where it broke (the element's path in its document, each step its
- * kind and its slot among its parent's children from 0, every node counted, as the law oracle
- * writes a path; and its preorder position `start`), and what the law read that broke it.
- */
-export interface Breach {
-  readonly law: LawName;
-  readonly node: string;
-  readonly read: Readonly<Record<string, string>>;
-  readonly start: bigint;
-}
-
-/**
- * A value domain with its pattern compiled.
- */
-interface Compiled {
-  readonly domain: ValueDomain;
-  readonly pattern: RegExp;
-}
 
 /**
  * Read an xs:double's typed value from its lexical form, as XML Schema Part 2 §3.2.5 reads it:
@@ -104,41 +73,6 @@ const numberOf = (form: string): number => {
  */
 const breaksBound = ({ facet, value: least }: DoubleBound, value: number): boolean =>
   facet === "minExclusive" ? !(value > least) : !(value >= least);
-
-/**
- * What the judge reads of a grammar, built once per grammar: every domain compiled, and the
- * content, ancestry and attribute relations indexed by the keys the walk asks them under.
- */
-export interface Judgment {
-  readonly grammar: ComposedGrammar;
-  readonly domainOf: (handle: string) => Compiled | undefined;
-  readonly placement: (parent: string, child: string) => Option.Option<Placement>;
-  readonly step: (
-    parent: string,
-    child: string,
-    placement: Placement,
-    was: number,
-  ) => Option.Option<number>;
-  readonly ends: (parent: string, state: number) => boolean;
-  readonly modeled: (kind: string) => boolean;
-  readonly counted: (
-    kind: string,
-  ) => readonly { readonly max: number; readonly min: number; readonly position: number }[];
-  readonly barredBy: (
-    kind: string,
-  ) => Option.Option<{ readonly name: string; readonly position: number }>;
-  readonly banned: (kind: string) => Ancestry;
-  readonly needs: (kind: string) => Ancestry;
-  readonly required: (kind: string, governs: Option.Option<string>) => ReadonlySet<number>;
-  readonly attribute: (
-    kind: string,
-    governs: Option.Option<string>,
-    name: string,
-  ) => Option.Option<{ readonly domain: string; readonly position: number }>;
-  readonly textDomain: (kind: string, governs: Option.Option<string>) => Compiled | undefined;
-  readonly elements: ReadonlySet<string>;
-  readonly universal: string;
-}
 
 /**
  * Memoize a function of one string key in a map of its own.
@@ -384,42 +318,6 @@ export const kindOf = (node: XdmChild<Composed> | XdmDocumentChild<Composed>): s
   node._tag === "element" ? node.kind : node._tag;
 
 /**
- * An attribute's name as the grammar admits it: a closed name's handle, an open name's class.
- *
- * @param attribute - The attribute.
- * @returns The handle or class.
- */
-export const attributeNameOf = (attribute: XdmAttribute<Composed>): string =>
-  attribute.name._tag === "closed" ? attribute.name.handle : attribute.name._tag;
-
-/**
- * Whether a node is an element of the tree, closed or foreign.
- *
- * @param node - The node.
- * @returns Whether it is.
- */
-export const isElement = (
-  node: XdmChild<Composed> | XdmDocumentChild<Composed>,
-): node is XdmElement<Composed> =>
-  node._tag === "element" ||
-  node._tag === "foreign-element" ||
-  node._tag === "no-namespace-element" ||
-  node._tag === "own-namespace-element";
-
-/**
- * An element as the walk meets it: the element, its preorder position, its parent's kind, its
- * path, and the ancestry above it.
- */
-export interface Visited {
-  readonly ancestry: Ancestry;
-  readonly element: XdmElement<Composed>;
-  readonly kind: string;
-  readonly parentKind: string;
-  readonly path: string;
-  readonly start: bigint;
-}
-
-/**
  * The XML Schema whitespace split of an IDREFS or list value.
  *
  * @param lexical - The value.
@@ -601,12 +499,14 @@ interface IdTable {
  * @param tables - The grammar's tables.
  * @param idTable - The document's IDs and IDREFs, which the element adds to.
  * @param breaches - Where its breaches go.
+ * @param tally - The judgment's work, which the element adds its children and attributes to.
  */
 const judgeElement = (
   { ancestry, element, kind, path, start }: Visited,
   tables: Judgment,
   idTable: IdTable,
   breaches: Breach[],
+  tally: Tally,
 ): void => {
   const breach = (law: LawName, read: Readonly<Record<string, string>>) =>
     breaches.push({ law, node: path, read, start });
@@ -622,6 +522,7 @@ const judgeElement = (
   const barred = tables.barredBy(kind);
   let barredChildren = 0;
   for (const child of element.children) {
+    tally.children += 1;
     const childKind = kindOf(child);
     const placement = tables.placement(kind, childKind);
     if (Option.isNone(placement)) {
@@ -678,6 +579,7 @@ const judgeElement = (
 
   const positions = new Set<number>();
   for (const attribute of element.attributes) {
+    tally.attributes += 1;
     const name = attributeNameOf(attribute);
     const admitted = tables.attribute(kind, governs, name);
     if (Option.isNone(admitted)) {
@@ -782,28 +684,98 @@ const judgeElement = (
 };
 
 /**
+ * The work one judgment did, counted as it went: the measure of the judge's cost that no load on
+ * the machine moves, which admission returns beside each package (`QtiPackage.judgeWork`) and its
+ * budget holds to the bound its fixture's own size states (`admit.budget.test.ts`).
+ */
+export interface JudgeWork {
+  /**
+   * The attributes judged: each attribute of each element, once.
+   */
+  readonly attributes: number;
+  /**
+   * The children stepped through their parent's content model: each node whose parent is an
+   * element, once.
+   */
+  readonly children: number;
+  /**
+   * The elements judged: each element of the document, once.
+   */
+  readonly elements: number;
+  /**
+   * The named rules called (`#qti/grammar/judge-rules.ts`): each element rule once per element,
+   * each document rule once per document.
+   */
+  readonly rules: number;
+}
+
+/**
+ * A judgment's work as it counts it, held by the one call that counts.
+ */
+interface Tally {
+  attributes: number;
+  children: number;
+  elements: number;
+  rules: number;
+}
+
+/**
+ * A document's judgment: its breaches, and the work judging it did.
+ */
+export interface Judged {
+  /**
+   * Its breaches, in document order; none for a document the grammar admits.
+   */
+  readonly breaches: readonly Breach[];
+  readonly work: JudgeWork;
+}
+
+/**
+ * No work: the sum of none.
+ */
+export const noJudgeWork: JudgeWork = { attributes: 0, children: 0, elements: 0, rules: 0 };
+
+/**
+ * Add two judgments' work.
+ *
+ * @param left - One judgment's work.
+ * @param right - The other's.
+ * @returns Their sum.
+ */
+export const addJudgeWork = (left: JudgeWork, right: JudgeWork): JudgeWork => ({
+  attributes: left.attributes + right.attributes,
+  children: left.children + right.children,
+  elements: left.elements + right.elements,
+  rules: left.rules + right.rules,
+});
+
+/**
  * Judge a document by the grammar's laws: one walk, each element's own laws as it is met, then the
- * ID/IDREF table's.
+ * ID/IDREF table's, counting the work as it goes.
  *
  * @param tree - The document, as shred read it.
- * @returns Its breaches, in document order; none for a document the grammar admits.
+ * @returns Its breaches, in document order, and the work judging it did.
  */
-export const judgeDocument = (tree: XdmDocument<Composed>): readonly Breach[] => {
+export const judgeDocument = (tree: XdmDocument<Composed>): Judged => {
   const tables = judgment;
   const breaches: Breach[] = [];
   const idTable: IdTable = { ids: new Map(), references: [] };
+  const tally: Tally = { attributes: 0, children: 0, elements: 0, rules: 0 };
 
   const elements: Visited[] = [];
   walk(tree, (visited) => {
+    tally.elements += 1;
     elements.push(visited);
-    judgeElement(visited, tables, idTable, breaches);
+    judgeElement(visited, tables, idTable, breaches, tally);
     for (const rule of elementRules) {
+      tally.rules += 1;
       for (const breach of rule(visited, tables)) {
         breaches.push(breach);
       }
     }
   });
   for (const rule of documentRules) {
+    tally.rules += 1;
     for (const breach of rule(tree, elements, tables)) {
       breaches.push(breach);
     }
@@ -815,5 +787,5 @@ export const judgeDocument = (tree: XdmDocument<Composed>): readonly Breach[] =>
     }
   }
 
-  return breaches;
+  return { breaches, work: { ...tally } };
 };

@@ -1,7 +1,9 @@
 /**
- * Admission's CPU budget (design T, finding H1): the host's cost of admitting a package, read,
- * HTML5 entities written as characters, NFC, Canonical XML, shred, the grammar judge, the package
- * laws and the extraction of every fact, per 5 KB of XML, held to a ratchet so a regression fails.
+ * Admission's budgets (design T, finding H1): the host's cost of admitting a package, read, HTML5
+ * entities written as characters, NFC, Canonical XML, shred, the grammar judge, the package laws
+ * and the extraction of every fact.
+ *
+ * Per 5 KB of XML, as CPU time:
  *
  * - **Bound.** Reading and judging a 5 KB document is one linear pass: 50 to 200 µs.
  * - **Target.** 0.5 ms per 5 KB TimeBack item, 2.5 to 10 times the bound, set by lane SCHEMA-AUDIT
@@ -13,21 +15,48 @@
  *   defect H1-b (design.md, "Host admission CPU"): crust's reader and canonicalizer alone exceed
  *   it.
  * - **Ratchet.** {@link admissionMsPer5KB}, the measured steady state of this suite's corpus with
- *   headroom for a shared machine; tighten it as each stage improves.
- * - **Per call.** One item or one stimulus admitted as Timeback's publish admits each document it is
- *   sent, held to {@link admissionCallMs}, whose bound and measures `budget.ts` states.
+ *   headroom for a shared machine; tighten it as each stage improves. The cost is the process's CPU
+ *   time (`process.cpuUsage`, user and system), each package's least over {@link rounds}
+ *   admissions: contention on a shared machine only ever adds CPU time, so the least approaches the
+ *   code's own cost. Oracle: the clock.
  *
- * The cost is the process's CPU time (`process.cpuUsage`, user and system), not the wall clock, and
- * each package's least over {@link rounds} admissions: contention on a shared machine (other
- * processes' cache and SMT pressure) only ever adds CPU time, so the least approaches the code's
- * own cost. Oracle: the clock. Bound: every package of the 1EdTech corpus and the fixture specs
- * admission admits, each admitted once to warm, then {@link rounds} times measured.
+ * Per call, one item or one stimulus admitted as Timeback's publish admits each document it is
+ * sent, as a count of the judge's work, which no load moves, not as time, which the machine's load
+ * does: the same code measured 1.422 and 1.470 ms of CPU per call in the move gate's runs, as the
+ * machine's load varied:
+ *
+ * - **Bound.** Admission judges two trees per call, the manifest and the document. For trees of `E`
+ *   elements in all, `C` nodes held by an element (every node but the document's own children) and
+ *   `A` attributes, with `r_e` element rules and `r_d` document rules
+ *   (`#qti/grammar/judge-rules.ts`, 0 and 4), the judge judges `E` elements, steps `C` children
+ *   through their parent's content model, judges `A` attributes and calls `r_e·E + 2·r_d` rules.
+ *   Each step is a placement and an automaton transition, each attribute an admission and a
+ *   compiled pattern's test, each a lookup in a table built once per process, so the judge's work
+ *   is linear in the document's nodes and attributes and its values' lengths, beside its document
+ *   rules, each called once and reading the elements in document order. A second walk, a child
+ *   stepped twice, an attribute judged twice or a rule called more than once per element or tree is
+ *   a count above the bound, and fails; what a document rule does inside its call is not counted.
+ * - **Fixture.** The 228 one-document packages of the 1EdTech corpus that admit alone (each document
+ *   under the root types it admits as, item and stimulus), each manifest 8 elements, 9 children and
+ *   5 attributes: in all 13,751 elements, 35,100 children, 13,050 attributes and 1,824 rule calls
+ *   (228·2·4), the documents alone 11,927, 33,048 and 11,910.
+ * - **Held.** Each call's `judgeWork` equals the bound its own trees state ({@link boundOf}, which
+ *   counts each tree by its shape alone), and every round's total the first's.
+ * - **Sanity.** The CPU time per call, measured as the 5 KB ratchet measures it, stays under
+ *   {@link admissionCallSanityMs}, ten times the most measured, where only a change of the code's
+ *   order of cost reaches.
+ *
+ * Inputs: every package of the 1EdTech corpus and the fixture specs admission admits, each admitted
+ * once to warm, then {@link rounds} times measured.
  */
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
 import { Effect, Exit } from "effect";
+import { addJudgeWork, noJudgeWork } from "#qti/grammar/judge.ts";
+import type { JudgeWork } from "#qti/grammar/judge.ts";
+import { documentRules, elementRules } from "#qti/grammar/judge-rules.ts";
 import { admitEntries, heldEntriesOf } from "#qti/import/admit.ts";
-import { admissionCallMs, admissionMsPer5KB } from "#qti/import/budget.ts";
+import { admissionCallSanityMs, admissionMsPer5KB } from "#qti/import/budget.ts";
 import { factsOf, packageNameOf } from "#qti/import/extract.ts";
 import type { QtiPackage } from "#qti/import/admit.ts";
 import { admitPackage } from "#qti/import/program.ts";
@@ -35,6 +64,8 @@ import { PackagePath } from "#qti/qti/limits.ts";
 import { PackageLocation, readEntries } from "#qti/package/read.ts";
 import type { PackageFile } from "#qti/package/read.ts";
 import { memoryMediaStore } from "#qti/package/media.ts";
+import type { Composed } from "#qti/model/composed.ts";
+import type { XdmChild, XdmDocument } from "#qti/model/xdm.ts";
 import { fixtureNames, materializeCorpus, materializeSpec, specOf } from "#qti/test/fixtures.ts";
 
 /**
@@ -76,6 +107,57 @@ const oneDocumentOf = (root: keyof typeof resourceTypes, bytes: Uint8Array): Pac
   },
   { bytes, kind: "file", path: PackagePath.make("d.xml") },
 ];
+
+/**
+ * A tree's size as the bound reads it, counted by its shape alone: an element is a node with
+ * attributes, a child a node whose parent is an element, and an attribute each of an element's.
+ */
+interface Size {
+  readonly attributes: number;
+  readonly children: number;
+  readonly elements: number;
+}
+
+/**
+ * Count a node's elements, element-held children and attributes, itself included.
+ *
+ * @param node - The node.
+ * @returns Its size.
+ */
+const sizeOfNode = (node: XdmChild<Composed>): Size => {
+  if (!("attributes" in node)) {
+    return { attributes: 0, children: 0, elements: 0 };
+  }
+
+  return node.children.map(sizeOfNode).reduce(
+    (sum, child) => ({
+      attributes: sum.attributes + child.attributes,
+      children: sum.children + child.children,
+      elements: sum.elements + child.elements,
+    }),
+    { attributes: node.attributes.length, children: node.children.length, elements: 1 },
+  );
+};
+
+/**
+ * The judge's work the bound states for a call's trees: each element judged once, each node an
+ * element holds stepped once, each attribute judged once, each element rule called once per
+ * element and each document rule once per tree.
+ *
+ * @param trees - The trees admission judges: the manifest and the stored documents.
+ * @returns The work.
+ */
+const boundOf = (trees: readonly XdmDocument<Composed>[]): JudgeWork => {
+  const sizes = trees.map(({ root }) => sizeOfNode(root));
+  const elements = sizes.reduce((sum, { elements: each }) => sum + each, 0);
+
+  return {
+    attributes: sizes.reduce((sum, { attributes }) => sum + attributes, 0),
+    children: sizes.reduce((sum, { children }) => sum + children, 0),
+    elements,
+    rules: elements * elementRules.length + trees.length * documentRules.length,
+  };
+};
 
 layer(NodeServices.layer, { excludeTestServices: true })(
   "import/admit.ts, its CPU budget",
@@ -129,7 +211,7 @@ layer(NodeServices.layer, { excludeTestServices: true })(
     );
 
     suite.effect(
-      "admits one item or stimulus, as a publish does, within the ratchet's CPU time per call",
+      "admits one item or stimulus, as a publish does, judging each node and attribute once",
       () =>
         Effect.gen(function* budgetPerCall() {
           const calls: PackageFile[][] = [];
@@ -155,7 +237,9 @@ layer(NodeServices.layer, { excludeTestServices: true })(
           }
 
           const least = calls.map(() => Number.POSITIVE_INFINITY);
+          const totals: JudgeWork[] = [];
           for (let round = 0; round < rounds; round += 1) {
+            let total = noJudgeWork;
             for (const [at, entries] of calls.entries()) {
               const before = process.cpuUsage();
               const pkg = yield* admitEntries(entries);
@@ -165,16 +249,29 @@ layer(NodeServices.layer, { excludeTestServices: true })(
                 least[at] ?? Number.POSITIVE_INFINITY,
                 spent.user + spent.system,
               );
+              assert.deepStrictEqual(
+                pkg.judgeWork,
+                boundOf([pkg.manifest.tree, ...pkg.documents.map(({ tree }) => tree)]),
+                `the judge's work admitting ${String(at)}, the call's bound`,
+              );
+              total = addJudgeWork(total, pkg.judgeWork);
             }
+
+            totals.push(total);
           }
 
           const msPerCall = least.reduce((sum, micros) => sum + micros, 0) / 1000 / calls.length;
 
           assert.isAbove(calls.length, 100, "the corpus admits documents alone to measure");
+          assert.deepStrictEqual(
+            totals,
+            totals.map(() => totals[0]),
+            "every round's work is the first's",
+          );
           assert.isAtMost(
             msPerCall,
-            admissionCallMs,
-            `admission spent ${msPerCall.toFixed(3)} ms of CPU per call over ${String(calls.length)} one-document packages`,
+            admissionCallSanityMs,
+            `admission spent ${msPerCall.toFixed(3)} ms of CPU per call over ${String(calls.length)} one-document packages, judging ${JSON.stringify(totals[0])}`,
           );
         }),
     );

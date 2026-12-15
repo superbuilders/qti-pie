@@ -60,7 +60,9 @@ layer(NodeServices.layer, { excludeTestServices: true })(
             }
 
             documents += 1;
-            const judged = new Set<string>(judgeDocument(tree.value).map(({ law }) => law));
+            const judged = new Set<string>(
+              judgeDocument(tree.value).breaches.map(({ law }) => law),
+            );
             const expected = broken.get(file.path) ?? new Set<string>();
             const onlyJudged = [...judged].filter((law) => !expected.has(law));
             const onlyOracle = [...expected].filter((law) => !judged.has(law));

@@ -8,7 +8,7 @@
  *
  * @module
  */
-import type { LawName } from "#qti/grammar/judge.ts";
+import type { LawName } from "#qti/grammar/judge-terms.ts";
 
 /**
  * The laws the judge and the oracle both state, each judged over one document alone. "Document
