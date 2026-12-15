@@ -165,13 +165,9 @@ const deliveredOf = (xml: string) =>
  * The publisher's reads of other packages, which a package of one item never makes: each dies if
  * called.
  */
-const unread: ForeignReads = {
-  itemTraitsOf: {
-    once: () => Effect.die(new Error("this package names no other package's item")),
-  },
-  recordedItemsOf: {
-    once: () => Effect.die(new Error("this package names no other package's item")),
-  },
+const unread: ForeignReads<never, never, never> = {
+  itemTraitsOf: () => Effect.die(new Error("this package names no other package's item")),
+  recordedItemsOf: () => Effect.die(new Error("this package names no other package's item")),
 };
 
 /**
