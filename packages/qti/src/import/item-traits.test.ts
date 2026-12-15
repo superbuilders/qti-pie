@@ -11,6 +11,7 @@ import nodePath from "node:path";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
 import { Effect } from "effect";
+import { noJudgeWork } from "#qti/grammar/judge.ts";
 import { canonicalOf } from "#qti/import/admit.ts";
 import type { QtiPackage } from "#qti/import/admit.ts";
 import { factsOf, packageNameOf } from "#qti/import/extract.ts";
@@ -39,6 +40,7 @@ const itemPackageOf = (text: string) =>
     });
     const pkg: QtiPackage = {
       documents: [{ ...document, identifier: "item", root: "item" }],
+      judgeWork: noJudgeWork,
       manifest,
       media: [],
       usageDataRoots: new Map(),

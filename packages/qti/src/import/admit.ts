@@ -32,6 +32,7 @@ import type { LexicalRead } from "@qti-pie/processing/lexical.ts";
 import { baseTypes } from "@qti-pie/processing/value.ts";
 import type { BaseType } from "@qti-pie/processing/value.ts";
 import {
+  addJudgeWork,
   attributeValueOf,
   judgeDocument,
   judgment,
@@ -40,7 +41,7 @@ import {
   walk,
 } from "#qti/grammar/judge.ts";
 import type { LawName } from "#qti/grammar/judge.ts";
-import type { Breach } from "#qti/grammar/judge.ts";
+import type { Breach, JudgeWork } from "#qti/grammar/judge.ts";
 import { breachLine, noBound, textExplained } from "#qti/grammar/explained.ts";
 import { grammar } from "#qti/grammar/production.ts";
 import {
@@ -155,6 +156,12 @@ export interface MediaEntry {
  */
 export interface QtiPackage {
   readonly documents: readonly AdmittedDocument[];
+  /**
+   * The grammar judge's work over the manifest and every stored document (`judgeDocument`), the
+   * count admission's budget holds to the bound the package's own size states
+   * (`admit.budget.test.ts`).
+   */
+  readonly judgeWork: JudgeWork;
   readonly manifest: CanonicalDocument;
   readonly media: readonly MediaEntry[];
   /**
@@ -758,7 +765,9 @@ export const admitEntries = Effect.fn("import.admitEntries")(function* admitEntr
       : Effect.map(canonicalOf(entry), Option.some),
   );
   const documents: AdmittedDocument[] = [];
-  for (const breach of judgeDocument(manifest.tree)) {
+  const manifestJudged = judgeDocument(manifest.tree);
+  let judgeWork = manifestJudged.work;
+  for (const breach of manifestJudged.breaches) {
     problems.push(problemOf(manifest.path, breach));
   }
 
@@ -813,7 +822,9 @@ export const admitEntries = Effect.fn("import.admitEntries")(function* admitEntr
 
     const document = held.value;
     named.add(document.path);
-    for (const breach of judgeDocument(document.tree)) {
+    const judged = judgeDocument(document.tree);
+    judgeWork = addJudgeWork(judgeWork, judged.work);
+    for (const breach of judged.breaches) {
       problems.push(problemOf(document.path, breach));
     }
 
@@ -889,7 +900,7 @@ export const admitEntries = Effect.fn("import.admitEntries")(function* admitEntr
     }
   }
 
-  return { documents, manifest, media: media.entries, usageDataRoots };
+  return { documents, judgeWork, manifest, media: media.entries, usageDataRoots };
 });
 
 /**

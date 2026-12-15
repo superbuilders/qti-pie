@@ -601,12 +601,14 @@ interface IdTable {
  * @param tables - The grammar's tables.
  * @param idTable - The document's IDs and IDREFs, which the element adds to.
  * @param breaches - Where its breaches go.
+ * @param tally - The judgment's work, which the element adds its children and attributes to.
  */
 const judgeElement = (
   { ancestry, element, kind, path, start }: Visited,
   tables: Judgment,
   idTable: IdTable,
   breaches: Breach[],
+  tally: Tally,
 ): void => {
   const breach = (law: LawName, read: Readonly<Record<string, string>>) =>
     breaches.push({ law, node: path, read, start });
@@ -622,6 +624,7 @@ const judgeElement = (
   const barred = tables.barredBy(kind);
   let barredChildren = 0;
   for (const child of element.children) {
+    tally.children += 1;
     const childKind = kindOf(child);
     const placement = tables.placement(kind, childKind);
     if (Option.isNone(placement)) {
@@ -678,6 +681,7 @@ const judgeElement = (
 
   const positions = new Set<number>();
   for (const attribute of element.attributes) {
+    tally.attributes += 1;
     const name = attributeNameOf(attribute);
     const admitted = tables.attribute(kind, governs, name);
     if (Option.isNone(admitted)) {
@@ -782,28 +786,98 @@ const judgeElement = (
 };
 
 /**
+ * The work one judgment did, counted as it went: the measure of the judge's cost that no load on
+ * the machine moves, which admission returns beside each package (`QtiPackage.judgeWork`) and its
+ * budget holds to the bound its fixture's own size states (`admit.budget.test.ts`).
+ */
+export interface JudgeWork {
+  /**
+   * The attributes judged: each attribute of each element, once.
+   */
+  readonly attributes: number;
+  /**
+   * The children stepped through their parent's content model: each node whose parent is an
+   * element, once.
+   */
+  readonly children: number;
+  /**
+   * The elements judged: each element of the document, once.
+   */
+  readonly elements: number;
+  /**
+   * The named rules called (`#qti/grammar/judge-rules.ts`): each element rule once per element,
+   * each document rule once per document.
+   */
+  readonly rules: number;
+}
+
+/**
+ * A judgment's work as it counts it, held by the one call that counts.
+ */
+interface Tally {
+  attributes: number;
+  children: number;
+  elements: number;
+  rules: number;
+}
+
+/**
+ * A document's judgment: its breaches, and the work judging it did.
+ */
+export interface Judged {
+  /**
+   * Its breaches, in document order; none for a document the grammar admits.
+   */
+  readonly breaches: readonly Breach[];
+  readonly work: JudgeWork;
+}
+
+/**
+ * No work: the sum of none.
+ */
+export const noJudgeWork: JudgeWork = { attributes: 0, children: 0, elements: 0, rules: 0 };
+
+/**
+ * Add two judgments' work.
+ *
+ * @param left - One judgment's work.
+ * @param right - The other's.
+ * @returns Their sum.
+ */
+export const addJudgeWork = (left: JudgeWork, right: JudgeWork): JudgeWork => ({
+  attributes: left.attributes + right.attributes,
+  children: left.children + right.children,
+  elements: left.elements + right.elements,
+  rules: left.rules + right.rules,
+});
+
+/**
  * Judge a document by the grammar's laws: one walk, each element's own laws as it is met, then the
- * ID/IDREF table's.
+ * ID/IDREF table's, counting the work as it goes.
  *
  * @param tree - The document, as shred read it.
- * @returns Its breaches, in document order; none for a document the grammar admits.
+ * @returns Its breaches, in document order, and the work judging it did.
  */
-export const judgeDocument = (tree: XdmDocument<Composed>): readonly Breach[] => {
+export const judgeDocument = (tree: XdmDocument<Composed>): Judged => {
   const tables = judgment;
   const breaches: Breach[] = [];
   const idTable: IdTable = { ids: new Map(), references: [] };
+  const tally: Tally = { attributes: 0, children: 0, elements: 0, rules: 0 };
 
   const elements: Visited[] = [];
   walk(tree, (visited) => {
+    tally.elements += 1;
     elements.push(visited);
-    judgeElement(visited, tables, idTable, breaches);
+    judgeElement(visited, tables, idTable, breaches, tally);
     for (const rule of elementRules) {
+      tally.rules += 1;
       for (const breach of rule(visited, tables)) {
         breaches.push(breach);
       }
     }
   });
   for (const rule of documentRules) {
+    tally.rules += 1;
     for (const breach of rule(tree, elements, tables)) {
       breaches.push(breach);
     }
@@ -815,5 +889,5 @@ export const judgeDocument = (tree: XdmDocument<Composed>): readonly Breach[] =>
     }
   }
 
-  return breaches;
+  return { breaches, work: { ...tally } };
 };
