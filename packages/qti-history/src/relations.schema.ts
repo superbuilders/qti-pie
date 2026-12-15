@@ -225,7 +225,7 @@ export const DocumentChange = g.relation(
   "DocumentChange",
   g.withComputed(
     {
-      at: g.transactionTime,
+      at: g.transactionTime(g.timestamp),
       createdAt: DocumentTime,
       floor: g.natural,
       hasMetadata: g.bool,

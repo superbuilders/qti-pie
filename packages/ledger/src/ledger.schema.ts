@@ -1015,7 +1015,7 @@ const SessionVariableNameRules = g
     g.relationUnder(
       learnerUnit,
       "ResponseSnapshot",
-      { ...snapshotFields, at: g.transactionTime, kind: SnapshotKind.one },
+      { ...snapshotFields, at: g.transactionTime(g.timestamp), kind: SnapshotKind.one },
       (r) => [r.child, r.stage, r.package, r.path, r.at],
     )
   );
@@ -1354,7 +1354,7 @@ const SessionVariableNameRules = g
     g.relationUnder(
       learnerUnit,
       "TestOutcomeRun",
-      { ...runFields, at: g.transactionTime },
+      { ...runFields, at: g.transactionTime(g.timestamp) },
       (r) => [r.child, r.stage, r.at],
     ),
   );
@@ -1440,7 +1440,7 @@ const SessionVariableNameRules = g
         {
           ...snapshotFields,
           class: OperatorClass,
-          evaluated: g.transactionTime,
+          evaluated: g.transactionTime(g.timestamp),
           grader: GraderVersion,
           operator: g.natural,
           reply: GraderReply,
@@ -1485,7 +1485,7 @@ const SessionVariableNameRules = g
       {
         ...snapshotFields,
         class: OperatorClass,
-        evaluated: g.transactionTime,
+        evaluated: g.transactionTime(g.timestamp),
         grader: GraderVersion,
         operator: g.natural,
         reason: DeclineReason.one,

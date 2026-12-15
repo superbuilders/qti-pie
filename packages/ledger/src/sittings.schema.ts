@@ -344,7 +344,7 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, unit: g.LockGroup, l
   );
   const TestMoment = named(
     "Moment instant",
-    g.relationUnder(unit, "TestMoment", { ...sitting, at: g.transactionTime }, (r) => [r.child, r.stage, r.at]),
+    g.relationUnder(unit, "TestMoment", { ...sitting, at: g.transactionTime(g.timestamp) }, (r) => [r.child, r.stage, r.at]),
   );
   const TestVisit = named(
     "Candidate session place",
@@ -489,7 +489,7 @@ export const sittingTablesOf = (qti: RegistryLevel<string>, unit: g.LockGroup, l
    */
   const SittingFinal = named(
     "Final instant",
-    g.relationUnder(unit, "SittingFinal", { ...sitting, at: g.transactionTime }, (r) => [r.child, r.stage, r.at]),
+    g.relationUnder(unit, "SittingFinal", { ...sitting, at: g.transactionTime(g.timestamp) }, (r) => [r.child, r.stage, r.at]),
   );
   const ShuffleRank = named(
     "One rank a member",

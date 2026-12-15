@@ -389,7 +389,7 @@ const clockParametered = Object.freeze([
   { name: "clockTyped", params: { read: Reading, sensed: BrowserReading, when: g.timestamp }, query: true },
   {
     layers: [],
-    params: { rows: g.relationParam({ k: g.natural, stamped: g.transactionTime }), span: g.range(g.timestamp) },
+    params: { rows: g.relationParam({ k: g.natural, stamped: g.transactionTime(g.timestamp) }), span: g.range(g.timestamp) },
   },
   { name: "clockNamed", params: { asOf: g.int8, now: g.int8, readAt: g.int8, takenAt: g.natural }, query: true },
 ]);

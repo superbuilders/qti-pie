@@ -245,7 +245,7 @@ export type DeliveryRead = Parameters<
 export type OuterTerm<F extends g.FieldType<g.Scalar>> = g.Expr<F["ty"], never>;
 
 /**
- * The type of an instant the database's clock stamps (`g.transactionTime`).
+ * The type of an instant the database's clock stamps (`g.transactionTime(g.timestamp)`).
  */
 export type Instant = typeof g.timestamp;
 
