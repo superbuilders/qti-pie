@@ -27,7 +27,6 @@ import type * as gSchema from "@bjornpagen/grizzle/schema";
 import { nameHexOf } from "@qti-pie/qti/qti/limits.ts";
 import { cellOf, feedbackOf } from "#ledger/evaluation-programs.ts";
 import type { RubricReply } from "#ledger/evaluation-programs.ts";
-import type { SittingKeyValue } from "#ledger/keys.ts";
 import { gradeAnswer, gradePart, gradeSitting, processingSeed, proofOf } from "@qti-pie/processing";
 import type {
   CarriedMember,
@@ -140,7 +139,7 @@ export interface CompletionParams extends Pick<
   | "reads"
   | "unscored"
 > {
-  readonly run: readonly { readonly stage: SittingKeyValue }[];
+  readonly run: readonly { readonly stage: bigint }[];
   readonly runFields: CellRows["fields"];
   readonly runMultiples: CellRows["multiples"];
   readonly runOrdereds: CellRows["ordereds"];
@@ -272,7 +271,7 @@ const sameDigest = (scope: string, digest: { readonly sha256: string }, stored: 
 const completionParamsOf = Effect.fnUntraced(function* completionParamsOf(
   attempts: readonly GradedAttempt[],
   run: Option.Option<{
-    readonly stage: SittingKeyValue;
+    readonly stage: bigint;
     readonly test: ReadonlyMap<string, Value>;
   }>,
 ) {

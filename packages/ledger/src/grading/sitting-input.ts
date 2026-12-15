@@ -15,7 +15,6 @@
  */
 import type * as gSchema from "@bjornpagen/grizzle/schema";
 import { nameHexOf } from "@qti-pie/qti/qti/limits.ts";
-import type { SittingKeyValue } from "#ledger/keys.ts";
 import {
   declaredAs,
   gradeAnswer,
@@ -134,7 +133,7 @@ export interface SubmitRows {
   readonly readAt: bigint;
   readonly saves: readonly (ValueRows & ItemOf & { readonly at: bigint })[];
   readonly seed: string;
-  readonly stage: SittingKeyValue;
+  readonly stage: bigint;
   readonly started: bigint;
   readonly test: string;
   /**

@@ -132,7 +132,6 @@ import {
   takeOf,
 } from "#ledger/grading/sitting-input.ts";
 import type { FedRows, Programs, SubmitRows } from "#ledger/grading/sitting-input.ts";
-import type { SittingKeyValue } from "#ledger/keys.ts";
 import { cellOf, valuesOf } from "#ledger/value-cells.ts";
 import { itemKeyOf, sameItem } from "#ledger/item-of.ts";
 import type { ItemOf } from "#ledger/item-of.ts";
@@ -219,7 +218,7 @@ export interface CatRows {
     readonly section: bigint;
   }[];
   readonly shuffled: readonly { readonly section: bigint }[];
-  readonly stage: SittingKeyValue;
+  readonly stage: bigint;
   readonly stageItems: readonly {
     readonly i: bigint;
     readonly item: string;

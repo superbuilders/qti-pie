@@ -863,14 +863,9 @@ export const ledgerLaws = {
 export type LedgerLawName = keyof typeof ledgerLaws;
 
 /**
- * A declaration `g.law` takes, which it holds to state a law of its own.
- */
-export type LawDeclaration = unknown;
-
-/**
  * A declaration `S` as `g.law` takes it, read off `g.law`'s own parameter so the declaration keeps
  * its own type through {@link named}.
  */
-export type Filed<S extends LawDeclaration> = S;
+export type Filed<S> = S;
 
 

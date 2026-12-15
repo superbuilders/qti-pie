@@ -18,7 +18,6 @@
  *
  * @module
  */
-import type { SittingKeyValue } from "#ledger/keys.ts";
 import type * as gSchema from "@bjornpagen/grizzle/schema";
 import { gradePart, gradeSitting, proofOf } from "@qti-pie/processing";
 import type {
@@ -69,7 +68,7 @@ export interface EndParams extends GradeParams {
     readonly part: bigint;
     readonly readAt: bigint;
   }[];
-  readonly run: readonly { readonly stage: SittingKeyValue }[];
+  readonly run: readonly { readonly stage: bigint }[];
   readonly runFields: CellRows["fields"];
   readonly runMultiples: CellRows["multiples"];
   readonly runOrdereds: CellRows["ordereds"];

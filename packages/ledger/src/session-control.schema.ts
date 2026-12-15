@@ -256,7 +256,7 @@ const ItemSessionOpen = gSchema.derivedRelation("ItemSessionOpen", (r) => { cons
 /**
  * The relations of the Delivery level, which an item session's read reads.
  */
-type DeliveryName = keyof DeliveryLevel<string, AnyLearnerBinding>["relations"] & string;
+type DeliveryName = Extract<keyof DeliveryLevel<string, AnyLearnerBinding>["relations"], string>;
 
 /**
  * An item session's key as a parent row carries it: its child, its sitting and its item, each a

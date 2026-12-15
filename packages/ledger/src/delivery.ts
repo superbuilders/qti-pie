@@ -13,7 +13,7 @@
  *   last item of the last section of the last test part"), each part ended in turn
  *   (`#ledger/part-ends.schema.ts`), which neither selects, branches nor conditions, orders only by a
  *   section's shuffle, of a section of item refs none of which is fixed, its ordering extended by
- *   no element (each sitting's ranks and places, `#ledger/sittings.ts` ShuffleRank and MemberPlace;
+ *   no element (each sitting's ranks and places, `#ledger/sittings.schema.ts` ShuffleRank and MemberPlace;
  *   QTI's OrderingDType admits a foreign attribute only as its declaration validates it strictly,
  *   and pantry holds no such declaration, so it admits none), and controls item sessions only as
  *   `#ledger/member-controls.ts` reads them (each setting inherited from the nearest scope that
@@ -80,7 +80,7 @@
 /**
  * A sitting's last beacon ({@link LastPresence}): the last microsecond of a window, one before its
  * end, so never past the last microsecond of the clock's top; its lower end the one before a
- * window's earliest end (`Moment`, `#ledger/sittings.ts`).
+ * window's earliest end (`Moment`, `#ledger/sittings.schema.ts`).
  */
 export const lastBeaconKey = Symbol("LastBeacon");
 
@@ -89,7 +89,7 @@ export const lastBeaconKey = Symbol("LastBeacon");
 /**
  * The first microsecond of a piece of a sitting's presence ({@link presentPieces}): the later of
  * its window's first beacon and its presentation's instant, so never before the clock's 0, which a
- * window's start is not (`Moment`, `#ledger/sittings.ts`).
+ * window's start is not (`Moment`, `#ledger/sittings.schema.ts`).
  */
 export const pieceStartKey = Symbol("PieceStart");
 
@@ -99,7 +99,7 @@ export const pieceStartKey = Symbol("PieceStart");
  * The end of a piece of a sitting's presence ({@link presentPieces}), one past its last
  * microsecond: the earlier of its window's last beacon and its presentation's end, so never past
  * the last microsecond of the clock's top, which a window's end is not (`Moment`,
- * `#ledger/sittings.ts`).
+ * `#ledger/sittings.schema.ts`).
  */
 export const pieceEndKey = Symbol("PieceEnd");
 

@@ -1,6 +1,6 @@
 /**
  * A sitting's test parts in turn, in the delivery level: what each part's end (`PartEnd`,
- * `#ledger/sittings.ts`) means for its sitting and its members, each read from QTI 3.0.1's
+ * `#ledger/sittings.schema.ts`) means for its sitting and its members, each read from QTI 3.0.1's
  * information model (`info301.txt`), its normative clauses:
  *
  * - **One sequence** (§5.98, Ordering, the XSD's `OrderingDType` annotation): "The sequence starts
