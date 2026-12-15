@@ -13,9 +13,9 @@ import { codePoints, xmlWhitespace } from "#crust/text.ts";
  * facet ranges over (Char), the characters of a name (XML 1.0 Second Edition's Letter and
  * NameChar), and the block table a block escape names. One definition of each serves every reader:
  * xs:NCName and its derivatives, a QTI identifier, a pair's or a directedPair's value, and `\i` and
- * `\c` in every pattern facet (spec readings 55 and 94, as DCM's clerk amended them, 2026-11-19).
- * XML 1.0 Fifth Edition's NameStartChar and NameChar are a markup name's, its parser's, never a
- * pattern's.
+ * `\c` in every pattern facet (spec readings `pattern-mask-escapes` and `ncname-characters`, as
+ * DCM's clerk amended them, 2026-11-19). XML 1.0 Fifth Edition's NameStartChar and NameChar are a
+ * markup name's, its parser's, never a pattern's.
  */
 
 /**
@@ -549,9 +549,9 @@ const ncNameChar: CharSet = intersection(nameChar, complement(colon));
 /**
  * Whether a text is an NCName as XML Schema 1.0 reads xs:NCName: Namespaces in XML 1.0's `(Letter |
  * '_') (NCNameChar)*` over XML 1.0 Second Edition's tables, `\i` and `\c` but the colon (spec
- * reading 94), every code point read once; the text as written, no whitespace removed. The one test
- * of whether a value names something (spec reading 152), which pantry's grammar and plate's model
- * read alike.
+ * reading `ncname-characters`), every code point read once; the text as written, no whitespace
+ * removed. The one test of whether a value names something (spec reading `ncname-names`), which
+ * pantry's grammar and plate's model read alike.
  */
 export const isNcName = (text: string): boolean => {
   const points = codePoints(text);

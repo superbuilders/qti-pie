@@ -322,11 +322,11 @@ class Parser {
    */
   readonly #negatedStops: CharSet;
   /**
-   * The set a pattern character outside a bracket expression reads (Reading `literal`).
+   * The set a pattern character outside a bracket expression reads.
    */
   readonly #literalSet: (c: number) => CharSet;
   /**
-   * The set a bracket expression's characters and ranges read (Reading `bracket`).
+   * The set a bracket expression's characters and ranges read.
    */
   readonly #bracketSet: (set: CharSet) => CharSet;
   /**
