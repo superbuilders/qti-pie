@@ -69,7 +69,8 @@ export const PieceEnd = named(
  * @param base The Ledger level, the installation's composition of qti-pie's levels below this
  *   one, carrying the application's type of a learner (`ledgerOf`'s `learner`).
  * @returns The Delivery level: its layer, and its relations by name, the levels' below it among
- *   them; and `declarations`, every layer and query the levels to it build, its own among them.
+ *   them; `timedParts`, the query an application's own limits read, by name; and `declarations`, every layer and
+ *   query the levels to it build, its own among them.
  */
 export const deliveryOf = <const Root extends string, const Learner extends AnyLearnerBinding>(
   root: Root,
@@ -2248,6 +2249,8 @@ const SittingOrderRules = g
 
   return {
     ...level,
+    /** The timed parts of each test and the `max-time` each is timed by, which an application's own limits read. */
+    timedParts,
     /** The registry's roster enumerations, carried up so a level built on this one reads them. */
     enumerations: ledger.enumerations,
     /** The application's type of a learner, carried up so a level built on this one types its learners by it. */
