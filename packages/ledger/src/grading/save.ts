@@ -113,7 +113,7 @@ export const saveSitting = <Outcome extends SnapshotWritten, E, W extends WriteF
       write: (params) =>
         "_tag" in params
           ? Effect.succeed(params)
-          : Effect.map(call.write(params), (outcome) => committedOf(outcome, outcome.snapshot)),
+          : Effect.flatMap(call.write(params), (outcome) => committedOf(outcome, outcome.snapshot)),
     },
     (found) =>
       found.kind === "absent"

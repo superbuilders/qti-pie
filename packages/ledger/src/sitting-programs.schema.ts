@@ -2417,8 +2417,10 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
   });
 
   /**
-   * The read-back `snapshot` of a save and an answer, over the state after the call: the response
-   * snapshot the call wrote, by its item session and its instant.
+   * The read-back `snapshot` of a save, over the state after the call: the response snapshot the
+   * call wrote, by its item session and its instant. An answer's reads back its own attempt alone
+   * ({@link attemptAndMove}), since the ends its write makes add attempts of the members they close
+   * beside it.
    *
    * @param q - The read-back's read.
    * @returns The read.
@@ -2654,7 +2656,18 @@ export const sittingProgramsOf = perLevel((delivery: DeliveryLevel) => {
           })
           .project({ by: PartEndBy.value.candidate, child, k, part, reach, stage, window });
       }),
-      u.readBack("snapshot", snapshotBack),
+      u.readBack("snapshot", (q) =>
+        q.rule((r) => {
+          const member = sittingMember.bind({ item: p.item, sittings: p.sittings });
+          const { package: pkg, path, stage } = r.vars({ answeredMember: member }).answeredMember;
+          const { at, child } = r.vars({ answered: g.added(f.ResponseSnapshot) }).answered;
+
+          return r
+            .atom(member, { package: pkg, path, stage })
+            .atom(g.added(f.ResponseSnapshot), { at, child, kind: "attempt", package: pkg, path, stage })
+            .project({ at, package: pkg, path, stage });
+        }),
+      ),
       u.readBack("standing", standingBack),
     ]);
 

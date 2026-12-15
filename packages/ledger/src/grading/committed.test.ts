@@ -6,13 +6,13 @@
  * attempt closed after its read (review of the item-stage answer, 2026-12-15: a loser on a stage
  * its winner closed committed a 0-row write the driver answered as committed). The oracle is that
  * rule on read-backs of known size; the type cases hold that no application builds a committed arm
- * itself, from an empty read-back or any other, and that a driver refuses a write whose outcome
- * drops the read-back.
+ * itself, from an empty read-back or any other, that a read-back of two rows is a defect, and that
+ * a driver refuses a write whose outcome drops the read-back.
  *
  * @module
  */
 import { assert, describe, it } from "@effect/vitest";
-import { Effect } from "effect";
+import { Effect, Exit } from "effect";
 import type { Programs } from "#ledger/grading/sitting-input.ts";
 import { answerStageItem } from "#ledger/grading/answer.ts";
 import { closed, committedOf } from "#ledger/grading/shell.ts";
@@ -21,7 +21,7 @@ import type { Committed, WrittenSnapshot } from "#ledger/grading/shell.ts";
 /**
  * The read-back row of an attempt a write added.
  */
-const row = { at: "2026-12-15 04:00:00.000001+00", path: "items/one.xml", stage: 7n } as const;
+const row = { at: 1_797_480_000_000_001n, path: "items/one.xml", stage: 7n } as const;
 
 /**
  * An application's outcome beside its read-back, as a served write answers it.
@@ -29,20 +29,32 @@ const row = { at: "2026-12-15 04:00:00.000001+00", path: "items/one.xml", stage:
 const outcomeOf = (attempt: readonly WrittenSnapshot[]) => ({ attempt, standing: [] });
 
 describe("a snapshot write's outcome by its read-back", () => {
-  it("one row added is committed, carrying exactly that row and the outcome", () => {
-    const outcome = outcomeOf([row]);
-    const written = committedOf(outcome, outcome.attempt);
-    assert.strictEqual(written._tag, "committed");
-    if (written._tag === "committed") {
-      assert.strictEqual(written.snapshot, row);
-      assert.strictEqual(written.outcome, outcome);
-    }
-  });
+  it.effect("one row added is committed, carrying exactly that row and the outcome", () =>
+    Effect.gen(function* oneRow() {
+      const outcome = outcomeOf([row]);
+      const written = yield* committedOf(outcome, outcome.attempt);
+      assert.strictEqual(written._tag, "committed");
+      if (written._tag === "committed") {
+        assert.strictEqual(written.snapshot, row);
+        assert.strictEqual(written.outcome, outcome);
+      }
+    }),
+  );
 
-  it("no row added is closed, carrying nothing", () => {
-    const outcome = outcomeOf([]);
-    assert.deepStrictEqual(committedOf(outcome, outcome.attempt), closed);
-  });
+  it.effect("no row added is closed, carrying nothing", () =>
+    Effect.gen(function* noRow() {
+      const outcome = outcomeOf([]);
+      assert.deepStrictEqual(yield* committedOf(outcome, outcome.attempt), closed);
+    }),
+  );
+
+  it.effect("two rows added of one item session are a defect, never one of them committed", () =>
+    Effect.gen(function* twoRows() {
+      const outcome = outcomeOf([row, { ...row, at: 1_797_480_000_001_001n }]);
+      const exit = yield* Effect.exit(committedOf(outcome, outcome.attempt));
+      assert.isTrue(Exit.hasDies(exit));
+    }),
+  );
 
   it("no application builds a committed arm itself", () => {
     const empty = outcomeOf([]);

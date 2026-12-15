@@ -22,7 +22,7 @@
  * @module
  */
 import type * as gRun from "@bjornpagen/grizzle/run";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { isStaleConstraint } from "#ledger/stale.ts";
 
 /**
@@ -86,7 +86,7 @@ export const foundFirst = <Rows>(rows: Iterable<Rows>): Found<Rows> => {
  * saveTestItem): the response snapshot the call added, by its instant and its item session.
  */
 export interface WrittenSnapshot {
-  readonly at: string;
+  readonly at: bigint;
   readonly path: string;
 }
 
@@ -123,26 +123,43 @@ export interface Closed {
 export const closed: Closed = { _tag: "closed" };
 
 /**
- * What a snapshot write did, by its read-back of the snapshot it added: committed, with that one
- * row, or closed, where it added none. A snapshot write's every row is gated on its item session
- * taking another attempt when it writes (`ItemSessionOpen`, `responseTarget`), so a write that
- * commits and adds no snapshot met a session a concurrent write closed after this call's read: a
- * write graded on the moved state while it stayed open is refused instead ("Graded on its
- * predecessor", "Saved on its session's latest attempt") and answered {@link Stale}.
+ * A snapshot write that read back more than one snapshot of its item session: each such write adds
+ * at most one (its item session's, at its one stamp), so more is a defect of the write's program or
+ * of the application's binding of it (two stages of one item in its `sittings`), never the
+ * candidate's.
+ */
+class SnapshotsWritten extends Schema.TaggedError<SnapshotsWritten>()("SnapshotsWritten", {
+  count: Schema.Number,
+}) {}
+
+/**
+ * What a snapshot write did, by its read-back of the snapshot it added to its item session:
+ * committed, with that one row, or closed, where it added none. A snapshot write's every row is
+ * gated on its item session taking another attempt when it writes (`ItemSessionOpen`,
+ * `responseTarget`), so a write that commits and adds no snapshot met no open item session: one a
+ * concurrent attempt closed after the read, or one whose part or sitting ended since, as a read
+ * then answers absent too. A write graded on a moved state while the session stayed open is
+ * refused instead ("Graded on its predecessor", "Saved on its session's latest attempt") and
+ * answered {@link Stale}. A read-back of more than one row dies ({@link SnapshotsWritten}).
  *
  * @param outcome - The application's outcome of the write.
- * @param readBack - The write's read-back of the snapshot it added: at most one row.
+ * @param readBack - The write's read-back of the snapshot it added to its item session.
  * @returns Committed, or closed.
  */
 export const committedOf = <Row extends WrittenSnapshot, Outcome>(
   outcome: Outcome,
-  readBack: Iterable<Row>,
-): Committed<Row, Outcome> | Closed => {
-  const written = foundFirst(readBack);
+  readBack: readonly Row[],
+): Effect.Effect<Committed<Row, Outcome> | Closed> => {
+  const [written, ...more] = readBack;
+  if (more.length > 0) {
+    return Effect.die(new SnapshotsWritten({ count: readBack.length }));
+  }
 
-  return written.kind === "absent"
-    ? closed
-    : { _tag: "committed", [committedMark]: true, outcome, snapshot: written.rows };
+  return Effect.succeed(
+    written === undefined
+      ? closed
+      : { _tag: "committed", [committedMark]: true, outcome, snapshot: written },
+  );
 };
 
 /**

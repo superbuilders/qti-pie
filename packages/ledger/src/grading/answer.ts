@@ -512,12 +512,12 @@ export const answerItem = <Outcome extends SnapshotWritten, E, W extends WriteFa
       write: (built) => {
         switch (built._tag) {
           case "answer": {
-            return Effect.map(call.write(built.params), (outcome) =>
+            return Effect.flatMap(call.write(built.params), (outcome) =>
               committedOf(outcome, outcome.snapshot),
             );
           }
           case "cat": {
-            return Effect.map(call.catWrite(built.params), (outcome) =>
+            return Effect.flatMap(call.catWrite(built.params), (outcome) =>
               committedOf(outcome, outcome.snapshot),
             );
           }
@@ -663,7 +663,7 @@ export const answerStageItem = <
       write: (params) =>
         "_tag" in params
           ? Effect.succeed(params)
-          : Effect.map(call.write(params), (outcome) => committedOf(outcome, outcome.attempt)),
+          : Effect.flatMap(call.write(params), (outcome) => committedOf(outcome, outcome.attempt)),
     },
     (found) =>
       found.kind === "absent"
