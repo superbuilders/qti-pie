@@ -433,7 +433,7 @@ export const ledgerOf = <const Root extends string, const Learner extends AnyLea
   /**
    * A rule over the registry's level, as a query's rule body receives it.
    */
-  type LedgerRule = Parameters<gSchema.RuleBody<keyof typeof qti.relations & string, gSchema.NoParams, object>>[0];
+  type LedgerRule = Parameters<gSchema.RuleBody<Extract<keyof typeof qti.relations, string>, gSchema.NoParams, object>>[0];
 
   /**
    * QTI's typed item variables (§2.2.2): every variable an item declares with a base type, by its
@@ -873,7 +873,7 @@ const SessionVariableNameRules = gSchema
    * since two units whose headings nest are refused (`docs/grizzle-findings.md`). A rule within
    * the unit is judged by reading the units a write wrote whole ("Unit-local rules are judged
    * whole"), so every law that quantifies over a sitting's windows or stretches is a containment
-   * or a row check of stored fields (`#ledger/sittings.ts`), each probed from the rows a write
+   * or a row check of stored fields (`#ledger/sittings.schema.ts`), each probed from the rows a write
    * writes: a sign's law checks are its few rows' probes whatever the sitting's history.
    */
   const learnerUnit = gSchema.lockGroup("Learner", { child: learnerField }, gSchema.anyFirstInsert, gSchema.keyed, gSchema.kept);

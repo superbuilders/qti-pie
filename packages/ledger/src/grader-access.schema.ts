@@ -149,12 +149,14 @@ const refusal = (relation: string, column: string, why: string, fix: string): Er
  * @throws Error A relation holds a column named `child`, `person` or `learner` not of the learner type.
  */
 const refuseMistyped = (relations: object, learner: LearnerType): void => {
-  for (const value of Object.values(relations)) {
+  const values: ReadonlyArray<unknown> = Object.values(relations);
+  for (const value of values) {
     if (typeof value !== "object" || value === null || !("heading" in value) || !("name" in value)) {
       continue;
     }
     const heading: object = typeof value.heading === "object" && value.heading !== null ? value.heading : {};
-    for (const [column, field] of Object.entries(heading)) {
+    const fields: ReadonlyArray<readonly [string, unknown]> = Object.entries(heading);
+    for (const [column, field] of fields) {
       const named = learnerNames.some((name) => name === column);
       const ty: unknown = typeof field === "object" && field !== null && "ty" in field ? field.ty : undefined;
       if (named && !sameTag(ty, learner.ty)) {
@@ -193,7 +195,9 @@ export const graderAccessOf = <
   const { level, opens, reads, updates, connections, slaMillis } = input;
   const { learner } = level;
   refuseMistyped(level.relations, learner.type);
-  const scope = gSchema.scopeThrough(learner.type, learner.claims, learner.claimKey, learner.mapping, learner.columns);
+  const scope = gSchema.scopeThrough(learner.type, learner.claims, learner.claimKey, learner.mapping, (row) =>
+    learner.columns(row),
+  );
   const principal = gSchema.principal("grader", level.layer, [learner.claims], reads, updates, [], [], [], [scope], opens);
   const login = gSchema.loginRole("grader_app", level.layer, [principal], connections, slaMillis);
 

@@ -1,4 +1,4 @@
-import type { LedgerLawName, LawDeclaration, Filed } from "#ledger/laws.ts";
+import type { LedgerLawName, Filed } from "#ledger/laws.ts";
 
 /**
  * A declaration with its law's catalog entry, grizzle's `law` of the name and its source: a
@@ -11,7 +11,7 @@ import type { LedgerLawName, LawDeclaration, Filed } from "#ledger/laws.ts";
  * @returns The declaration's copy, carrying the entry (its source `ledgerLaws[name].source`), which the level declares
  *   and reads.
  */
-export const named = <const S extends LawDeclaration>(
+export const named = <const S>(
   name: LedgerLawName,
   declaration: Filed<S>,
 ): S => declaration;

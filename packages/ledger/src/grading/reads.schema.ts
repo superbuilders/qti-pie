@@ -1878,14 +1878,14 @@ export const evaluationInputsOf = <N extends string, S extends gSchema.AnyQueryP
               })
               .nest(
                 {
-                  savedSingle: submission.saved.single,
-                  savedMultiple: submission.saved.multiple,
-                  savedOrdered: submission.saved.ordered,
-                  savedRecord: submission.saved.record,
-                  single: attempt.single,
                   multiple: attempt.multiple,
                   ordered: attempt.ordered,
                   record: attempt.record,
+                  savedMultiple: submission.saved.multiple,
+                  savedOrdered: submission.saved.ordered,
+                  savedRecord: submission.saved.record,
+                  savedSingle: submission.saved.single,
+                  single: attempt.single,
                 },
                 gSchema.many,
               )

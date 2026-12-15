@@ -1,7 +1,7 @@
 /**
  * A sitting's CAT 1.0 candidate sessions' laws over their sitting, its test and its pool
  * (docs/cat/laws.md, "Candidate sessions"), in the delivery level: rules over queries of the
- * ledger's stored relations (`#ledger/cat-sessions.schema.ts`, `#ledger/sittings.ts`) and pantry's
+ * ledger's stored relations (`#ledger/cat-sessions.schema.ts`, `#ledger/sittings.schema.ts`) and pantry's
  * adaptive section views (`AdaptiveSection`, `AdaptivePoolItem`), each a law a session's own rows
  * cannot state, since it joins the session to its sitting's test:
  *

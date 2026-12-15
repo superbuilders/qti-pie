@@ -986,7 +986,7 @@ const ClockReachRules = gSchema
    * ClockReach}: its first microsecond beside the window's cut to the part, the later of the
    * window's first sign and the part's start. A stretch ends at its window's end, and a later one
    * starts at its window's first sign, each held by a containment of their fields into the window
-   * ("Clock on screen", `#ledger/sittings.ts`): a stretch is banked only when the clock rolls into
+   * ("Clock on screen", `#ledger/sittings.schema.ts`): a stretch is banked only when the clock rolls into
    * a later window while its part is open, so its window had ended, and a window after the part's
    * first stretch opened after the part's start, a sign's reading never before the open part's
    * start. Driven by the sitting's part starts, one row a started part, each a few key probes.

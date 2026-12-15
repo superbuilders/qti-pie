@@ -921,7 +921,7 @@ const RefStepsRules = gSchema
   /**
    * Ranked members only: a sitting's rank is in a section of its test that shuffles; that the
    * ranked member is a member of that section is the ledger's ("Ranked members only" in
-   * `#ledger/sittings.ts`: its rank's section is its place's).
+   * `#ledger/sittings.schema.ts`: its rank's section is its place's).
    */
   const rankedOnlyShuffled = named(
     "Ranked members only",

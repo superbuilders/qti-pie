@@ -234,7 +234,7 @@ export const OutcomeMasteryValue = gSchema.sum("OutcomeMasteryValue", OutcomeMas
  * @param qti - The registry level, pantry's views beneath it.
  * @param registrations - The section registrations (`#ledger/cat/registrations.ts`), whose
  *   engine names and identifiers a session's are.
- * @param sittings - The sitting tables (`#ledger/sittings.ts`), whose clock every `at` is a moment
+ * @param sittings - The sitting tables (`#ledger/sittings.schema.ts`), whose clock every `at` is a moment
  *   of.
  * @param unit - The learner's lock group, every relation's.
  * @param learner - The application's type of a learner, every `child`'s.
