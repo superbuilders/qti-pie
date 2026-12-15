@@ -11,9 +11,10 @@ import { availableParallelism } from "node:os";
 import { getHeapStatistics } from "node:v8";
 import { Effect, FileSystem, Option, Path, Schema, Semaphore } from "effect";
 import { readPackage } from "#qti/import/admit.ts";
+import type { QtiPackage } from "#qti/import/admit.ts";
 import { heapPerXmlByte } from "#qti/import/budget.ts";
-import { importPackages } from "#qti/import/package.ts";
-import type { ImportWorkload } from "#qti/import/package.ts";
+import { importPackagesThrough } from "#qti/import/package.ts";
+import type { ImportCalls } from "#qti/import/package.ts";
 import { PackageLocation, readEntries } from "#qti/package/read.ts";
 import { memoryMediaStore } from "#qti/package/media.ts";
 
@@ -48,18 +49,18 @@ export const AdmissionVerdict = Schema.Union([
  * Import one admission package into the database, once, and give the verdict that import met:
  * `Unjudged` where it failed otherwise than by the database's refusal.
  *
- * @param workload The uploader role's workload (`uploaderDb`'s).
+ * @param calls The import's calls, the uploader's programs' (`importCallsOf`).
  * @param folder The package's folder.
  * @param name The caller's label for the package, which its verdict names.
  * @returns The verdict; it never fails.
  */
-const importOnce = Effect.fn("admission.importOnce")(function* importOnce(
-  workload: ImportWorkload,
+const importOnce = Effect.fn("admission.importOnce")(function* importOnce<Rq>(
+  calls: ImportCalls<QtiPackage, Rq>,
   folder: string,
   name: string,
 ) {
   return yield* readPackage(PackageLocation.Directory({ path: folder })).pipe(
-    Effect.flatMap((pkg) => importPackages(workload, [pkg])),
+    Effect.flatMap((pkg) => importPackagesThrough(calls, [pkg])),
     Effect.as<typeof AdmissionVerdict.Type>({ _tag: "Admitted", name }),
     Effect.catchTags({
       ImportRefused: (refused) =>
@@ -199,20 +200,20 @@ const reserved = <A, E, R>(reservation: Reservation, effect: Effect.Effect<A, E,
  * the database's laws, or `Unjudged` only for a failure that recurs alone. The admission run and
  * qti-pie's specimen database suite both judge through it.
  *
- * @param workload The uploader role's workload (`uploaderDb`'s).
+ * @param calls The import's calls, the uploader's programs' (`importCallsOf`).
  * @param folder The package's folder.
  * @param name The caller's label for the package, which its verdict names.
  * @returns The verdict; it never fails.
  */
-export const admitPackage = Effect.fn("admission.admit")(function* admitPackage(
-  workload: ImportWorkload,
+export const admitPackage = Effect.fn("admission.admit")(function* admitPackage<Rq>(
+  calls: ImportCalls<QtiPackage, Rq>,
   folder: string,
   name: string,
 ) {
-  const first = yield* reserved(yield* reservationOf(folder), importOnce(workload, folder, name));
+  const first = yield* reserved(yield* reservationOf(folder), importOnce(calls, folder, name));
 
   return first._tag === "Unjudged"
-    ? yield* reserved(alone, importOnce(workload, folder, name))
+    ? yield* reserved(alone, importOnce(calls, folder, name))
     : first;
 });
 

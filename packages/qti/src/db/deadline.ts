@@ -47,12 +47,13 @@ export const boundBy =
  *
  * @param calls - The import's calls, each requiring a deadline.
  * @param bound - The boundary's binding of one call.
- * @returns The calls, each with its deadline.
+ * @returns The calls, each with its deadline, requiring what else they did (the uploader's login's
+ *   session).
  */
-export const boundImportCalls = <P>(
-  calls: ImportCalls<P>,
+export const boundImportCalls = <P, Rq>(
+  calls: ImportCalls<P, Rq>,
   bound: CallBound,
-): ImportCalls<P, never> => ({
+): ImportCalls<P, Exclude<Rq, gRun.Deadline>> => ({
   itemTraits: (itemPackages) => bound(calls.itemTraits(itemPackages)),
   storedContent: (digests) => bound(calls.storedContent(digests)),
   write: (insert, packages) => bound(calls.write(insert, packages)),

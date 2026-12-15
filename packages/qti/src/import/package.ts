@@ -22,8 +22,8 @@
  *
  * @module
  */
-import type * as g from "@bjornpagen/grizzle/schema"
-import type * as gRun from "@bjornpagen/grizzle/run"
+import type * as g from "@bjornpagen/grizzle/schema";
+import * as gRun from "@bjornpagen/grizzle/run";
 import { isObject } from "@bjornpagen/grizzle-text/json";
 import { Array as Arr, Duration, Effect, Order, Schema } from "effect";
 import type { QtiPackage } from "#qti/import/admit.ts";
@@ -40,8 +40,6 @@ import type { PackageProgram } from "#qti/import/program.ts";
 import { refusalOf } from "#qti/import/refusal.ts";
 import { ImportRefused } from "#qti/import/rules.ts";
 import { nameHexOf } from "#qti/qti/limits.ts";
-import type { publishesOf, storedContentOf } from "#qti/qti/logins.schema.ts";
-import type { ItemTraitsQuery, QtiRelations } from "#qti/qti/schema.schema.ts";
 
 /**
  * Every error a write's or a read's call can answer, whatever constraints the write can be refused
@@ -86,50 +84,109 @@ export interface Imported {
 }
 
 /**
- * The uploader workload's members an import calls: the four writes, `itemTraitsOf` and
- * `storedContentOf`, of any login that serves them.
- *
- * PENDING(B1/B19): v1's member handles (`MemberHandle`, `once`) have no Next form, and qti's
- * generated module, whose programs `R.write` and `R.read` call, does not exist until qti generates
- * on Next (B1) and its insert writes take caller rows (B19). This workload, {@link writeRowsOf}
- * and {@link importCallsOf} are v1's until then; the seam every caller drives is
- * {@link ImportCalls}, already Next's.
+ * What every insert write reads back: `founded`, the packages whose `Package` row the call added
+ * (`publishOf` of `#qti/qti/logins.schema.ts`), a batch's every other package being one the
+ * database held already.
  */
-export interface ImportWorkload {
-  readonly insertItemWrite: MemberHandle<Publishes["insertItemWrite"]>;
-  readonly insertPackageWrite: MemberHandle<Publishes["insertPackageWrite"]>;
-  readonly insertStimulusWrite: MemberHandle<Publishes["insertStimulusWrite"]>;
-  readonly insertTestWrite: MemberHandle<Publishes["insertTestWrite"]>;
-  readonly itemTraitsOf: MemberHandle<ItemTraitsQuery>;
-  readonly storedContentOf: MemberHandle<ReturnType<typeof storedContentOf>>;
+export interface FoundedRows {
+  readonly founded: ReadonlyArray<{ readonly package: g.Sha256 }>;
 }
 
 /**
- * The four publishes the uploader principal runs, by name, as {@link publishesOf} builds them over
- * the `Qti` level.
+ * `insertStimulusWrite`'s input: a stimulus write's rows of a batch, each relation's caller rows
+ * under its name ({@link stimulusInsertOf}).
  */
-type Publishes = ReturnType<typeof publishesOf<QtiRelations>>;
+export type StimulusRows = ReturnType<typeof stimulusInsertOf>;
 
 /**
- * The calls an import makes ({@link importCallsOf} for pantry's uploader workload): write a
- * batch's rows, given the batch's packages they are of, naming the packages the write founded;
- * read which of some texts the database stores, by their digests' hex; and read another package's
- * item traits. The one seam every published write is driven through: a caller whose write unions
- * the batch's Qti rows with rows of its own level (Timeback's `load*Published`) builds them from
- * the packages it is handed, its own documents `P`, a split half handed only its own; and a test of
- * the batch's split drives it with calls of its own. The write names the packages it founded, which
- * the import keys by their names' hex ({@link nameHexOf}) itself.
+ * `insertItemWrite`'s input: an item write's rows of a batch ({@link itemInsertOf}).
  */
-export interface ImportCalls<P = QtiPackage, Rq = gRun.Deadline> {
-  readonly itemTraits: (itemPackages: readonly g.Sha256[]) => Effect.Effect<
-    readonly {
-      readonly package: g.Sha256;
-      readonly path: string;
-      readonly trait: Insert["ItemRefTrait"][number]["trait"];
-    }[],
-    gRun.ReadError,
-    Rq
-  >;
+export type ItemRows = ReturnType<typeof itemInsertOf>;
+
+/**
+ * `insertTestWrite`'s input: a test write's rows of a batch ({@link testInsertOf}).
+ */
+export type TestRows = ReturnType<typeof testInsertOf>;
+
+/**
+ * `itemTraitsOf`'s input (`qtiOf` of `#qti/qti/schema.schema.ts`): the packages whose items'
+ * traits are read, its relation parameter `packages`.
+ */
+export interface ItemTraitsInput {
+  readonly packages: ReadonlyArray<{ readonly package: g.Sha256 }>;
+}
+
+/**
+ * `itemTraitsOf`'s rows: each item of the packages asked, by its package and path, with its trait,
+ * as a test states it at its own package (`ItemRefTrait`).
+ */
+export type ItemTraitRows = ReadonlyArray<{
+  readonly package: g.Sha256;
+  readonly path: string;
+  readonly trait: Insert["ItemRefTrait"][number]["trait"];
+}>;
+
+/**
+ * `storedContentOf`'s input (`#qti/qti/logins.schema.ts`): the texts' digests asked, its relation
+ * parameter `digests`.
+ */
+export interface StoredContentInput {
+  readonly digests: ReadonlyArray<{ readonly digest: g.Sha256 }>;
+}
+
+/**
+ * `storedContentOf`'s rows: each digest asked whose text the database stores.
+ */
+export type StoredContentRows = ReadonlyArray<{ readonly digest: g.Sha256 }>;
+
+/**
+ * The uploader's six programs an import calls, as a generated module of qti's content
+ * installation exports them: the four insert writes of `publishesOf`, `storedContentOf` and the
+ * `Qti` level's `itemTraitsOf` (`uploaderAppOf` of `#qti/qti/logins.schema.ts`), each served on
+ * logins `L` to roles `R`, each write refused for its own constraints (`KItem`, `KPackage`,
+ * `KStimulus`, `KTest`). This record is the one binding between the generated module and the
+ * import: {@link importCallsOf} maps a batch onto it, and nothing else names a generated program.
+ *
+ * PENDING(qti generate): the generated module that supplies this record, whose export names are
+ * the one thing it still waits on. qti's content installation does not generate at this pin:
+ * grizzle refuses five GZ0090 in the uploader's insert writes (`#qti/qti/logins.schema.ts`:287,
+ * :296 and :314, R4-AGG), so no module exports these programs and no caller binds the record.
+ */
+export interface UploaderPrograms<
+  L extends string,
+  R extends string,
+  KItem extends gRun.RefusalKeys,
+  KPackage extends gRun.RefusalKeys,
+  KStimulus extends gRun.RefusalKeys,
+  KTest extends gRun.RefusalKeys,
+> {
+  readonly insertItemWrite: gRun.Write<ItemRows, FoundedRows, KItem, L, R>;
+  readonly insertPackageWrite: gRun.Write<Insert, FoundedRows, KPackage, L, R>;
+  readonly insertStimulusWrite: gRun.Write<StimulusRows, FoundedRows, KStimulus, L, R>;
+  readonly insertTestWrite: gRun.Write<TestRows, FoundedRows, KTest, L, R>;
+  readonly itemTraitsOf: gRun.Read<ItemTraitsInput, ItemTraitRows, L, R>;
+  readonly storedContentOf: gRun.Read<StoredContentInput, StoredContentRows, L, R>;
+}
+
+/**
+ * What a call through {@link UploaderPrograms} needs: the caller's login's session and a deadline.
+ */
+export type UploaderServices<Login extends string> = gRun.QueryDb<Login> | gRun.Deadline;
+
+/**
+ * The calls an import makes ({@link importCallsOf} for the uploader's programs): write a batch's
+ * rows, given the batch's packages they are of, naming the packages the write founded; read which
+ * of some texts the database stores, by their digests' hex; and read another package's item
+ * traits. The one seam every published write is driven through: a caller whose write unions the
+ * batch's Qti rows with rows of its own level (Timeback's `load*Published`) builds them from the
+ * packages it is handed, its own documents `P`, a split half handed only its own; and a test of the
+ * batch's split drives it with calls of its own. The write names the packages it founded, which the
+ * import keys by their names' hex ({@link nameHexOf}) itself.
+ */
+export interface ImportCalls<P, Rq> {
+  readonly itemTraits: (
+    itemPackages: readonly g.Sha256[],
+  ) => Effect.Effect<ItemTraitRows, gRun.ReadError, Rq>;
   readonly storedContent: (
     digests: readonly g.Sha256[],
   ) => Effect.Effect<ReadonlySet<string>, gRun.ReadError, Rq>;
@@ -140,84 +197,94 @@ export interface ImportCalls<P = QtiPackage, Rq = gRun.Deadline> {
 }
 
 /**
- * Write a batch's rows in one call of the narrowest write that names every relation they fill, and
- * name the packages it founded from the call's read-back.
+ * The packages a write founded, from its read-back.
  *
- * @param workload - The uploader workload.
+ * @param outcome - The write's outcome.
+ * @returns The packages whose `Package` row the call added.
+ */
+const foundedOf = (outcome: FoundedRows): readonly g.Sha256[] =>
+  outcome.founded.map((row) => row.package);
+
+/**
+ * Write a batch's rows as `who` in one call of the narrowest write that names every relation they
+ * fill: a batch of stimuli by `insertStimulusWrite`, of items and stimuli by `insertItemWrite`, of
+ * tests alone by `insertTestWrite`, any other by `insertPackageWrite`.
+ *
+ * @param programs - The uploader's programs.
+ * @param who - The uploader principal the call runs as.
  * @param insert - The batch's rows.
  * @returns The packages the call founded. Fails with the call's error.
  */
-const writeRowsOf = (
-  workload: ImportWorkload,
+const writeRowsOf = <
+  L extends string,
+  R extends string,
+  Login extends L,
+  KItem extends gRun.RefusalKeys,
+  KPackage extends gRun.RefusalKeys,
+  KStimulus extends gRun.RefusalKeys,
+  KTest extends gRun.RefusalKeys,
+>(
+  programs: UploaderPrograms<L, R, KItem, KPackage, KStimulus, KTest>,
+  who: gRun.Principal<Login, R>,
   insert: Insert,
-): Effect.Effect<readonly g.Sha256[], ImportCallError, gRun.Deadline> => {
+): Effect.Effect<readonly g.Sha256[], ImportCallError, UploaderServices<Login>> => {
   const filled = writtenRelations.filter((relation) => insert[relation].length > 0);
-  const founded = (outcome: {
-    readonly reads: { readonly founded: Iterable<{ readonly package: g.Sha256 }> };
-  }): readonly g.Sha256[] => Array.from(outcome.reads.founded, (row) => row.package);
   const holds = (relations: ReadonlySet<string>) =>
     filled.every((relation) => relations.has(relation));
 
   if (holds(writeRelations.insertStimulusWrite)) {
     return Effect.map(
-      workload.insertStimulusWrite.once({
-        facts: { insert: stimulusInsertOf(insert) },
-        params: {},
-      }),
-      founded,
+      gRun.write(programs.insertStimulusWrite, stimulusInsertOf(insert), who),
+      foundedOf,
     );
   }
 
   if (holds(writeRelations.insertItemWrite)) {
-    return Effect.map(
-      workload.insertItemWrite.once({
-        facts: { insert: itemInsertOf(insert) },
-        params: {},
-      }),
-      founded,
-    );
+    return Effect.map(gRun.write(programs.insertItemWrite, itemInsertOf(insert), who), foundedOf);
   }
 
   if (holds(writeRelations.insertTestWrite)) {
-    return Effect.map(
-      workload.insertTestWrite.once({
-        facts: { insert: testInsertOf(insert) },
-        params: {},
-      }),
-      founded,
-    );
+    return Effect.map(gRun.write(programs.insertTestWrite, testInsertOf(insert), who), foundedOf);
   }
 
-  return Effect.map(workload.insertPackageWrite.once({ facts: { insert }, params: {} }), founded);
+  return Effect.map(gRun.write(programs.insertPackageWrite, insert, who), foundedOf);
 };
 
 /**
- * The import's calls through an uploader workload: each write by the narrowest write program that
- * names every relation the batch fills ({@link writeRowsOf}), `storedContentOf` and `itemTraitsOf`.
- * They write the rows alone and read nothing of the documents they are handed, so they serve any
- * caller's documents `P`, `bulkLoad`'s among them.
+ * The import's calls through the uploader's programs, each run as `who`: each write by the
+ * narrowest write program that names every relation the batch fills ({@link writeRowsOf}),
+ * `storedContentOf` and `itemTraitsOf`. They write the rows alone and read nothing of the
+ * documents they are handed, so they serve any caller's documents `P`, `bulkLoad`'s among them.
  *
- * @param workload - The uploader workload.
+ * @param programs - The uploader's programs, as its generated module exports them.
+ * @param who - The uploader principal every call runs as, on its login.
  * @returns The calls.
  */
-export const importCallsOf = <P = QtiPackage>(workload: ImportWorkload): ImportCalls<P> => ({
+export const importCallsOf = <
+  P,
+  L extends string,
+  R extends string,
+  Login extends L,
+  KItem extends gRun.RefusalKeys,
+  KPackage extends gRun.RefusalKeys,
+  KStimulus extends gRun.RefusalKeys,
+  KTest extends gRun.RefusalKeys,
+>(
+  programs: UploaderPrograms<L, R, KItem, KPackage, KStimulus, KTest>,
+  who: gRun.Principal<Login, R>,
+): ImportCalls<P, UploaderServices<Login>> => ({
   itemTraits: (itemPackages) =>
-    Effect.map(
-      workload.itemTraitsOf.once({
-        facts: {},
-        params: { packages: itemPackages.map((itemPackage) => ({ package: itemPackage })) },
-      }),
-      (rows) => [...rows],
+    gRun.read(
+      programs.itemTraitsOf,
+      { packages: itemPackages.map((itemPackage) => ({ package: itemPackage })) },
+      who,
     ),
   storedContent: (digests) =>
     Effect.map(
-      workload.storedContentOf.once({
-        facts: {},
-        params: { digests: digests.map((digest) => ({ digest })) },
-      }),
-      (rows) => new Set(Array.from(rows, ({ digest }) => digest.toHex())),
+      gRun.read(programs.storedContentOf, { digests: digests.map((digest) => ({ digest })) }, who),
+      (rows) => new Set(rows.map(({ digest }) => digest.toHex())),
     ),
-  write: (insert) => writeRowsOf(workload, insert),
+  write: (insert) => writeRowsOf(programs, who, insert),
 });
 
 /**
@@ -551,8 +618,9 @@ const orderedOf = <P>(
 };
 
 /**
- * Import packages admission kept, each named by its content, through a `Db`'s workload,
- * `db.workload` of any uploader login. A package imported alone is a batch of one.
+ * Import packages admission kept, each named by its content, through an import's calls, the
+ * uploader's programs' ({@link importCallsOf}) or a caller's own. A package imported alone is a
+ * batch of one.
  *
  * Builds every package's rows, reads the traits of each item of a package outside the batch that an
  * item ref names, all of them in one read across the batch (`itemTraitsOf`), states the traits of
@@ -570,7 +638,7 @@ const orderedOf = <P>(
  * each phase committed whole by every writer before the next starts, and each phase ends by
  * refreshing the planner's statistics: `bulkLoad` (`#qti/import/bulk.ts`) drives it.
  *
- * @param calls - The import's calls, an uploader workload's ({@link importCallsOf}).
+ * @param calls - The import's calls, the uploader's programs' ({@link importCallsOf}).
  * @param packages - The packages, at least one.
  * @returns What the import did with each package, in the batch's order. Fails with
  *   `PackagesRefused` naming the package and the rules the database refused it under; and with
@@ -735,14 +803,28 @@ export const importAdmittedThrough = <P, R>(
   });
 
 /**
- * Import packages through an uploader `Db`'s workload, `db.workload` of any uploader login
+ * Import packages through the uploader's programs, each call run as `who`
  * ({@link importPackagesThrough} over {@link importCallsOf}).
  *
- * @param workload - The uploader workload.
+ * @param programs - The uploader's programs, as its generated module exports them.
+ * @param who - The uploader principal every call runs as, on its login.
  * @param packages - The packages, at least one.
  * @returns What the import did with each package, as {@link importPackagesThrough}.
  */
-export const importPackages = (
-  workload: ImportWorkload,
+export const importPackages = <
+  L extends string,
+  R extends string,
+  Login extends L,
+  KItem extends gRun.RefusalKeys,
+  KPackage extends gRun.RefusalKeys,
+  KStimulus extends gRun.RefusalKeys,
+  KTest extends gRun.RefusalKeys,
+>(
+  programs: UploaderPrograms<L, R, KItem, KPackage, KStimulus, KTest>,
+  who: gRun.Principal<Login, R>,
   packages: Arr.NonEmptyReadonlyArray<QtiPackage>,
-) => importPackagesThrough(importCallsOf(workload), packages);
+) =>
+  importPackagesThrough(
+    importCallsOf<QtiPackage, L, R, Login, KItem, KPackage, KStimulus, KTest>(programs, who),
+    packages,
+  );
