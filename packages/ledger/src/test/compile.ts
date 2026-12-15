@@ -2,16 +2,16 @@
  * Compiles schema values with grizzle's compiler, as `grizzle generate` does, and answers its refusals: descOf over the
  * values, then a fresh `generate` request to the built engine, with no database. The engine is the one built at the
  * grizzle the harness pins (`QTI_PIE_GRIZZLE_ENGINE`, by default grizzle's read-only build at de552d84); its request
- * protocol is read through grizzle's own dependency on it, so no path of grizzle's tree is named here.
+ * and answer lines are grizzle-engine's protocol (`requestLine`, `readAnswer`), the ones grizzle's command line
+ * exchanges with it.
  *
  * @module
  */
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { type At, type Installed, readAnswer, requestLine } from "@bjornpagen/grizzle-engine/protocol";
 import { descOf, type ModuleExport } from "@bjornpagen/grizzle-schema/desc-of";
 import { encodeInput } from "@bjornpagen/grizzle-schema/wire";
 
@@ -38,16 +38,6 @@ export interface Refused {
 
 /** What a compile answered: generated, or its refusals. */
 export type Compiled = { readonly kind: "generated" } | { readonly kind: "refused"; readonly refusals: ReadonlyArray<Refused> };
-
-/** grizzle's engine request writer, read through grizzle's own dependency on its engine package. */
-const requestLineOf = async (): Promise<(request: unknown) => string> => {
-  const grizzle = createRequire(import.meta.resolve("@bjornpagen/grizzle/package.json"));
-  const protocol: { readonly requestLine: (request: unknown) => string } = await import(
-    pathToFileURL(grizzle.resolve("@bjornpagen/grizzle-engine/protocol")).href
-  );
-
-  return protocol.requestLine;
-};
 
 /**
  * Compiles every value of `values` (a module's exports, by name) as one installation set, fresh.
@@ -78,7 +68,7 @@ export const compile = async (values: Readonly<Record<string, unknown>>): Promis
       })),
     };
   }
-  const installations = described.inputs.map((input) => {
+  const installations = described.inputs.map((input): Installed => {
     const wire = encodeInput(input);
     if (wire.kind === "refused") {
       throw new Error(`the description does not encode: ${JSON.stringify(wire.refusal)}`);
@@ -86,26 +76,27 @@ export const compile = async (values: Readonly<Record<string, unknown>>): Promis
 
     return { history: { kind: "fresh" }, input: wire.text, installer: "bootstrapSuperuser", planAdvice: "off" };
   });
-  const line = (await requestLineOf())({ installations, kind: "generate" });
+  const [first, ...rest] = installations;
+  if (first === undefined) {
+    throw new Error("the values describe no installation, so there is nothing to compile");
+  }
+  const line = requestLine({ installations: [first, ...rest], kind: "generate" });
   const out = spawnSync(engine, [], { env: {}, input: `${line}\n`, maxBuffer: 1 << 30 });
   const text = out.stdout.toString("utf8").trim();
   if (text === "") {
     throw new Error(`grizzle-compile answered nothing: ${out.stderr.toString("utf8").slice(0, 2000)}`);
   }
-  const parsed: { readonly answer?: unknown } = JSON.parse(text);
-  const answer = (parsed.answer ?? parsed) as {
-    readonly kind?: string;
-    readonly refusals?: ReadonlyArray<{
-      readonly at?: { readonly kind: string; readonly node?: number };
-      readonly code: string;
-      readonly message: string;
-    }>;
-  };
-  const inputs = installations.map((i) => JSON.parse(i.input).description as unknown);
+  const read = readAnswer(text);
+  if (read.kind === "malformed") {
+    throw new Error(`grizzle-compile answered no protocol line (${read.detail}): ${text.slice(0, 2000)}`);
+  }
+  const answer = read.value;
   if (answer.kind === "generated") {
     return { kind: "generated" };
   }
-  if (answer.kind === "refused" && answer.refusals !== undefined) {
+  if (answer.kind === "refused") {
+    const inputs = installations.map((i) => descriptionOf(JSON.parse(i.input)));
+
     return {
       kind: "refused",
       refusals: answer.refusals.map((r) => ({ at: atOf(inputs, r.at), code: r.code, message: r.message })),
@@ -113,6 +104,16 @@ export const compile = async (values: Readonly<Record<string, unknown>>): Promis
   }
   throw new Error(`grizzle-compile answered neither generated nor refused: ${text.slice(0, 2000)}`);
 };
+
+/**
+ * The `description` of a compile input's canonical text, parsed: its members in the canonical (name) order the
+ * engine's preorder index counts.
+ *
+ * @param parsed - The parsed text.
+ * @returns Its description, or undefined where it holds none.
+ */
+const descriptionOf = (parsed: unknown): unknown =>
+  parsed !== null && typeof parsed === "object" && "description" in parsed ? parsed.description : undefined;
 
 /**
  * The object at a preorder index of a described input (the index of its `{` among every object's in the description's
@@ -135,7 +136,7 @@ const nodeAt = (description: unknown, index: number): { readonly node: unknown; 
       }
     } else if (v !== null && typeof v === "object") {
       seen += 1;
-      const own = (v as { readonly name?: unknown }).name;
+      const own = "name" in v ? v.name : undefined;
       const names = typeof own === "string" ? [...enclosing, own] : enclosing;
       if (seen === index) {
         return { names, node: v };
@@ -161,8 +162,8 @@ const nodeAt = (description: unknown, index: number): { readonly node: unknown; 
  * @param at - The engine's `at`.
  * @returns The node and the names it stands in, or none.
  */
-const atOf = (inputs: ReadonlyArray<unknown>, at: { readonly kind: string; readonly node?: number } | undefined): RefusedAt => {
-  if (at?.kind !== "node" || at.node === undefined) {
+const atOf = (inputs: ReadonlyArray<unknown>, at: At): RefusedAt => {
+  if (at.kind !== "node") {
     return { kind: "none" };
   }
   const found = nodeAt(inputs[0], at.node);
